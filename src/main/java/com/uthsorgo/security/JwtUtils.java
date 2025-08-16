@@ -1,0 +1,197 @@
+package com.uthsorgo.security;
+
+import io.jsonwebtoken.*;
+import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * JWT utility class for token operations.
+ * 
+ * This class provides methods for:
+ * - Generating JWT tokens
+ * - Validating JWT tokens
+ * - Extracting information from tokens
+ * - Handling token refresh
+ * 
+ * @author Uthsorgo Team
+ */
+@Component
+@Slf4j
+public class JwtUtils {
+
+    @Value("${uthsorgo.jwt.secret}")
+    private String jwtSecret;
+
+    @Value("${uthsorgo.jwt.expiration}")
+    private int jwtExpirationMs;
+
+    @Value("${uthsorgo.jwt.refresh-expiration}")
+    private int jwtRefreshExpirationMs;
+
+    private SecretKey getSigningKey() {
+        return Keys.hmacShaKeyFor(jwtSecret.getBytes());
+    }
+
+    /**
+     * Generate JWT token from authentication object.
+     */
+    public String generateJwtToken(Authentication authentication) {
+        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+        return generateJwtToken(userPrincipal);
+    }
+
+    /**
+     * Generate JWT token from user principal.
+     */
+    public String generateJwtToken(UserPrincipal userPrincipal) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("userId", userPrincipal.getId().toString());
+        claims.put("email", userPrincipal.getEmail());
+        claims.put("role", userPrincipal.getRole().name());
+        claims.put("authorities", userPrincipal.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toList()));
+
+        return Jwts.builder()
+                .subject(userPrincipal.getUsername())
+                .claims(claims)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /**
+     * Generate refresh token.
+     */
+    public String generateRefreshToken(UserPrincipal userPrincipal) {
+        return Jwts.builder()
+                .subject(userPrincipal.getUsername())
+                .claim("userId", userPrincipal.getId().toString())
+                .claim("tokenType", "refresh")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + jwtRefreshExpirationMs))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /**
+     * Extract username from JWT token.
+     */
+    public String getUsernameFromJwtToken(String token) {
+        return Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getSubject();
+    }
+
+    /**
+     * Extract user ID from JWT token.
+     */
+    public String getUserIdFromJwtToken(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+
+        return claims.get("userId", String.class);
+    }
+
+    /**
+     * Extract user role from JWT token.
+     */
+    public String getRoleFromJwtToken(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+
+        return claims.get("role", String.class);
+    }
+
+    /**
+     * Get expiration date from JWT token.
+     */
+    public Date getExpirationDateFromJwtToken(String token) {
+        return Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getExpiration();
+    }
+
+    /**
+     * Validate JWT token.
+     */
+    public boolean validateJwtToken(String authToken) {
+        try {
+            Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(authToken);
+            return true;
+        } catch (MalformedJwtException e) {
+            log.error("Invalid JWT token: {}", e.getMessage());
+        } catch (ExpiredJwtException e) {
+            log.error("JWT token is expired: {}", e.getMessage());
+        } catch (UnsupportedJwtException e) {
+            log.error("JWT token is unsupported: {}", e.getMessage());
+        } catch (IllegalArgumentException e) {
+            log.error("JWT claims string is empty: {}", e.getMessage());
+        } catch (Exception e) {
+            log.error("JWT token validation error: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * Check if token is expired.
+     */
+    public boolean isTokenExpired(String token) {
+        try {
+            Date expiration = getExpirationDateFromJwtToken(token);
+            return expiration.before(new Date());
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /**
+     * Check if token can be refreshed (not expired beyond refresh threshold).
+     */
+    public boolean canTokenBeRefreshed(String token) {
+        try {
+            Date expiration = getExpirationDateFromJwtToken(token);
+            Date refreshThreshold = new Date(System.currentTimeMillis() - (jwtRefreshExpirationMs / 2));
+            return expiration.after(refreshThreshold);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Extract all claims from JWT token.
+     */
+    public Claims getAllClaimsFromToken(String token) {
+        return Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+}
