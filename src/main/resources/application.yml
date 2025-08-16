@@ -1,0 +1,169 @@
+spring:
+  application:
+    name: uthsorgo-healthcare-backend
+  main:
+    allow-bean-definition-overriding: false
+  
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:6543/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&pgbouncer=true}
+    username: postgres.hfebwznqmyktkpzmufnn
+    password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      leak-detection-threshold: 60000
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: public
+        jdbc:
+          time_zone: UTC
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    url: ${DIRECT_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK}
+    user: postgres.hfebwznqmyktkpzmufnn
+    password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
+    baseline-on-migrate: true
+    validate-on-migrate: true
+    locations: classpath:db/migration
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SUPABASE_JWT_ISSUER:https://hfebwznqmyktkpzmufnn.supabase.co/auth/v1}
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+    property-naming-strategy: SNAKE_CASE
+
+  cache:
+    type: simple
+    cache-names:
+      - users
+      - health-plans
+      - providers
+
+server:
+  port: ${PORT:8080}
+  servlet:
+    context-path: /api/v1
+  compression:
+    enabled: true
+  http2:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  health:
+    diskspace:
+      enabled: true
+    db:
+      enabled: true
+
+logging:
+  level:
+    com.uthsorgo: DEBUG
+    org.springframework.security: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+# Application specific configuration
+uthsorgo:
+  jwt:
+    secret: ${JWT_SECRET:IxzpQJhrXEI9T+Ywql132qIcQGgvkXemBEFkyUdzxFIwGl0n/WRfoCw3FexfLSlR3k/2MXPpissqcKIKLtJRTw==}
+    expiration: 86400000 # 24 hours
+    refresh-expiration: 604800000 # 7 days
+  
+  supabase:
+    url: ${SUPABASE_URL:https://hfebwznqmyktkpzmufnn.supabase.co}
+    anon-key: ${SUPABASE_ANON_KEY:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhmZWJ3em5xbXlrdGtwem11Zm5uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUzNjk1ODEsImV4cCI6MjA3MDk0NTU4MX0.yKWr0-E2pRMuFVINvDQLKK98sWbsJOoKehbLfOiYlhM}
+    service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhmZWJ3em5xbXlrdGtwem11Zm5uIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1NTM2OTU4MSwiZXhwIjoyMDcwOTQ1NTgxfQ.dhS3qxisxh_tS0wmQ2IMe3o0Sfe5yHS8_ve5BJE-gRs}
+  
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS,PATCH
+    allowed-headers: "*"
+    allow-credentials: true
+  
+  api:
+    rate-limit:
+      enabled: true
+      requests-per-minute: 100
+    
+  security:
+    password:
+      min-length: 8
+      require-special-chars: true
+      require-numbers: true
+      require-uppercase: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: development
+  
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    root: INFO
+    com.uthsorgo: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  datasource:
+    url: jdbc:h2:mem:testdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: password
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.H2Dialect
+
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    root: WARN
+    com.uthsorgo: INFO
