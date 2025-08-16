@@ -20,7 +20,8 @@ public class NotificationObserver implements HealthcareEventObserver {
     
     @Override
     public void onEvent(HealthcareEvent event) {
-        if (event instanceof NotificationEvent notificationEvent) {
+        if (event instanceof NotificationEvent) {
+            NotificationEvent notificationEvent = (NotificationEvent) event;
             handleNotificationEvent(notificationEvent);
         }
     }

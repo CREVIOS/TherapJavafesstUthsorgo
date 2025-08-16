@@ -20,7 +20,8 @@ public class SchedulingObserver implements HealthcareEventObserver {
     
     @Override
     public void onEvent(HealthcareEvent event) {
-        if (event instanceof AppointmentEvent appointmentEvent) {
+        if (event instanceof AppointmentEvent) {
+            AppointmentEvent appointmentEvent = (AppointmentEvent) event;
             handleAppointmentEvent(appointmentEvent);
         }
     }

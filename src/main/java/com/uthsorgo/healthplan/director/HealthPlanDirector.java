@@ -1,10 +1,12 @@
 package com.uthsorgo.healthplan.director;
 
-import com.uthsorgo.healthplan.PersonalizedHealthPlan;
-import com.uthsorgo.healthplan.builder.HealthPlanBuilder;
-import com.uthsorgo.healthplan.models.*;
 import java.util.Arrays;
 import java.util.List;
+
+import com.uthsorgo.healthplan.PersonalizedHealthPlan;
+import com.uthsorgo.healthplan.builder.HealthPlanBuilder;
+import com.uthsorgo.healthplan.models.CulturalAdaptations;
+import com.uthsorgo.healthplan.models.MedicationSchedule;
 
 /**
  * Director for Personalized Health Plan Builder Pattern
@@ -164,11 +166,17 @@ public class HealthPlanDirector {
     public PersonalizedHealthPlan constructRamadanAdaptedPlan(String patientId, String baseCondition) {
         // First construct base plan based on condition
         PersonalizedHealthPlan basePlan;
-        basePlan = switch (baseCondition.toLowerCase()) {
-            case "diabetic" -> constructDiabeticPlan(patientId, null);
-            case "cardiac" -> constructCardiacPlan(patientId, null);
-            default -> constructGeneralWellnessPlan(patientId, null);
-        };
+        switch (baseCondition.toLowerCase()) {
+            case "diabetic":
+                basePlan = constructDiabeticPlan(patientId, null);
+                break;
+            case "cardiac":
+                basePlan = constructCardiacPlan(patientId, null);
+                break;
+            default:
+                basePlan = constructGeneralWellnessPlan(patientId, null);
+                break;
+        }
         
         // Adapt the plan for Ramadan
         basePlan.adaptForRamadan();

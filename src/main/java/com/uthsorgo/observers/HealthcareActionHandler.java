@@ -1,9 +1,11 @@
 package com.uthsorgo.observers;
 
-import com.uthsorgo.events.*;
+import java.time.LocalDateTime;
+
+import com.uthsorgo.events.HealthcareAction;
+import com.uthsorgo.events.HealthcareActionObserver;
 import com.uthsorgo.services.NotificationService;
 import com.uthsorgo.services.SchedulingService;
-import java.time.LocalDateTime;
 
 /**
  * Unified action handler that replaces multiple specialized observers
@@ -24,13 +26,27 @@ public class HealthcareActionHandler implements HealthcareActionObserver {
     public void handleAction(HealthcareAction action) {
         try {
             switch (action.getActionType()) {
-                case HealthcareAction.SEND_NOTIFICATION -> handleNotification(action);
-                case HealthcareAction.SCHEDULE_APPOINTMENT -> handleScheduleAppointment(action);
-                case HealthcareAction.CANCEL_APPOINTMENT -> handleCancelAppointment(action);
-                case HealthcareAction.SEND_REMINDER -> handleSendReminder(action);
-                case HealthcareAction.EMERGENCY_ALERT -> handleEmergencyAlert(action);
-                case HealthcareAction.MEDICATION_ALERT -> handleMedicationAlert(action);
-                default -> System.out.println("Unknown action type: " + action.getActionType());
+                case HealthcareAction.SEND_NOTIFICATION:
+                    handleNotification(action);
+                    break;
+                case HealthcareAction.SCHEDULE_APPOINTMENT:
+                    handleScheduleAppointment(action);
+                    break;
+                case HealthcareAction.CANCEL_APPOINTMENT:
+                    handleCancelAppointment(action);
+                    break;
+                case HealthcareAction.SEND_REMINDER:
+                    handleSendReminder(action);
+                    break;
+                case HealthcareAction.EMERGENCY_ALERT:
+                    handleEmergencyAlert(action);
+                    break;
+                case HealthcareAction.MEDICATION_ALERT:
+                    handleMedicationAlert(action);
+                    break;
+                default:
+                    System.out.println("Unknown action type: " + action.getActionType());
+                    break;
             }
         } catch (Exception e) {
             System.err.println("Error handling action " + action.getActionId() + ": " + e.getMessage());
