@@ -1,6 +1,8 @@
 package com.uthsorgo.security;
 
 import io.jsonwebtoken.*;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +31,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class JwtUtils {
 
+    private final SupabaseJwtValidator supabaseJwtValidator;
+
+    public JwtUtils(SupabaseJwtValidator supabaseJwtValidator) {
+        this.supabaseJwtValidator = supabaseJwtValidator;
+    }
+
     @Value("${uthsorgo.jwt.secret}")
     private String jwtSecret;
 
@@ -38,8 +46,37 @@ public class JwtUtils {
     @Value("${uthsorgo.jwt.refresh-expiration}")
     private int jwtRefreshExpirationMs;
 
+    @Value("${uthsorgo.supabase.jwt.secret:}")
+    private String supabaseJwtSecret;
+
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(jwtSecret.getBytes());
+        return buildHmacKey(jwtSecret);
+    }
+
+    private SecretKey getSupabaseSigningKey() {
+        return buildHmacKey(supabaseJwtSecret);
+    }
+
+    private SecretKey buildHmacKey(String secret) {
+        if (secret == null)
+            return null;
+        String trimmed = secret.trim();
+        if (trimmed.isEmpty())
+            return null;
+        byte[] keyBytes = null;
+        try {
+            // Try standard Base64
+            keyBytes = java.util.Base64.getDecoder().decode(trimmed);
+        } catch (IllegalArgumentException ignore) {
+            try {
+                // Try URL-safe Base64
+                keyBytes = java.util.Base64.getUrlDecoder().decode(trimmed);
+            } catch (IllegalArgumentException ignore2) {
+                // Fallback to raw bytes
+                keyBytes = trimmed.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            }
+        }
+        return Keys.hmacShaKeyFor(keyBytes);
     }
 
     /**
@@ -89,37 +126,62 @@ public class JwtUtils {
      * Extract username from JWT token.
      */
     public String getUsernameFromJwtToken(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+        try {
+            // Try Supabase validator first
+            String email = supabaseJwtValidator.getEmailFromToken(token);
+            if (email != null && !email.isEmpty()) {
+                return email;
+            }
+        } catch (Exception e) {
+            log.debug("Failed to extract username using Supabase validator, trying fallback");
+        }
+        
+        // Fallback to local parsing
+        Claims claims = parseClaimsWithEitherKey(token);
+        String email = claims.get("email", String.class);
+        return (email != null && !email.isEmpty()) ? email : claims.getSubject();
     }
 
     /**
      * Extract user ID from JWT token.
      */
     public String getUserIdFromJwtToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
-        return claims.get("userId", String.class);
+        try {
+            // Try Supabase validator first
+            String userId = supabaseJwtValidator.getUserIdFromToken(token);
+            if (userId != null) {
+                return userId;
+            }
+        } catch (Exception e) {
+            log.debug("Failed to extract user ID using Supabase validator, trying fallback");
+        }
+        
+        // Fallback to local parsing
+        Claims claims = parseClaimsWithEitherKey(token);
+        String userId = claims.get("userId", String.class);
+        if (userId == null) {
+            userId = claims.getSubject();
+        }
+        return userId;
     }
 
     /**
      * Extract user role from JWT token.
+     * Now properly handles Supabase JWT structure where role is in user_metadata.
      */
     public String getRoleFromJwtToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
+        try {
+            // Try Supabase validator first (handles user_metadata.role)
+            String role = supabaseJwtValidator.getRoleFromToken(token);
+            if (role != null) {
+                return role;
+            }
+        } catch (Exception e) {
+            log.debug("Failed to extract role using Supabase validator, trying fallback");
+        }
+        
+        // Fallback to local parsing
+        Claims claims = parseClaimsWithEitherKey(token);
         return claims.get("role", String.class);
     }
 
@@ -127,23 +189,25 @@ public class JwtUtils {
      * Get expiration date from JWT token.
      */
     public Date getExpirationDateFromJwtToken(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload()
-                .getExpiration();
+        return parseClaimsWithEitherKey(token).getExpiration();
     }
 
     /**
      * Validate JWT token.
+     * First tries Supabase JWKS validation, then falls back to local validation.
      */
     public boolean validateJwtToken(String authToken) {
         try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(authToken);
+            if (log.isDebugEnabled())
+                debugLogToken(authToken);
+                
+            // Try Supabase validator first
+            if (supabaseJwtValidator.validateToken(authToken)) {
+                return true;
+            }
+            
+            // Fallback to local validation
+            parseClaimsWithEitherKey(authToken);
             return true;
         } catch (MalformedJwtException e) {
             log.error("Invalid JWT token: {}", e.getMessage());
@@ -188,10 +252,39 @@ public class JwtUtils {
      * Extract all claims from JWT token.
      */
     public Claims getAllClaimsFromToken(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return parseClaimsWithEitherKey(token);
+    }
+
+    private Claims parseClaimsWithEitherKey(String token) {
+        try {
+            return Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+        } catch (Exception primaryEx) {
+            SecretKey supa = getSupabaseSigningKey();
+            if (supa == null)
+                throw primaryEx;
+            return Jwts.parser()
+                    .verifyWith(supa)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void debugLogToken(String token) {
+        try {
+            String[] parts = token.split("\\.");
+            if (parts.length < 2)
+                return;
+            String headerJson = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
+            String payloadJson = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+            log.debug("JWT header: {}", headerJson);
+            log.debug("JWT payload: {}", payloadJson);
+        } catch (Exception ignore) {
+        }
     }
 }

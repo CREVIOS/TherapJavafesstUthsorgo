@@ -1,6 +1,8 @@
 package com.uthsorgo.user;
 
 import com.uthsorgo.user.enums.UserRole;
+import com.uthsorgo.user.enums.Gender;
+import com.uthsorgo.user.enums.BloodType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -8,7 +10,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
-import org.hibernate.annotations.Type;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,42 +37,41 @@ import java.util.List;
 @SuperBuilder
 public class PatientUser extends User {
 
-    @Size(max = 255, message = "Emergency contact must not exceed 255 characters")
-    @Column(name = "emergency_contact", length = 255)
-    private String emergencyContact;
-
-    @Column(name = "health_profile", columnDefinition = "TEXT")
-    private String healthProfile;
-
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
-    @Size(max = 10, message = "Gender must not exceed 10 characters")
-    @Column(name = "gender", length = 10)
-    private String gender;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gender")
+    private Gender gender;
 
-    @Size(max = 5, message = "Blood type must not exceed 5 characters")
-    @Column(name = "blood_type", length = 5)
-    private String bloodType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "blood_type")
+    private BloodType bloodType;
 
     @Column(name = "allergies", columnDefinition = "TEXT[]")
     @Convert(converter = StringListConverter.class)
     private List<String> allergies;
 
-    @Column(name = "medical_history", columnDefinition = "TEXT")
-    private String medicalHistory;
+    @Size(max = 255, message = "Emergency contact must not exceed 255 characters")
+    @Column(name = "emergency_contact", length = 255)
+    private String emergencyContact;
+
+    @Size(max = 20, message = "Emergency phone must not exceed 20 characters")
+    @Column(name = "emergency_phone", length = 20)
+    private String emergencyPhone;
 
     /**
      * Constructor for creating a new patient user.
      */
     public PatientUser(String email, String name, String phone, String emergencyContact,
-            LocalDate dateOfBirth, String gender, String bloodType) {
+            String emergencyPhone, LocalDate dateOfBirth, Gender gender, BloodType bloodType) {
         super();
         setEmail(email);
         setName(name);
         setPhone(phone);
         setRole(UserRole.PATIENT);
         this.emergencyContact = emergencyContact;
+        this.emergencyPhone = emergencyPhone;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
         this.bloodType = bloodType;
@@ -132,7 +132,6 @@ public class PatientUser extends User {
     public boolean isProfileComplete() {
         return dateOfBirth != null &&
                 gender != null &&
-                !gender.trim().isEmpty() &&
                 emergencyContact != null &&
                 !emergencyContact.trim().isEmpty();
     }

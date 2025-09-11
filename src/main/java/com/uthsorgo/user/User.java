@@ -43,7 +43,6 @@ import java.util.UUID;
 @AllArgsConstructor
 @SuperBuilder
 @Inheritance(strategy = InheritanceType.JOINED)
-@DiscriminatorColumn(name = "role", discriminatorType = DiscriminatorType.STRING)
 public class User {
 
     @Id
@@ -78,10 +77,6 @@ public class User {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @LastModifiedDate
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
     /**
      * Pre-persist callback to set creation timestamp.
      */
@@ -90,17 +85,6 @@ public class User {
         if (createdAt == null) {
             createdAt = Instant.now();
         }
-        if (updatedAt == null) {
-            updatedAt = Instant.now();
-        }
-    }
-
-    /**
-     * Pre-update callback to set modification timestamp.
-     */
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = Instant.now();
     }
 
     /**

@@ -149,8 +149,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
        List<User> findNewUsersInLastDays(@Param("date") Instant date);
 
        /**
-        * Find users that haven't logged in recently (based on updated_at).
+        * Find users that haven't logged in recently (based on created_at).
         */
-       @Query("SELECT u FROM User u WHERE u.updatedAt < :date AND u.isActive = true")
+       @Query("SELECT u FROM User u WHERE u.createdAt < :date AND u.isActive = true")
        List<User> findInactiveUsers(@Param("date") Instant date);
 }

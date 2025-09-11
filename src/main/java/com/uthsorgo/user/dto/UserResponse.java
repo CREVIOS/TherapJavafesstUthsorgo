@@ -46,6 +46,4 @@ public class UserResponse {
     @Schema(description = "When the user account was created", example = "2023-12-01T10:30:00Z")
     private Instant createdAt;
 
-    @Schema(description = "When the user account was last updated", example = "2023-12-01T15:45:00Z")
-    private Instant updatedAt;
 }

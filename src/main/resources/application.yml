@@ -5,7 +5,7 @@ spring:
     allow-bean-definition-overriding: false
   
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:6543/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&pgbouncer=true}
+    url: ${DATABASE_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:6543/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&pgbouncer=true&prepareThreshold=0&preparedStatementCacheQueries=0&currentSchema=public}
     username: postgres.hfebwznqmyktkpzmufnn
     password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
     driver-class-name: org.postgresql.Driver
@@ -16,22 +16,27 @@ spring:
       max-lifetime: 1800000
       connection-timeout: 30000
       leak-detection-threshold: 60000
+      data-source-properties:
+        prepareThreshold: 0
+        preparedStatementCacheQueries: 0
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
     show-sql: false
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
     properties:
       hibernate:
         format_sql: true
         default_schema: public
+        dialect: org.hibernate.dialect.PostgreSQLDialect
         jdbc:
           time_zone: UTC
     open-in-view: false
 
   flyway:
-    enabled: true
-    url: ${DIRECT_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK}
+    enabled: false
+    url: ${DIRECT_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&prepareThreshold=0&preparedStatementCacheQueries=0}
     user: postgres.hfebwznqmyktkpzmufnn
     password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
     baseline-on-migrate: true
@@ -43,6 +48,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${SUPABASE_JWT_ISSUER:https://hfebwznqmyktkpzmufnn.supabase.co/auth/v1}
+          jwk-set-uri: ${SUPABASE_JWKS_URI:https://hfebwznqmyktkpzmufnn.supabase.co/auth/v1/.well-known/jwks.json}
 
   jackson:
     serialization:
@@ -58,7 +64,7 @@ spring:
       - providers
 
 server:
-  port: ${PORT:8080}
+  port: ${PORT:8081}
   servlet:
     context-path: /api/v1
   compression:
@@ -101,6 +107,10 @@ uthsorgo:
     url: ${SUPABASE_URL:https://hfebwznqmyktkpzmufnn.supabase.co}
     anon-key: ${SUPABASE_ANON_KEY:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhmZWJ3em5xbXlrdGtwem11Zm5uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUzNjk1ODEsImV4cCI6MjA3MDk0NTU4MX0.yKWr0-E2pRMuFVINvDQLKK98sWbsJOoKehbLfOiYlhM}
     service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhmZWJ3em5xbXlrdGtwem11Zm5uIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1NTM2OTU4MSwiZXhwIjoyMDcwOTQ1NTgxfQ.dhS3qxisxh_tS0wmQ2IMe3o0Sfe5yHS8_ve5BJE-gRs}
+    jwt:
+      secret: ${SUPABASE_JWT_SECRET:IxzpQJhrXEI9T+Ywql132qIcQGgvkXemBEFkyUdzxFIwGl0n/WRfoCw3FexfLSlR3k/2MXPpissqcKIKLtJRTw==}
+      jwks-uri: ${SUPABASE_JWKS_URI:https://hfebwznqmyktkpzmufnn.supabase.co/auth/v1/.well-known/jwks.json}
+      issuer: ${SUPABASE_JWT_ISSUER:https://hfebwznqmyktkpzmufnn.supabase.co/auth/v1}
   
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
@@ -119,6 +129,7 @@ uthsorgo:
       require-special-chars: true
       require-numbers: true
       require-uppercase: true
+    allow-unverified-jwt: ${ALLOW_UNVERIFIED_JWT:true}
 
 ---
 spring:
