@@ -157,6 +157,9 @@ public class SecurityConfig {
                         // Health and diagnostic endpoints
                         .requestMatchers("/api/v1/health-plans/**").authenticated()
                         .requestMatchers("/api/v1/diagnostics/**").authenticated()
+                        // Realtime STT: allow SSE stream and callback publicly; protect start/stop
+                        .requestMatchers(HttpMethod.GET, "/api/v1/consultations/agora/stt/stream").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/callback").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/appointments/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/appointments/**").permitAll()
                         .requestMatchers("/api/v1/medications/**").authenticated()
@@ -169,10 +172,10 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 // Temporarily disable OAuth2 Resource Server to test custom JWT validation
                 // .oauth2ResourceServer(oauth2 -> oauth2
-                //         .jwt(jwt -> jwt
-                //                 .jwtAuthenticationConverter(jwtAuthenticationConverter)
-                //         )
-                //         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                // .jwt(jwt -> jwt
+                // .jwtAuthenticationConverter(jwtAuthenticationConverter)
+                // )
+                // .authenticationEntryPoint(jwtAuthenticationEntryPoint)
                 // )
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

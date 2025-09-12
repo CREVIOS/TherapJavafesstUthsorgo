@@ -36,6 +36,7 @@ public class AppointmentRequest {
     Integer durationMinutes;
 
     @Schema(description = "Consultation type")
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.uthsorgo.json.ConsultationTypeDeserializer.class)
     ConsultationType consultationType;
 
     @Schema(description = "Urgency level")

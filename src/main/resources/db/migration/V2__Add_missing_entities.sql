@@ -1,5 +1,4 @@
 -- Add missing tables for new entities
-
 -- Patient Medications Table
 CREATE TABLE IF NOT EXISTS patient_medications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -16,9 +15,7 @@ CREATE TABLE IF NOT EXISTS patient_medications (
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
-
 CREATE INDEX IF NOT EXISTS idx_medications_patient_active ON patient_medications(patient_id, is_active);
-
 -- Provider Weekly Schedules Table
 CREATE TABLE IF NOT EXISTS provider_weekly_schedules (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -29,9 +26,7 @@ CREATE TABLE IF NOT EXISTS provider_weekly_schedules (
     is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
-
 CREATE INDEX IF NOT EXISTS idx_schedule_provider_active ON provider_weekly_schedules(provider_id, is_active);
-
 -- Provider Unavailable Table
 CREATE TABLE IF NOT EXISTS provider_unavailable (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -41,9 +36,7 @@ CREATE TABLE IF NOT EXISTS provider_unavailable (
     reason TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
-
 CREATE INDEX IF NOT EXISTS idx_unavailable_provider_date ON provider_unavailable(provider_id, start_time, end_time);
-
 -- Emergency Alerts Table
 CREATE TABLE IF NOT EXISTS emergency_alerts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -58,10 +51,8 @@ CREATE TABLE IF NOT EXISTS emergency_alerts (
     resolved_by VARCHAR(255),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
-
 CREATE INDEX IF NOT EXISTS idx_emergency_patient_severity ON emergency_alerts(patient_id, severity_level);
 CREATE INDEX IF NOT EXISTS idx_emergency_created ON emergency_alerts(created_at);
-
 -- Notifications Table
 CREATE TABLE IF NOT EXISTS notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -78,13 +69,15 @@ CREATE TABLE IF NOT EXISTS notifications (
     reference_type VARCHAR(100),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
-
+-- Ensure columns exist when table already present
+ALTER TABLE notifications
+ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id);
+ALTER TABLE notifications
+ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, is_read);
-CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications(created_at);
-
 -- Update Consultation Records Table (add missing columns with default values)
-ALTER TABLE consultation_records 
-    ADD COLUMN IF NOT EXISTS chief_complaint TEXT,
+ALTER TABLE consultation_records
+ADD COLUMN IF NOT EXISTS chief_complaint TEXT,
     ADD COLUMN IF NOT EXISTS history_present_illness TEXT,
     ADD COLUMN IF NOT EXISTS physical_examination TEXT,
     ADD COLUMN IF NOT EXISTS assessment TEXT,
@@ -95,35 +88,45 @@ ALTER TABLE consultation_records
     ADD COLUMN IF NOT EXISTS diagnostic_results JSONB,
     ADD COLUMN IF NOT EXISTS duration_minutes INTEGER,
     ADD COLUMN IF NOT EXISTS consultation_notes TEXT;
-
 -- Add consultation_type with default value for existing records
-DO $$
-BEGIN
-    -- First add the column as nullable
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='consultation_records' AND column_name='consultation_type') THEN
-        ALTER TABLE consultation_records ADD COLUMN consultation_type consultation_type;
-        
-        -- Set default values for existing records
-        UPDATE consultation_records SET consultation_type = 'VIDEO' WHERE consultation_type IS NULL;
-        
-        -- Now make it NOT NULL
-        ALTER TABLE consultation_records ALTER COLUMN consultation_type SET NOT NULL;
-    END IF;
-END$$;
-
+DO $$ BEGIN -- First add the column as nullable
+IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_name = 'consultation_records'
+        AND column_name = 'consultation_type'
+) THEN
+ALTER TABLE consultation_records
+ADD COLUMN consultation_type consultation_type;
+-- Set default values for existing records
+UPDATE consultation_records
+SET consultation_type = 'VIDEO'
+WHERE consultation_type IS NULL;
+-- Now make it NOT NULL
+ALTER TABLE consultation_records
+ALTER COLUMN consultation_type
+SET NOT NULL;
+END IF;
+END $$;
 -- Add created_at with default value for existing records
-DO $$
-BEGIN
-    -- First add the column as nullable with default
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='consultation_records' AND column_name='created_at') THEN
-        ALTER TABLE consultation_records ADD COLUMN created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
-        
-        -- Set created_at for existing records
-        UPDATE consultation_records SET created_at = now() WHERE created_at IS NULL;
-        
-        -- Now make it NOT NULL and set default
-        ALTER TABLE consultation_records 
-            ALTER COLUMN created_at SET NOT NULL,
-            ALTER COLUMN created_at SET DEFAULT now();
-    END IF;
-END$$;
+DO $$ BEGIN -- First add the column as nullable with default
+IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_name = 'consultation_records'
+        AND column_name = 'created_at'
+) THEN
+ALTER TABLE consultation_records
+ADD COLUMN created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
+-- Set created_at for existing records
+UPDATE consultation_records
+SET created_at = now()
+WHERE created_at IS NULL;
+-- Now make it NOT NULL and set default
+ALTER TABLE consultation_records
+ALTER COLUMN created_at
+SET NOT NULL,
+    ALTER COLUMN created_at
+SET DEFAULT now();
+END IF;
+END $$;

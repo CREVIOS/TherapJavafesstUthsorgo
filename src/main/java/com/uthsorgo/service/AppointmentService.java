@@ -29,8 +29,8 @@ public class AppointmentService {
     private final ProviderUnavailableRepository unavailableRepository;
 
     public Appointment createAppointment(Appointment appointment) {
-        if (!isProviderAvailable(appointment.getProvider(), appointment.getAppointmentTime(), 
-                                appointment.getDurationMinutes())) {
+        if (!isProviderAvailable(appointment.getProvider(), appointment.getAppointmentTime(),
+                appointment.getDurationMinutes())) {
             throw new IllegalArgumentException("Provider is not available at the requested time");
         }
         return appointmentRepository.save(appointment);
@@ -41,13 +41,13 @@ public class AppointmentService {
     }
 
     public List<Appointment> getPatientAppointments(PatientUser patient) {
-        return appointmentRepository.findByPatientAndStatusIn(patient, 
-            Arrays.asList(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED));
+        return appointmentRepository.findByPatientAndStatusIn(patient,
+                Arrays.asList(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED));
     }
 
     public List<Appointment> getProviderAppointments(ProviderUser provider) {
         return appointmentRepository.findByProviderAndStatusIn(provider,
-            Arrays.asList(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED));
+                Arrays.asList(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED));
     }
 
     public List<Appointment> getUpcomingPatientAppointments(UUID patientId) {
@@ -84,27 +84,30 @@ public class AppointmentService {
         LocalTime time = appointmentTime.toLocalTime();
         LocalDateTime endTime = appointmentTime.plusMinutes(durationMinutes);
 
+        // Our DB stores day_of_week as 1..7 (Mon..Sun). Java DayOfWeek.getValue() is
+        // 1..7 (Mon..Sun) too.
+        Integer dayOfWeekValue = dayOfWeek.getValue();
         List<ProviderWeeklySchedule> schedules = scheduleRepository
-            .findByProviderAndDayOfWeekAndIsActiveTrue(provider, dayOfWeek);
-        
+                .findByProviderAndDayOfWeekAndIsActiveTrue(provider, dayOfWeekValue);
+
         boolean withinSchedule = schedules.stream()
-            .anyMatch(schedule -> schedule.isTimeSlotWithin(time) && 
-                                schedule.isTimeSlotWithin(endTime.toLocalTime()));
-        
+                .anyMatch(schedule -> schedule.isTimeSlotWithin(time) &&
+                        schedule.isTimeSlotWithin(endTime.toLocalTime()));
+
         if (!withinSchedule) {
             return false;
         }
 
         List<ProviderUnavailable> unavailabilities = unavailableRepository
-            .findProviderUnavailabilityDuring(provider, appointmentTime, endTime);
-        
+                .findProviderUnavailabilityDuring(provider, appointmentTime, endTime);
+
         if (!unavailabilities.isEmpty()) {
             return false;
         }
 
         List<Appointment> existingAppointments = appointmentRepository
-            .findProviderBookedSlots(provider, appointmentTime.toLocalDate());
-        
+                .findProviderBookedSlots(provider, appointmentTime.toLocalDate());
+
         return existingAppointments.isEmpty();
     }
 

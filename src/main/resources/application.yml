@@ -5,20 +5,25 @@ spring:
     allow-bean-definition-overriding: false
   
   datasource:
+    # Using transaction mode (port 6543) - optimized for serverless/Spring Boot
     url: ${DATABASE_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:6543/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&pgbouncer=true&prepareThreshold=0&preparedStatementCacheQueries=0&currentSchema=public}
     username: postgres.hfebwznqmyktkpzmufnn
     password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
-      idle-timeout: 300000
-      max-lifetime: 1800000
+      # CRITICAL: Use minimal pool size with transaction mode poolers
+      maximum-pool-size: 1  # keep a single connection with transaction poolers
+      minimum-idle: 0       # don't hold extra idle connections
+      idle-timeout: 60000   # Reduced from 300000 (1 minute)
+      max-lifetime: 300000  # Reduced from 1800000 (5 minutes)
       connection-timeout: 30000
       leak-detection-threshold: 60000
       data-source-properties:
         prepareThreshold: 0
         preparedStatementCacheQueries: 0
+        # Add these for better Supavisor compatibility
+        reWriteBatchedInserts: true
+        tcp-keep-alive: true
 
   jpa:
     hibernate:
@@ -32,10 +37,12 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         jdbc:
           time_zone: UTC
+        # Keep Hibernate defaults for interpretation cache to avoid capacity errors
     open-in-view: false
 
   flyway:
-    enabled: false
+    enabled: true
+    # Use direct URL for migrations (port 5432)
     url: ${DIRECT_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&prepareThreshold=0&preparedStatementCacheQueries=0}
     user: postgres.hfebwznqmyktkpzmufnn
     password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
@@ -117,6 +124,12 @@ uthsorgo:
     allowed-methods: GET,POST,PUT,DELETE,OPTIONS,PATCH
     allowed-headers: "*"
     allow-credentials: true
+  agora:
+    app-id: ${AGORA_APP_ID:4c21ee2488af41749893df6e5a2f8faf}
+    app-certificate: ${AGORA_APP_CERTIFICATE:}
+    customer-id: ${AGORA_CUSTOMER_ID:}
+    customer-secret: ${AGORA_CUSTOMER_SECRET:}
+    stt-base-url: ${AGORA_STT_BASE_URL:https://api.agora.io}
   
   api:
     rate-limit:
