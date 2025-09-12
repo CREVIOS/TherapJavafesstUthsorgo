@@ -3,6 +3,7 @@ package com.uthsorgo.user;
 import com.uthsorgo.user.enums.UserRole;
 import com.uthsorgo.user.enums.Gender;
 import com.uthsorgo.user.enums.BloodType;
+import com.uthsorgo.user.converter.BloodTypeConverter;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -44,8 +45,8 @@ public class PatientUser extends User {
     @Column(name = "gender")
     private Gender gender;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "blood_type")
+    @Convert(converter = BloodTypeConverter.class)
+    @Column(name = "blood_type", columnDefinition = "blood_type")
     private BloodType bloodType;
 
     @Column(name = "allergies", columnDefinition = "TEXT[]")
@@ -56,22 +57,19 @@ public class PatientUser extends User {
     @Column(name = "emergency_contact", length = 255)
     private String emergencyContact;
 
-    @Size(max = 20, message = "Emergency phone must not exceed 20 characters")
-    @Column(name = "emergency_phone", length = 20)
-    private String emergencyPhone;
+    // Emergency phone removed as per schema normalization
 
     /**
      * Constructor for creating a new patient user.
      */
     public PatientUser(String email, String name, String phone, String emergencyContact,
-            String emergencyPhone, LocalDate dateOfBirth, Gender gender, BloodType bloodType) {
+            LocalDate dateOfBirth, Gender gender, BloodType bloodType) {
         super();
         setEmail(email);
         setName(name);
         setPhone(phone);
         setRole(UserRole.PATIENT);
         this.emergencyContact = emergencyContact;
-        this.emergencyPhone = emergencyPhone;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
         this.bloodType = bloodType;

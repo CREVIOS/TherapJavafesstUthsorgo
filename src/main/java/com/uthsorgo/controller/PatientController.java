@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,8 +32,42 @@ public class PatientController {
     @GetMapping("/{patientId}/medications/active")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Active medications for patient")
-    public ResponseEntity<List<PatientMedication>> getActiveMedications(@PathVariable UUID patientId) {
-        return ResponseEntity.ok(medicationService.getCurrentlyActiveMedications(patientId));
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<MedicationDTO>> getActiveMedications(@PathVariable UUID patientId) {
+        List<MedicationDTO> result = medicationService.getCurrentlyActiveMedications(patientId)
+                .stream()
+                .map(m -> new MedicationDTO(
+                        m.getId(),
+                        m.getMedicationName(),
+                        m.getDosage(),
+                        m.getFrequency(),
+                        m.getStartDate(),
+                        m.getEndDate(),
+                        Boolean.TRUE.equals(m.getIsActive()),
+                        m.getNotes(),
+                        safeProviderName(m)))
+                .toList();
+        return ResponseEntity.ok(result);
+    }
+
+    private String safeProviderName(PatientMedication m) {
+        try {
+            return m.getPrescribedBy() != null ? String.valueOf(m.getPrescribedBy().getName()) : null;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    public static record MedicationDTO(
+            UUID id,
+            String medicationName,
+            String dosage,
+            String frequency,
+            java.time.LocalDate startDate,
+            java.time.LocalDate endDate,
+            boolean isActive,
+            String notes,
+            String prescribedBy) {
     }
 
     @GetMapping("/{patientId}/diagnostics")
@@ -46,7 +81,7 @@ public class PatientController {
     @PreAuthorize("permitAll()")
     @Operation(summary = "Recent health metrics for patient (last 72h)")
     public ResponseEntity<List<HealthMetric>> getRecentMetrics(@PathVariable UUID patientId,
-                                                               @RequestParam(defaultValue = "72") int hours) {
+            @RequestParam(defaultValue = "72") int hours) {
         return ResponseEntity.ok(healthMetricService.getRecentPatientMetrics(patientId, hours));
     }
 
@@ -57,5 +92,3 @@ public class PatientController {
         return ResponseEntity.ok(emergencyAlertService.countActiveAlertsForPatient(patientId));
     }
 }
-
-

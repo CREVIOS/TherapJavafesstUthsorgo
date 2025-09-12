@@ -23,7 +23,7 @@ public class JwtManualTester {
         
         log.info("=== JWT Manual Testing ===");
         log.info("Token: {}...", token.substring(0, 50));
-        String secret = configuredSecret == null ? "" : configuredSecret.trim();
+        String secret = configuredSecret != null ? configuredSecret.trim() : "";
         log.info("JWT Secret length: {}", secret.length());
         
         // Test different secret formats

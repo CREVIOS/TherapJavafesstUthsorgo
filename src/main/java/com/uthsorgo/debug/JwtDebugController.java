@@ -22,7 +22,7 @@ import java.util.Map;
  * REMOVE THIS IN PRODUCTION!
  */
 @RestController
-@RequestMapping("/api/v1/debug/jwt")
+@RequestMapping("/debug/jwt")
 @RequiredArgsConstructor
 @Slf4j
 public class JwtDebugController {
@@ -30,7 +30,7 @@ public class JwtDebugController {
     private final SupabaseJwtValidator supabaseJwtValidator;
     private final JwtUtils jwtUtils;
     private final JwtManualTester jwtManualTester;
-    
+
     @Value("${uthsorgo.supabase.jwt.secret}")
     private String configuredSecret;
 
@@ -41,60 +41,60 @@ public class JwtDebugController {
     public ResponseEntity<Map<String, Object>> testJwt(@RequestBody Map<String, String> request) {
         String token = request.get("token");
         String testSecret = request.get("secret"); // Optional: test with different secret
-        
+
         Map<String, Object> result = new HashMap<>();
         result.put("token", token != null ? token.substring(0, Math.min(50, token.length())) + "..." : "null");
-        
+
         if (token == null || token.isEmpty()) {
             result.put("error", "Token is required");
             return ResponseEntity.badRequest().body(result);
         }
-        
+
         try {
             // Test with current configuration
             boolean isValid = supabaseJwtValidator.validateToken(token);
             result.put("validWithCurrentConfig", isValid);
-            
+
             if (isValid) {
                 String userId = supabaseJwtValidator.getUserIdFromToken(token);
                 String email = supabaseJwtValidator.getEmailFromToken(token);
                 String role = supabaseJwtValidator.getRoleFromToken(token);
-                
+
                 result.put("userId", userId);
                 result.put("email", email);
                 result.put("role", role);
             }
-            
+
             // Test with custom secret if provided
             if (testSecret != null && !testSecret.isEmpty()) {
                 boolean customValid = testWithSecret(token, testSecret);
                 result.put("validWithCustomSecret", customValid);
-                
+
                 if (customValid) {
                     Claims claims = parseWithSecret(token, testSecret);
                     result.put("customSecretClaims", Map.of(
-                        "sub", claims.getSubject(),
-                        "email", claims.get("email", String.class),
-                        "user_metadata", claims.get("user_metadata")
-                    ));
+                            "sub", claims.getSubject(),
+                            "email", claims.get("email", String.class),
+                            "user_metadata", claims.get("user_metadata")));
                 }
             }
-            
+
             // Test with JwtUtils
             boolean jwtUtilsValid = jwtUtils.validateJwtToken(token);
             result.put("validWithJwtUtils", jwtUtilsValid);
-            
+
             result.put("configuredSecretLength", configuredSecret.length());
-            result.put("configuredSecretPrefix", configuredSecret.substring(0, Math.min(10, configuredSecret.length())) + "...");
-            
+            result.put("configuredSecretPrefix",
+                    configuredSecret.substring(0, Math.min(10, configuredSecret.length())) + "...");
+
         } catch (Exception e) {
             result.put("error", e.getMessage());
             log.error("JWT test failed", e);
         }
-        
+
         return ResponseEntity.ok(result);
     }
-    
+
     /**
      * Manual test endpoint.
      */
@@ -103,7 +103,7 @@ public class JwtDebugController {
         jwtManualTester.testJwtValidation();
         return ResponseEntity.ok("Manual test completed. Check logs for results.");
     }
-    
+
     private boolean testWithSecret(String token, String secret) {
         try {
             parseWithSecret(token, secret);
@@ -112,7 +112,7 @@ public class JwtDebugController {
             return false;
         }
     }
-    
+
     private Claims parseWithSecret(String token, String secret) {
         try {
             // Try Base64 decode first

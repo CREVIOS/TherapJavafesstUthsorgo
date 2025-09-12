@@ -8,12 +8,10 @@ import com.uthsorgo.entity.ProviderUnavailable;
 import com.uthsorgo.entity.ProviderWeeklySchedule;
 import com.uthsorgo.service.AppointmentService;
 import com.uthsorgo.user.ProviderUser;
-import com.uthsorgo.user.enums.UserRole;
+
 import com.uthsorgo.user.repository.ProviderUserRepository;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
+
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,12 +22,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/v1/providers")
+@RequestMapping("/providers")
 @RequiredArgsConstructor
 @Tag(name = "Providers", description = "APIs for provider directory and availability")
 public class ProviderController {
@@ -49,7 +45,7 @@ public class ProviderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Search/list active providers")
     public ResponseEntity<Page<ProviderResponse>> search(
             @Valid ProviderSearchRequest req) {
