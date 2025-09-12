@@ -1,6 +1,6 @@
 package com.uthsorgo.user.repository;
 
-import com.uthsorgo.diagnostic.enums.UrgencyLevel;
+import com.uthsorgo.entity.enums.UrgencyLevel;
 import com.uthsorgo.user.ProviderUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -193,4 +193,10 @@ public interface ProviderUserRepository extends JpaRepository<ProviderUser, UUID
      * Find providers by specialization containing search term.
      */
     List<ProviderUser> findBySpecializationContainingIgnoreCaseAndIsActiveTrue(String specializationTerm);
+
+    /**
+     * Get distinct specializations (departments) across active providers.
+     */
+    @Query("SELECT DISTINCT p.specialization FROM ProviderUser p WHERE p.isActive = true AND p.specialization IS NOT NULL ORDER BY p.specialization ASC")
+    List<String> findDistinctActiveSpecializations();
 }

@@ -1,0 +1,148 @@
+package com.uthsorgo.entity;
+
+import com.uthsorgo.entity.enums.AppointmentStatus;
+import com.uthsorgo.entity.enums.ConsultationType;
+import com.uthsorgo.entity.enums.UrgencyLevel;
+import com.uthsorgo.user.PatientUser;
+import com.uthsorgo.user.ProviderUser;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.UUID;
+
+/**
+ * Appointment entity for managing patient-provider appointments.
+ * 
+ * @author Uthsorgo Team
+ */
+@Entity
+@Table(name = "appointments", 
+       indexes = {
+           @Index(name = "idx_appointments_provider_slot", columnList = "provider_id, appointment_date, start_time"),
+           @Index(name = "idx_appointments_patient_recent", columnList = "patient_id, appointment_date DESC, status")
+       })
+@EntityListeners(AuditingEntityListener.class)
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Appointment {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.AUTO)
+    @Column(name = "id", updatable = false, nullable = false)
+    private UUID id;
+
+    @NotNull(message = "Patient is required")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "patient_id", nullable = false, referencedColumnName = "user_id")
+    private PatientUser patient;
+
+    @NotNull(message = "Provider is required")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "provider_id", nullable = false, referencedColumnName = "user_id")
+    private ProviderUser provider;
+
+    @NotNull(message = "Appointment date is required")
+    @Column(name = "appointment_date", nullable = false)
+    private LocalDate appointmentDate;
+
+    @NotNull(message = "Start time is required")
+    @Column(name = "start_time", nullable = false)
+    private LocalTime startTime;
+
+    @Positive(message = "Duration must be positive")
+    @Column(name = "duration_minutes", nullable = false)
+    @Builder.Default
+    private Integer durationMinutes = 30;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "consultation_type", nullable = false)
+    @Builder.Default
+    private ConsultationType consultationType = ConsultationType.VIDEO;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    @Builder.Default
+    private AppointmentStatus status = AppointmentStatus.SCHEDULED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "urgency_level", nullable = false)
+    @Builder.Default
+    private UrgencyLevel urgencyLevel = UrgencyLevel.LOW;
+
+    @Column(name = "notes", columnDefinition = "TEXT")
+    private String notes;
+
+    @CreatedDate
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    /**
+     * Confirm the appointment.
+     */
+    public void confirm() {
+        this.status = AppointmentStatus.CONFIRMED;
+    }
+
+    /**
+     * Start the appointment.
+     */
+    public void start() {
+        this.status = AppointmentStatus.IN_PROGRESS;
+    }
+
+    /**
+     * Complete the appointment.
+     */
+    public void complete() {
+        this.status = AppointmentStatus.COMPLETED;
+    }
+
+    /**
+     * Cancel the appointment.
+     */
+    public void cancel() {
+        this.status = AppointmentStatus.CANCELLED;
+    }
+
+    /**
+     * Mark as no-show.
+     */
+    public void markNoShow() {
+        this.status = AppointmentStatus.NO_SHOW;
+    }
+
+    /**
+     * Check if appointment is active (not cancelled or no-show).
+     */
+    public boolean isActive() {
+        return status != AppointmentStatus.CANCELLED && status != AppointmentStatus.NO_SHOW;
+    }
+
+    /**
+     * Check if appointment is urgent.
+     */
+    public boolean isUrgent() {
+        return urgencyLevel == UrgencyLevel.HIGH || 
+               urgencyLevel == UrgencyLevel.CRITICAL || 
+               urgencyLevel == UrgencyLevel.EMERGENCY;
+    }
+
+    /**
+     * Get the full appointment time as LocalDateTime.
+     */
+    public java.time.LocalDateTime getAppointmentTime() {
+        return appointmentDate.atTime(startTime);
+    }
+}

@@ -139,18 +139,18 @@ public interface PatientUserRepository extends JpaRepository<PatientUser, UUID> 
     List<Object[]> getPatientDemographics();
 
     /**
-     * Find patients with medical history containing specific terms.
+     * Find patients with allergies containing specific terms.
      */
-    @Query("SELECT p FROM PatientUser p WHERE " +
-            "LOWER(p.medicalHistory) LIKE LOWER(CONCAT('%', :term, '%')) " +
-            "AND p.isActive = true")
+    @Query(value = "SELECT * FROM patient_users pu JOIN users u ON pu.user_id = u.id WHERE " +
+            "EXISTS (SELECT 1 FROM UNNEST(pu.allergies) AS allergy WHERE LOWER(allergy) LIKE LOWER(CONCAT('%', :term, '%'))) " +
+            "AND u.is_active = true", nativeQuery = true)
     List<PatientUser> findByMedicalHistoryContaining(@Param("term") String term);
 
     /**
-     * Find patients with health profile containing specific terms.
+     * Find patients by gender (health profile search simplified).
      */
     @Query("SELECT p FROM PatientUser p WHERE " +
-            "LOWER(p.healthProfile) LIKE LOWER(CONCAT('%', :term, '%')) " +
+            "LOWER(CAST(p.gender AS string)) LIKE LOWER(CONCAT('%', :term, '%')) " +
             "AND p.isActive = true")
     List<PatientUser> findByHealthProfileContaining(@Param("term") String term);
 

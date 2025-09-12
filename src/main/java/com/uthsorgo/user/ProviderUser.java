@@ -1,10 +1,8 @@
 package com.uthsorgo.user;
 
-import com.uthsorgo.matching.enums.UrgencyLevel;
 import com.uthsorgo.user.enums.UserRole;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -13,11 +11,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * Provider User entity extending the base User class.
@@ -55,31 +48,17 @@ public class ProviderUser extends User {
     @Column(name = "license_number", unique = true, nullable = false, length = 100)
     private String licenseNumber;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "availability", columnDefinition = "JSONB")
-    private Map<String, Object> availability;
-
     @Size(max = 255, message = "Location must not exceed 255 characters")
     @Column(name = "location", length = 255)
     private String location;
-
-    @Column(name = "qualifications", columnDefinition = "TEXT[]")
-    @Convert(converter = StringListConverter.class)
-    private List<String> qualifications;
 
     @Positive(message = "Experience years must be positive")
     @Column(name = "experience_years")
     private Integer experienceYears;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "urgency_support", columnDefinition = "urgency_level[]")
-    @Convert(converter = UrgencyLevelListConverter.class)
-    private List<UrgencyLevel> urgencySupport;
-
-    @Positive(message = "Max patients per day must be positive")
-    @Column(name = "max_patients_per_day")
+    @Column(name = "is_verified", nullable = false)
     @Builder.Default
-    private Integer maxPatientsPerDay = 20;
+    private Boolean isVerified = false;
 
     /**
      * Constructor for creating a new provider user.
@@ -95,70 +74,28 @@ public class ProviderUser extends User {
         this.licenseNumber = licenseNumber;
         this.location = location;
         this.experienceYears = experienceYears;
-        this.urgencySupport = List.of(UrgencyLevel.ROUTINE, UrgencyLevel.URGENT);
+        this.isVerified = false;
     }
 
     /**
-     * Check if provider supports a specific urgency level.
+     * Verify the provider's credentials.
      */
-    public boolean supportsUrgencyLevel(UrgencyLevel urgencyLevel) {
-        return urgencySupport != null && urgencySupport.contains(urgencyLevel);
+    public void verify() {
+        this.isVerified = true;
     }
 
     /**
-     * Add support for an urgency level.
+     * Revoke the provider's verification.
      */
-    public void addUrgencySupport(UrgencyLevel urgencyLevel) {
-        if (urgencySupport == null) {
-            urgencySupport = new java.util.ArrayList<>();
-        }
-        if (!urgencySupport.contains(urgencyLevel)) {
-            urgencySupport.add(urgencyLevel);
-        }
+    public void revokeVerification() {
+        this.isVerified = false;
     }
 
     /**
-     * Remove support for an urgency level.
+     * Check if provider is verified.
      */
-    public void removeUrgencySupport(UrgencyLevel urgencyLevel) {
-        if (urgencySupport != null) {
-            urgencySupport.remove(urgencyLevel);
-        }
-    }
-
-    /**
-     * Add a qualification to the provider's qualifications list.
-     */
-    public void addQualification(String qualification) {
-        if (qualifications == null) {
-            qualifications = new java.util.ArrayList<>();
-        }
-        if (!qualifications.contains(qualification)) {
-            qualifications.add(qualification);
-        }
-    }
-
-    /**
-     * Remove a qualification from the provider's qualifications list.
-     */
-    public void removeQualification(String qualification) {
-        if (qualifications != null) {
-            qualifications.remove(qualification);
-        }
-    }
-
-    /**
-     * Check if provider has a specific qualification.
-     */
-    public boolean hasQualification(String qualification) {
-        return qualifications != null && qualifications.contains(qualification);
-    }
-
-    /**
-     * Check if the provider can handle emergency cases.
-     */
-    public boolean canHandleEmergencies() {
-        return supportsUrgencyLevel(UrgencyLevel.CRITICAL);
+    public boolean isVerified() {
+        return Boolean.TRUE.equals(isVerified);
     }
 
     /**
@@ -176,35 +113,5 @@ public class ProviderUser extends User {
      */
     public String getProfessionalTitle() {
         return "Dr. " + getName() + " - " + specialization;
-    }
-}
-
-/**
- * JPA Converter for UrgencyLevel List to PostgreSQL urgency_level[] mapping.
- */
-@Converter
-class UrgencyLevelListConverter implements AttributeConverter<List<UrgencyLevel>, String> {
-
-    private static final String DELIMITER = ",";
-
-    @Override
-    public String convertToDatabaseColumn(List<UrgencyLevel> urgencyLevels) {
-        if (urgencyLevels == null || urgencyLevels.isEmpty()) {
-            return null;
-        }
-        return urgencyLevels.stream()
-                .map(UrgencyLevel::name)
-                .reduce((a, b) -> a + DELIMITER + b)
-                .orElse(null);
-    }
-
-    @Override
-    public List<UrgencyLevel> convertToEntityAttribute(String string) {
-        if (string == null || string.trim().isEmpty()) {
-            return new java.util.ArrayList<>();
-        }
-        return java.util.Arrays.stream(string.split(DELIMITER))
-                .map(UrgencyLevel::valueOf)
-                .collect(java.util.stream.Collectors.toList());
     }
 }
