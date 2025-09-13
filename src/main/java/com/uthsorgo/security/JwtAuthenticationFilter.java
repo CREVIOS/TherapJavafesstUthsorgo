@@ -133,14 +133,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Skip JWT filter for public endpoints
         return path.startsWith("/api/v1/auth/") ||
                 path.startsWith("/api/v1/public/") ||
-                // Allow read-only dashboard endpoints while wiring
-                path.startsWith("/api/v1/patients/") ||
-                path.startsWith("/patients/") ||
-                path.startsWith("/api/v1/providers/") ||
+                // Allow read-only dashboard endpoints while wiring - but only for GET operations
+                // and exclude specific protected endpoints
+                (path.startsWith("/api/v1/patients/") && request.getMethod().equals("GET")) ||
+                (path.startsWith("/patients/") && request.getMethod().equals("GET")) ||
+                // Remove providers from the exclusion list since they need authentication
+                // path.startsWith("/api/v1/providers/") || 
                 path.startsWith("/api/v1/appointments/") ||
                 path.startsWith("/appointments/") ||
                 path.startsWith("/api/v1/provider-dashboard/") ||
-                path.startsWith("/provider-dashboard/") ||
+                (path.startsWith("/provider-dashboard/") && request.getMethod().equals("GET")) ||
                 path.startsWith("/swagger-ui/") ||
                 path.startsWith("/v3/api-docs/") ||
                 path.startsWith("/actuator/") ||
