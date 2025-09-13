@@ -1,6 +1,8 @@
 package com.uthsorgo.user.repository;
 
 import com.uthsorgo.user.PatientUser;
+import com.uthsorgo.user.enums.BloodType;
+import com.uthsorgo.user.enums.Gender;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -42,12 +44,12 @@ public interface PatientUserRepository extends JpaRepository<PatientUser, UUID> 
     /**
      * Find patients by gender.
      */
-    List<PatientUser> findByGenderAndIsActiveTrue(String gender);
+    List<PatientUser> findByGenderAndIsActiveTrue(Gender gender);
 
     /**
      * Find patients by blood type.
      */
-    List<PatientUser> findByBloodTypeAndIsActiveTrue(String bloodType);
+    List<PatientUser> findByBloodTypeAndIsActiveTrue(BloodType bloodType);
 
     /**
      * Find patients by age range (based on date of birth).
@@ -79,7 +81,7 @@ public interface PatientUserRepository extends JpaRepository<PatientUser, UUID> 
     /**
      * Find patients with any allergies.
      */
-    @Query("SELECT p FROM PatientUser p WHERE p.allergies IS NOT NULL AND p.allergies <> '' AND p.isActive = true")
+    @Query("SELECT p FROM PatientUser p WHERE p.allergies IS NOT NULL AND SIZE(p.allergies) > 0 AND p.isActive = true")
     List<PatientUser> findPatientsWithAllergies();
 
     /**
@@ -93,7 +95,7 @@ public interface PatientUserRepository extends JpaRepository<PatientUser, UUID> 
      * Find patients with incomplete profiles.
      */
     @Query("SELECT p FROM PatientUser p WHERE " +
-            "(p.dateOfBirth IS NULL OR p.gender IS NULL OR p.gender = '' OR " +
+            "(p.dateOfBirth IS NULL OR p.gender IS NULL OR " +
             "p.emergencyContact IS NULL OR p.emergencyContact = '') AND p.isActive = true")
     List<PatientUser> findPatientsWithIncompleteProfiles();
 
@@ -107,19 +109,22 @@ public interface PatientUserRepository extends JpaRepository<PatientUser, UUID> 
     Page<PatientUser> searchPatients(@Param("searchTerm") String searchTerm, Pageable pageable);
 
     /**
-     * Find patients by emergency contact.
+     * Find patients by emergency contact using native query for JSONB search.
      */
-    List<PatientUser> findByEmergencyContactContainingIgnoreCaseAndIsActiveTrue(String emergencyContact);
+    @Query(value = "SELECT * FROM patient_users pu JOIN users u ON pu.user_id = u.id WHERE " +
+            "LOWER(pu.emergency_contact::text) LIKE LOWER(CONCAT('%', :emergencyContact, '%')) " +
+            "AND u.is_active = true", nativeQuery = true)
+    List<PatientUser> findByEmergencyContactContainingIgnoreCaseAndIsActiveTrue(@Param("emergencyContact") String emergencyContact);
 
     /**
      * Count patients by gender.
      */
-    long countByGenderAndIsActiveTrue(String gender);
+    long countByGenderAndIsActiveTrue(Gender gender);
 
     /**
      * Count patients by blood type.
      */
-    long countByBloodTypeAndIsActiveTrue(String bloodType);
+    long countByBloodTypeAndIsActiveTrue(BloodType bloodType);
 
     /**
      * Find patients born after a specific date.
@@ -147,17 +152,16 @@ public interface PatientUserRepository extends JpaRepository<PatientUser, UUID> 
     List<PatientUser> findByMedicalHistoryContaining(@Param("term") String term);
 
     /**
-     * Find patients by gender (health profile search simplified).
+     * Find patients by name containing term (health profile search simplified).
      */
     @Query("SELECT p FROM PatientUser p WHERE " +
-            "LOWER(CAST(p.gender AS string)) LIKE LOWER(CONCAT('%', :term, '%')) " +
-            "AND p.isActive = true")
+            "LOWER(p.name) LIKE LOWER(CONCAT('%', :term, '%')) AND p.isActive = true")
     List<PatientUser> findByHealthProfileContaining(@Param("term") String term);
 
     /**
      * Find patients by multiple blood types.
      */
-    List<PatientUser> findByBloodTypeInAndIsActiveTrue(List<String> bloodTypes);
+    List<PatientUser> findByBloodTypeInAndIsActiveTrue(List<BloodType> bloodTypes);
 
     /**
      * Count total active patients.

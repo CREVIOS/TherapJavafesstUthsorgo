@@ -47,7 +47,7 @@ import java.util.UUID;
  * @author Uthsorgo Team
  */
 @RestController
-@RequestMapping("/users")
+@RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "User Management", description = "APIs for managing users in the healthcare system")
@@ -114,10 +114,10 @@ public class UserController {
                         @ApiResponse(responseCode = "404", description = "User not found"),
                         @ApiResponse(responseCode = "403", description = "Access denied")
         })
-        @GetMapping("/{userId}")
-        @PreAuthorize("hasRole('ADMIN') or @userService.existsActiveUser(#userId)")
-        public ResponseEntity<UserResponse> getUserById(
-                        @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId) {
+    @GetMapping("/{userId}")
+    @PreAuthorize("@authorizationService.canAccessUserProfile(#userId)")
+    public ResponseEntity<UserResponse> getUserById(
+                    @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId) {
 
                 log.debug("Getting user by ID: {}", userId);
 
@@ -134,11 +134,11 @@ public class UserController {
                         @ApiResponse(responseCode = "400", description = "Invalid request data"),
                         @ApiResponse(responseCode = "403", description = "Access denied")
         })
-        @PutMapping("/{userId}")
-        @PreAuthorize("hasRole('ADMIN') or @userService.existsActiveUser(#userId)")
-        public ResponseEntity<UserResponse> updateUser(
-                        @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId,
-                        @Valid @RequestBody UserUpdateRequest request) {
+    @PutMapping("/{userId}")
+    @PreAuthorize("@authorizationService.canAccessUserProfile(#userId)")
+    public ResponseEntity<UserResponse> updateUser(
+                    @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId,
+                    @Valid @RequestBody UserUpdateRequest request) {
 
                 log.info("Updating user with ID: {}", userId);
 

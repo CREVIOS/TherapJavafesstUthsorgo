@@ -44,12 +44,12 @@ public class Appointment {
     private UUID id;
 
     @NotNull(message = "Patient is required")
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "patient_id", nullable = false, referencedColumnName = "user_id")
     private PatientUser patient;
 
     @NotNull(message = "Provider is required")
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "provider_id", nullable = false, referencedColumnName = "user_id")
     private ProviderUser provider;
 

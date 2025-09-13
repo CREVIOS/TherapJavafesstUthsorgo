@@ -54,6 +54,7 @@ public class DepartmentController {
                 .location(p.getLocation())
                 .experienceYears(p.getExperienceYears())
                 .verified(p.isVerified())
+                .bio(p.getBio())
                 .build();
     }
 }

@@ -55,13 +55,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     try {
                         uuid = java.util.UUID.fromString(userId);
                     } catch (Exception ignore) {
+                        log.debug("Failed to parse UUID from token: {}", userId);
                     }
                     if (uuid == null)
                         throw ex;
-                    if (userDetailsService instanceof com.uthsorgo.user.service.UserDetailsServiceImpl uds) {
-                        userDetails = uds.loadUserById(uuid);
-                    } else {
-                        throw ex;
+                    
+                    try {
+                        if (userDetailsService instanceof com.uthsorgo.user.service.UserDetailsServiceImpl uds) {
+                            userDetails = uds.loadUserById(uuid);
+                        } else {
+                            throw ex;
+                        }
+                    } catch (Exception e) {
+                        // Log the real cause of the exception for debugging
+                        log.error("Error loading user by ID {}: {}", uuid, e.getMessage());
+                        Throwable rootCause = getRootCause(e);
+                        if (rootCause != null) {
+                            log.error("Root cause: {} - {}", rootCause.getClass().getName(), rootCause.getMessage());
+                        }
+                        throw e;
                     }
                 }
 
@@ -82,6 +94,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+    
+    /**
+     * Helper method to get the root cause of an exception
+     */
+    private Throwable getRootCause(Throwable throwable) {
+        if (throwable == null) {
+            return null;
+        }
+        Throwable cause = throwable.getCause();
+        if (cause == null) {
+            return throwable;
+        }
+        return getRootCause(cause);
     }
 
     /**

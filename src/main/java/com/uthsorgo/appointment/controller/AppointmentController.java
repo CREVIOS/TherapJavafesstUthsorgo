@@ -2,6 +2,7 @@ package com.uthsorgo.appointment.controller;
 
 import com.uthsorgo.appointment.dto.AppointmentRequest;
 import com.uthsorgo.appointment.dto.AppointmentResponse;
+import com.uthsorgo.appointment.dto.AppointmentWithPatientResponse;
 import com.uthsorgo.entity.Appointment;
 import com.uthsorgo.service.AppointmentService;
 import com.uthsorgo.user.PatientUser;
@@ -75,6 +76,15 @@ public class AppointmentController {
         return ResponseEntity.ok(list);
     }
 
+    @GetMapping("/provider/{providerId}/all")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "List all appointments for a provider with patient names")
+    public ResponseEntity<List<AppointmentWithPatientResponse>> allForProvider(@PathVariable UUID providerId) {
+        List<AppointmentWithPatientResponse> list = appointmentService.getAllProviderAppointments(providerId)
+                .stream().map(this::toResponseWithPatient).collect(Collectors.toList());
+        return ResponseEntity.ok(list);
+    }
+
     @PostMapping("/{id}/confirm")
     @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
     @Operation(summary = "Confirm an appointment")
@@ -103,6 +113,38 @@ public class AppointmentController {
                 .status(a.getStatus())
                 .urgencyLevel(a.getUrgencyLevel())
                 .notes(a.getNotes())
+                .build();
+    }
+
+    private AppointmentWithPatientResponse toResponseWithPatient(Appointment a) {
+        return AppointmentWithPatientResponse.builder()
+                .id(a.getId())
+                .patientId(a.getPatient().getId())
+                .patientName(a.getPatient().getName())
+                .providerId(a.getProvider().getId())
+                .appointmentDate(a.getAppointmentDate())
+                .startTime(a.getStartTime())
+                .durationMinutes(a.getDurationMinutes())
+                .consultationType(a.getConsultationType())
+                .status(a.getStatus())
+                .urgencyLevel(a.getUrgencyLevel())
+                .notes(a.getNotes())
+                .build();
+    }
+
+    private AppointmentWithPatientResponse toResponseFromRawData(Object[] row, UUID providerId) {
+        return AppointmentWithPatientResponse.builder()
+                .id((UUID) row[0])
+                .appointmentDate((java.time.LocalDate) row[1])
+                .startTime((java.time.LocalTime) row[2])
+                .durationMinutes((Integer) row[3])
+                .consultationType((com.uthsorgo.entity.enums.ConsultationType) row[4])
+                .status((com.uthsorgo.entity.enums.AppointmentStatus) row[5])
+                .urgencyLevel((com.uthsorgo.entity.enums.UrgencyLevel) row[6])
+                .notes((String) row[7])
+                .patientId((UUID) row[8])
+                .patientName((String) row[9])
+                .providerId(providerId)
                 .build();
     }
 }

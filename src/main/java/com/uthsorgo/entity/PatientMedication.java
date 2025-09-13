@@ -1,8 +1,8 @@
 package com.uthsorgo.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.uthsorgo.user.PatientUser;
 import com.uthsorgo.user.ProviderUser;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -44,7 +44,7 @@ public class PatientMedication {
 
     @NotNull(message = "Patient is required")
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "patient_id", nullable = false, referencedColumnName = "id")
+    @JoinColumn(name = "patient_id", nullable = false, referencedColumnName = "user_id")
     @JsonIgnore
     private PatientUser patient;
 
@@ -65,7 +65,7 @@ public class PatientMedication {
 
     @NotNull(message = "Prescribing provider is required")
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "prescribed_by", nullable = false, referencedColumnName = "id")
+    @JoinColumn(name = "prescribed_by", nullable = false, referencedColumnName = "user_id")
     @JsonIgnore
     private ProviderUser prescribedBy;
 
@@ -102,12 +102,12 @@ public class PatientMedication {
         if (!Boolean.TRUE.equals(isActive)) {
             return false;
         }
-
+        
         LocalDate now = LocalDate.now();
         if (startDate != null && now.isBefore(startDate)) {
             return false;
         }
-
+        
         return endDate == null || !now.isAfter(endDate);
     }
 

@@ -122,4 +122,14 @@ public class AppointmentService {
     public List<ProviderWeeklySchedule> getProviderSchedule(ProviderUser provider) {
         return scheduleRepository.findByProviderAndIsActiveTrue(provider);
     }
+
+    @Transactional(readOnly = true)
+    public List<Appointment> getAllProviderAppointments(UUID providerId) {
+        return appointmentRepository.findByProviderIdOrderByAppointmentDateAscStartTimeAsc(providerId);
+    }
+    
+    @Transactional(readOnly = true)
+    public List<Object[]> getAppointmentsWithPatientNames(UUID providerId) {
+        return appointmentRepository.findAppointmentsWithPatientNames(providerId);
+    }
 }

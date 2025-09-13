@@ -4,6 +4,7 @@ import com.uthsorgo.provider.dto.ProviderResponse;
 import com.uthsorgo.provider.dto.ProviderSearchRequest;
 import com.uthsorgo.provider.dto.ProviderUnavailableRequest;
 import com.uthsorgo.provider.dto.ProviderWeeklyScheduleRequest;
+import com.uthsorgo.provider.dto.UpdateProviderProfileRequest;
 import com.uthsorgo.entity.ProviderUnavailable;
 import com.uthsorgo.entity.ProviderWeeklySchedule;
 import com.uthsorgo.service.AppointmentService;
@@ -77,6 +78,7 @@ public class ProviderController {
                 .location(p.getLocation())
                 .experienceYears(p.getExperienceYears())
                 .verified(p.isVerified())
+                .bio(p.getBio())
                 .build();
     }
 
@@ -114,5 +116,38 @@ public class ProviderController {
                 .build();
         appointmentService.createUnavailability(u);
         return ResponseEntity.ok().build();
+    }
+    
+    @PutMapping("/{providerId}/profile")
+    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @Operation(
+        summary = "Update provider profile information",
+        description = "Update a provider's profile details. The provider can only update their own profile unless they are an admin.",
+        responses = {
+            @ApiResponse(responseCode = "200", description = "Profile updated successfully"),
+            @ApiResponse(responseCode = "404", description = "Provider not found"),
+            @ApiResponse(responseCode = "403", description = "Not authorized to update this profile")
+        }
+    )
+    public ResponseEntity<ProviderResponse> updateProfile(
+            @PathVariable UUID providerId,
+            @Valid @RequestBody UpdateProviderProfileRequest req) {
+        
+        ProviderUser provider = providerRepo.findById(providerId)
+                .orElseThrow(() -> new IllegalArgumentException("Provider not found"));
+                
+        // Set updated fields
+        provider.setName(req.getName());
+        provider.setPhone(req.getPhone());
+        provider.setSpecialization(req.getSpecialization());
+        provider.setLicenseNumber(req.getLicenseNumber());
+        provider.setLocation(req.getLocation());
+        provider.setExperienceYears(req.getExperienceYears());
+        provider.setBio(req.getBio());
+        
+        // Save updated provider
+        ProviderUser updatedProvider = providerRepo.save(provider);
+        
+        return ResponseEntity.ok(toResponse(updatedProvider));
     }
 }

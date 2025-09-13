@@ -28,159 +28,125 @@ import java.util.Map;
 @Slf4j
 public class GlobalExceptionHandler {
 
-        /**
-         * Handle validation errors.
-         */
-        @ExceptionHandler(MethodArgumentNotValidException.class)
-        public ResponseEntity<ErrorResponse> handleValidationExceptions(
-                        MethodArgumentNotValidException ex, WebRequest request) {
+    /**
+     * Handle validation errors.
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidationExceptions(
+            MethodArgumentNotValidException ex, WebRequest request) {
 
-                Map<String, String> errors = new HashMap<>();
-                ex.getBindingResult().getAllErrors().forEach((error) -> {
-                        String fieldName = ((FieldError) error).getField();
-                        String errorMessage = error.getDefaultMessage();
-                        errors.put(fieldName, errorMessage);
-                });
+        Map<String, String> errors = new HashMap<>();
+        ex.getBindingResult().getAllErrors().forEach((error) -> {
+            String fieldName = ((FieldError) error).getField();
+            String errorMessage = error.getDefaultMessage();
+            errors.put(fieldName, errorMessage);
+        });
 
-                ErrorResponse errorResponse = ErrorResponse.builder()
-                                .timestamp(Instant.now())
-                                .status(HttpStatus.BAD_REQUEST.value())
-                                .error("Validation Failed")
-                                .message("Invalid input data")
-                                .path(request.getDescription(false).replace("uri=", ""))
-                                .validationErrors(errors)
-                                .build();
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error("Validation Failed")
+                .message("Invalid input data")
+                .path(request.getDescription(false).replace("uri=", ""))
+                .validationErrors(errors)
+                .build();
 
-                log.warn("Validation error: {}", errors);
-                return ResponseEntity.badRequest().body(errorResponse);
-        }
+        log.warn("Validation error: {}", errors);
+        return ResponseEntity.badRequest().body(errorResponse);
+    }
 
-        /**
-         * Handle illegal argument exceptions.
-         */
-        @ExceptionHandler(IllegalArgumentException.class)
-        public ResponseEntity<ErrorResponse> handleIllegalArgumentException(
-                        IllegalArgumentException ex, WebRequest request) {
+    /**
+     * Handle illegal argument exceptions.
+     */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgumentException(
+            IllegalArgumentException ex, WebRequest request) {
 
-                ErrorResponse errorResponse = ErrorResponse.builder()
-                                .timestamp(Instant.now())
-                                .status(HttpStatus.BAD_REQUEST.value())
-                                .error("Bad Request")
-                                .message(ex.getMessage())
-                                .path(request.getDescription(false).replace("uri=", ""))
-                                .build();
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error("Bad Request")
+                .message(ex.getMessage())
+                .path(request.getDescription(false).replace("uri=", ""))
+                .build();
 
-                log.warn("Illegal argument: {}", ex.getMessage());
-                return ResponseEntity.badRequest().body(errorResponse);
-        }
+        log.warn("Illegal argument: {}", ex.getMessage());
+        return ResponseEntity.badRequest().body(errorResponse);
+    }
 
-        /**
-         * Handle authentication exceptions.
-         */
-        @ExceptionHandler({ BadCredentialsException.class, UsernameNotFoundException.class })
-        public ResponseEntity<ErrorResponse> handleAuthenticationException(
-                        Exception ex, WebRequest request) {
+    /**
+     * Handle authentication exceptions.
+     */
+    @ExceptionHandler({ BadCredentialsException.class, UsernameNotFoundException.class })
+    public ResponseEntity<ErrorResponse> handleAuthenticationException(
+            Exception ex, WebRequest request) {
 
-                ErrorResponse errorResponse = ErrorResponse.builder()
-                                .timestamp(Instant.now())
-                                .status(HttpStatus.UNAUTHORIZED.value())
-                                .error("Unauthorized")
-                                .message("Authentication failed")
-                                .path(request.getDescription(false).replace("uri=", ""))
-                                .build();
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.UNAUTHORIZED.value())
+                .error("Unauthorized")
+                .message("Authentication failed")
+                .path(request.getDescription(false).replace("uri=", ""))
+                .build();
 
-                log.warn("Authentication failed: {}", ex.getMessage());
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
-        }
+        log.warn("Authentication failed: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
+    }
 
-        /**
-         * Handle access denied exceptions.
-         */
-        @ExceptionHandler(AccessDeniedException.class)
-        public ResponseEntity<ErrorResponse> handleAccessDeniedException(
-                        AccessDeniedException ex, WebRequest request) {
+    /**
+     * Handle access denied exceptions.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDeniedException(
+            AccessDeniedException ex, WebRequest request) {
 
-                ErrorResponse errorResponse = ErrorResponse.builder()
-                                .timestamp(Instant.now())
-                                .status(HttpStatus.FORBIDDEN.value())
-                                .error("Forbidden")
-                                .message("Access denied")
-                                .path(request.getDescription(false).replace("uri=", ""))
-                                .build();
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.FORBIDDEN.value())
+                .error("Forbidden")
+                .message("Access denied")
+                .path(request.getDescription(false).replace("uri=", ""))
+                .build();
 
-                log.warn("Access denied: {}", ex.getMessage());
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
-        }
+        log.warn("Access denied: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
+    }
 
-        /**
-         * Handle runtime exceptions.
-         */
-        @ExceptionHandler(RuntimeException.class)
-        public ResponseEntity<ErrorResponse> handleRuntimeException(
-                        RuntimeException ex, WebRequest request) {
+    /**
+     * Handle runtime exceptions.
+     */
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<ErrorResponse> handleRuntimeException(
+            RuntimeException ex, WebRequest request) {
 
-                // If the root cause is a JSON parse/deserialization issue, respond with 400
-                Throwable root = ex;
-                while (root.getCause() != null)
-                        root = root.getCause();
-                boolean isJsonParse = root instanceof com.fasterxml.jackson.core.JsonParseException
-                                || root instanceof com.fasterxml.jackson.databind.JsonMappingException
-                                || ex instanceof org.springframework.http.converter.HttpMessageNotReadableException;
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
+                .error("Internal Server Error")
+                .message("An unexpected error occurred: " + ex.getMessage())
+                .path(request.getDescription(false).replace("uri=", ""))
+                .build();
 
-                if (isJsonParse) {
-                        ErrorResponse bad = ErrorResponse.builder()
-                                        .timestamp(Instant.now())
-                                        .status(HttpStatus.BAD_REQUEST.value())
-                                        .error("Bad Request")
-                                        .message("Invalid request payload")
-                                        .path(request.getDescription(false).replace("uri=", ""))
-                                        .build();
-                        log.warn("Bad request payload", ex);
-                        return ResponseEntity.badRequest().body(bad);
-                }
+        log.error("Runtime exception: ", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+    }
 
-                ErrorResponse errorResponse = ErrorResponse.builder()
-                                .timestamp(Instant.now())
-                                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                                .error("Internal Server Error")
-                                .message("An unexpected error occurred")
-                                .path(request.getDescription(false).replace("uri=", ""))
-                                .build();
+    /**
+     * Handle all other exceptions.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleGlobalException(
+            Exception ex, WebRequest request) {
 
-                log.error("Runtime exception: ", ex);
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
-        }
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
+                .error("Internal Server Error")
+                .message("An unexpected error occurred")
+                .path(request.getDescription(false).replace("uri=", ""))
+                .build();
 
-        /**
-         * Handle all other exceptions.
-         */
-        @ExceptionHandler(Exception.class)
-        public ResponseEntity<ErrorResponse> handleGlobalException(
-                        Exception ex, WebRequest request) {
-
-                // For JSON parse/deserialization errors, return 400
-                boolean isJsonParse = ex instanceof org.springframework.http.converter.HttpMessageNotReadableException;
-                if (isJsonParse) {
-                        ErrorResponse bad = ErrorResponse.builder()
-                                        .timestamp(Instant.now())
-                                        .status(HttpStatus.BAD_REQUEST.value())
-                                        .error("Bad Request")
-                                        .message("Invalid request payload")
-                                        .path(request.getDescription(false).replace("uri=", ""))
-                                        .build();
-                        log.warn("Bad request payload", ex);
-                        return ResponseEntity.badRequest().body(bad);
-                }
-
-                ErrorResponse errorResponse = ErrorResponse.builder()
-                                .timestamp(Instant.now())
-                                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                                .error("Internal Server Error")
-                                .message("An unexpected error occurred")
-                                .path(request.getDescription(false).replace("uri=", ""))
-                                .build();
-
-                log.error("Unexpected exception: ", ex);
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
-        }
+        log.error("Unexpected exception: ", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+    }
 }
