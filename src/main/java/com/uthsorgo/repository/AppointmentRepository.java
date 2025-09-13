@@ -50,4 +50,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
            "WHERE a.provider.id = :providerId " +
            "ORDER BY a.appointmentDate ASC, a.startTime ASC")
     List<Object[]> findAppointmentsWithPatientNames(@Param("providerId") UUID providerId);
+    
+    /**
+     * Optimized query to fetch only appointment slots (start_time, duration) 
+     * for slot calculation purposes.
+     */
+    @Query("SELECT a.startTime, a.durationMinutes FROM Appointment a " +
+           "WHERE a.provider.id = :providerId " +
+           "AND a.appointmentDate = :targetDate " +
+           "AND a.status IN ('SCHEDULED', 'CONFIRMED')")
+    List<Object[]> findAppointmentSlotsByProviderAndDate(@Param("providerId") UUID providerId, 
+                                                         @Param("targetDate") java.time.LocalDate targetDate);
 }

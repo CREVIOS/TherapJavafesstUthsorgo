@@ -5,20 +5,10 @@ spring:
     allow-bean-definition-overriding: false
   
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:6543/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&pgbouncer=true&prepareThreshold=0&preparedStatementCacheQueries=0&currentSchema=public}
+    url: ${DATABASE_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&prepareThreshold=0&preparedStatementCacheQueries=0&currentSchema=public}
     username: postgres.hfebwznqmyktkpzmufnn
     password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
     driver-class-name: org.postgresql.Driver
-    hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
-      idle-timeout: 300000
-      max-lifetime: 1800000
-      connection-timeout: 30000
-      leak-detection-threshold: 60000
-      data-source-properties:
-        prepareThreshold: 0
-        preparedStatementCacheQueries: 0
 
   jpa:
     hibernate:
@@ -31,14 +21,15 @@ spring:
         default_schema: public
         dialect: org.hibernate.dialect.PostgreSQLDialect
         jdbc:
-          time_zone: UTC
+          # No timezone conversion - keep times exactly as stored
+          # time_zone: UTC  # REMOVED - This was causing 6-hour offset!
         type:
           blood_type: org.hibernate.type.SqlTypes.VARCHAR
     open-in-view: false
 
   flyway:
     enabled: false
-    url: ${DIRECT_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&prepareThreshold=0&preparedStatementCacheQueries=0}
+    url: ${DATABASE_URL:jdbc:postgresql://aws-1-ap-south-1.pooler.supabase.com:5432/postgres?user=postgres.hfebwznqmyktkpzmufnn&password=b27zCFTOkjNQoPPK&prepareThreshold=0&preparedStatementCacheQueries=0&currentSchema=public}
     user: postgres.hfebwznqmyktkpzmufnn
     password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
     baseline-on-migrate: true
@@ -55,7 +46,8 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
-    time-zone: UTC
+    # No timezone conversion - keep times exactly as stored in database
+    # time-zone: UTC  # REMOVED - This was causing 6-hour offset!
     property-naming-strategy: SNAKE_CASE
 
   cache:
@@ -78,7 +70,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health,info,metrics
   endpoint:
     health:
       show-details: when-authorized

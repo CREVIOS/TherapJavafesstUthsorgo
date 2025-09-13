@@ -16,6 +16,9 @@ public interface ProviderUnavailableRepository extends JpaRepository<ProviderUna
     
     List<ProviderUnavailable> findByProvider(ProviderUser provider);
     
+    @Query("SELECT u FROM ProviderUnavailable u JOIN FETCH u.provider WHERE u.provider = :provider ORDER BY u.unavailableDate DESC")
+    List<ProviderUnavailable> findByProviderOrderByUnavailableDateDesc(ProviderUser provider);
+    
     @Query("SELECT u FROM ProviderUnavailable u WHERE u.provider = :provider " +
            "AND u.endTime > :startTime AND u.startTime < :endTime")
     List<ProviderUnavailable> findProviderUnavailabilityDuring(@Param("provider") ProviderUser provider,
