@@ -1,0 +1,23 @@
+# Maven target
+/target
+
+# IDE/editor
+**/.idea
+**/.vscode
+**/.DS_Store
+**/*.iml
+
+# Maven wrapper
+.mvn/
+.mvnw*
+
+# Git
+.git/
+.gitignore
+
+# Env
+.env
+
+# Node leftovers
+**/node_modules
+**/build

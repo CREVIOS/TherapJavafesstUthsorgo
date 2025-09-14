@@ -16,13 +16,14 @@ public class AppointmentMapper {
 
     /**
      * Convert Appointment entity to AppointmentResponse DTO.
-     * Preserves LocalTime values exactly as they are stored without timezone conversion.
+     * Preserves LocalTime values exactly as they are stored without timezone
+     * conversion.
      */
     public AppointmentResponse toResponse(Appointment appointment) {
         if (appointment == null) {
             return null;
         }
-        
+
         return AppointmentResponse.builder()
                 .id(appointment.getId())
                 .patientId(appointment.getPatient().getId())
@@ -34,6 +35,7 @@ public class AppointmentMapper {
                 .status(appointment.getStatus())
                 .urgencyLevel(appointment.getUrgencyLevel())
                 .notes(appointment.getNotes())
+                .videoRoom(appointment.getVideoRoom())
                 .build();
     }
 
@@ -45,7 +47,7 @@ public class AppointmentMapper {
         if (appointment == null) {
             return null;
         }
-        
+
         return AppointmentWithPatientResponse.builder()
                 .id(appointment.getId())
                 .patientId(appointment.getPatient().getId())
@@ -58,6 +60,7 @@ public class AppointmentMapper {
                 .status(appointment.getStatus())
                 .urgencyLevel(appointment.getUrgencyLevel())
                 .notes(appointment.getNotes())
+                .videoRoom(appointment.getVideoRoom())
                 .build();
     }
 }
