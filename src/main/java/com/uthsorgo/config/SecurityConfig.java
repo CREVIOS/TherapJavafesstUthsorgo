@@ -145,7 +145,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/patients/**")
                         .hasAnyRole("PATIENT", "PROVIDER", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/patients/**").hasRole("ADMIN")
-                        
+
                         // Patient profile endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/patient-profiles/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/patient-profiles/**").authenticated()
@@ -164,9 +164,17 @@ public class SecurityConfig {
                         // Health and diagnostic endpoints
                         .requestMatchers("/api/v1/health-plans/**").authenticated()
                         .requestMatchers("/api/v1/diagnostics/**").authenticated()
-                        // Realtime STT: allow SSE stream and callback publicly; protect start/stop
+                        // Realtime STT: allow SSE stream and callback publicly (support with and
+                        // without context path)
+                        .requestMatchers(HttpMethod.GET, "/consultations/agora/stt/stream").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/consultations/agora/stt/stream").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/callback").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/callback").permitAll()
+                        // Temporarily allow starting/stopping STT without auth for testing
+                        .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/start").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/stop").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/start").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/stop").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/appointments/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/appointments/**").permitAll()
                         .requestMatchers("/api/v1/medications/**").authenticated()
