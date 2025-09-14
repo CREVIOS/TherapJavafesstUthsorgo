@@ -47,7 +47,7 @@ import java.util.UUID;
  * @author Uthsorgo Team
  */
 @RestController
-@RequestMapping("/api/v1/users")
+@RequestMapping("/users")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "User Management", description = "APIs for managing users in the healthcare system")

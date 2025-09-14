@@ -24,7 +24,7 @@ import java.util.UUID;
  * Controller for patient profile operations.
  */
 @RestController
-@RequestMapping("/api/v1/patient-profiles")
+@RequestMapping("/patient-profiles")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Patient Profiles", description = "APIs for managing patient profiles")

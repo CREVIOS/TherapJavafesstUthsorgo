@@ -112,6 +112,14 @@ uthsorgo:
     allowed-headers: "*"
     allow-credentials: true
   
+  agora:
+    app-id: ${AGORA_APP_ID:4c21ee2488af41749893df6e5a2f8faf}
+    app-certificate: ${AGORA_APP_CERTIFICATE:}
+    customer-id: ${AGORA_CUSTOMER_ID:}
+    customer-secret: ${AGORA_CUSTOMER_SECRET:}
+    stt-base-url: ${AGORA_STT_BASE_URL:https://api.agora.io}
+  
+  
   api:
     rate-limit:
       enabled: true
