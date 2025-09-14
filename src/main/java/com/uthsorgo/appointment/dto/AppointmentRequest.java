@@ -44,4 +44,7 @@ public class AppointmentRequest {
 
     @Schema(description = "Notes")
     String notes;
+
+    @Schema(description = "Predefined video room name (optional)")
+    String videoRoom;
 }

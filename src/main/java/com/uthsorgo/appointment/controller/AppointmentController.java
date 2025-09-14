@@ -31,109 +31,114 @@ import java.util.stream.Collectors;
 @Tag(name = "Appointments", description = "APIs for scheduling and managing appointments")
 public class AppointmentController {
 
-    private final AppointmentService appointmentService;
-    private final PatientUserRepository patientRepo;
-    private final ProviderUserRepository providerRepo;
-    private final AppointmentMapper appointmentMapper;
+        private final AppointmentService appointmentService;
+        private final PatientUserRepository patientRepo;
+        private final ProviderUserRepository providerRepo;
+        private final AppointmentMapper appointmentMapper;
 
-    @PostMapping
-    @PreAuthorize("hasAnyRole('PATIENT','ADMIN')")
-    @Operation(summary = "Create an appointment")
-    public ResponseEntity<AppointmentResponse> create(@Valid @RequestBody AppointmentRequest req) {
-        PatientUser patient = patientRepo.findById(req.getPatientId())
-                .orElseThrow(() -> new IllegalArgumentException("Patient not found"));
-        ProviderUser provider = providerRepo.findById(req.getProviderId())
-                .orElseThrow(() -> new IllegalArgumentException("Provider not found"));
+        @PostMapping
+        @PreAuthorize("hasAnyRole('PATIENT','ADMIN')")
+        @Operation(summary = "Create an appointment")
+        public ResponseEntity<AppointmentResponse> create(@Valid @RequestBody AppointmentRequest req) {
+                PatientUser patient = patientRepo.findById(req.getPatientId())
+                                .orElseThrow(() -> new IllegalArgumentException("Patient not found"));
+                ProviderUser provider = providerRepo.findById(req.getProviderId())
+                                .orElseThrow(() -> new IllegalArgumentException("Provider not found"));
 
-        Appointment appointment = Appointment.builder()
-                .patient(patient)
-                .provider(provider)
-                .appointmentDate(req.getAppointmentDate())
-                .startTime(req.getStartTime())
-                .durationMinutes(req.getDurationMinutes() != null ? req.getDurationMinutes() : 30)
-                .consultationType(req.getConsultationType() != null ? req.getConsultationType()
-                        : com.uthsorgo.entity.enums.ConsultationType.VIDEO)
-                .urgencyLevel(req.getUrgencyLevel() != null ? req.getUrgencyLevel()
-                        : com.uthsorgo.entity.enums.UrgencyLevel.LOW)
-                .notes(req.getNotes())
-                .build();
+                Appointment appointment = Appointment.builder()
+                                .patient(patient)
+                                .provider(provider)
+                                .appointmentDate(req.getAppointmentDate())
+                                .startTime(req.getStartTime())
+                                .durationMinutes(req.getDurationMinutes() != null ? req.getDurationMinutes() : 30)
+                                .consultationType(req.getConsultationType() != null ? req.getConsultationType()
+                                                : com.uthsorgo.entity.enums.ConsultationType.VIDEO)
+                                .urgencyLevel(req.getUrgencyLevel() != null ? req.getUrgencyLevel()
+                                                : com.uthsorgo.entity.enums.UrgencyLevel.LOW)
+                                .notes(req.getNotes())
+                                .videoRoom(req.getVideoRoom() != null && !req.getVideoRoom().isBlank()
+                                                ? req.getVideoRoom()
+                                                : ("apt_" + java.util.UUID.randomUUID().toString().replace("-", "")
+                                                                .substring(0, 10)))
+                                .build();
 
-        Appointment saved = appointmentService.createAppointment(appointment);
-        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentMapper.toResponse(saved));
-    }
+                Appointment saved = appointmentService.createAppointment(appointment);
+                return ResponseEntity.status(HttpStatus.CREATED).body(appointmentMapper.toResponse(saved));
+        }
 
-    @GetMapping("/patient/{patientId}/upcoming")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "List upcoming appointments for a patient")
-    public ResponseEntity<List<AppointmentResponse>> upcomingForPatient(@PathVariable UUID patientId) {
-        List<AppointmentResponse> list = appointmentService.getUpcomingPatientAppointments(patientId)
-                .stream().map(appointmentMapper::toResponse).collect(Collectors.toList());
-        return ResponseEntity.ok(list);
-    }
+        @GetMapping("/patient/{patientId}/upcoming")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "List upcoming appointments for a patient")
+        public ResponseEntity<List<AppointmentResponse>> upcomingForPatient(@PathVariable UUID patientId) {
+                List<AppointmentResponse> list = appointmentService.getUpcomingPatientAppointments(patientId)
+                                .stream().map(appointmentMapper::toResponse).collect(Collectors.toList());
+                return ResponseEntity.ok(list);
+        }
 
-    @GetMapping("/provider/{providerId}/upcoming")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "List upcoming appointments for a provider")
-    public ResponseEntity<List<AppointmentResponse>> upcomingForProvider(@PathVariable UUID providerId) {
-        List<AppointmentResponse> list = appointmentService.getUpcomingProviderAppointments(providerId)
-                .stream().map(appointmentMapper::toResponse).collect(Collectors.toList());
-        return ResponseEntity.ok(list);
-    }
+        @GetMapping("/provider/{providerId}/upcoming")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "List upcoming appointments for a provider")
+        public ResponseEntity<List<AppointmentResponse>> upcomingForProvider(@PathVariable UUID providerId) {
+                List<AppointmentResponse> list = appointmentService.getUpcomingProviderAppointments(providerId)
+                                .stream().map(appointmentMapper::toResponse).collect(Collectors.toList());
+                return ResponseEntity.ok(list);
+        }
 
-    @GetMapping("/provider/{providerId}/all")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "List all appointments for a provider with patient names")
-    public ResponseEntity<List<AppointmentWithPatientResponse>> allForProvider(@PathVariable UUID providerId) {
-        List<AppointmentWithPatientResponse> list = appointmentService.getAllProviderAppointments(providerId)
-                .stream().map(appointmentMapper::toResponseWithPatient).collect(Collectors.toList());
-        return ResponseEntity.ok(list);
-    }
+        @GetMapping("/provider/{providerId}/all")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "List all appointments for a provider with patient names")
+        public ResponseEntity<List<AppointmentWithPatientResponse>> allForProvider(@PathVariable UUID providerId) {
+                List<AppointmentWithPatientResponse> list = appointmentService.getAllProviderAppointments(providerId)
+                                .stream().map(appointmentMapper::toResponseWithPatient).collect(Collectors.toList());
+                return ResponseEntity.ok(list);
+        }
 
-    @PostMapping("/{id}/confirm")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
-    @Operation(summary = "Confirm an appointment")
-    public ResponseEntity<Void> confirm(@PathVariable UUID id) {
-        appointmentService.confirmAppointment(id);
-        return ResponseEntity.noContent().build();
-    }
+        @PostMapping("/{id}/confirm")
+        @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+        @Operation(summary = "Confirm an appointment")
+        public ResponseEntity<Void> confirm(@PathVariable UUID id) {
+                appointmentService.confirmAppointment(id);
+                return ResponseEntity.noContent().build();
+        }
 
-    @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('PATIENT','PROVIDER','ADMIN')")
-    @Operation(summary = "Cancel an appointment")
-    public ResponseEntity<Void> cancel(@PathVariable UUID id) {
-        appointmentService.cancelAppointment(id);
-        return ResponseEntity.noContent().build();
-    }
+        @PostMapping("/{id}/cancel")
+        @PreAuthorize("hasAnyRole('PATIENT','PROVIDER','ADMIN')")
+        @Operation(summary = "Cancel an appointment")
+        public ResponseEntity<Void> cancel(@PathVariable UUID id) {
+                appointmentService.cancelAppointment(id);
+                return ResponseEntity.noContent().build();
+        }
 
-    @GetMapping("/provider/{providerId}/date/{date}")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "Get appointments for a provider on a specific date")
-    public ResponseEntity<List<AppointmentResponse>> getProviderAppointmentsByDate(
-            @PathVariable UUID providerId, 
-            @PathVariable String date) {
-        List<AppointmentResponse> appointments = appointmentService.getProviderAppointmentsByDate(providerId, date)
-                .stream().map(appointmentMapper::toResponse).collect(Collectors.toList());
-        return ResponseEntity.ok(appointments);
-    }
+        @GetMapping("/provider/{providerId}/date/{date}")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "Get appointments for a provider on a specific date")
+        public ResponseEntity<List<AppointmentResponse>> getProviderAppointmentsByDate(
+                        @PathVariable UUID providerId,
+                        @PathVariable String date) {
+                List<AppointmentResponse> appointments = appointmentService
+                                .getProviderAppointmentsByDate(providerId, date)
+                                .stream().map(appointmentMapper::toResponse).collect(Collectors.toList());
+                return ResponseEntity.ok(appointments);
+        }
 
-    @GetMapping("/provider/{providerId}/availability/{date}")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "Get available time slots for a provider on a specific date")
-    public ResponseEntity<List<String>> getAvailableTimeSlots(
-            @PathVariable UUID providerId, 
-            @PathVariable String date) {
-        List<String> timeSlots = appointmentService.getAvailableTimeSlots(providerId, date);
-        return ResponseEntity.ok(timeSlots);
-    }
-    
-    @GetMapping("/provider/{providerId}/slots/{date}")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "Get optimized appointment slots (start_time, duration) for a provider on a specific date")
-    public ResponseEntity<List<AppointmentSlot>> getAppointmentSlots(
-            @PathVariable UUID providerId, 
-            @PathVariable String date) {
-        LocalDate targetDate = LocalDate.parse(date);
-        List<AppointmentSlot> slots = appointmentService.getAppointmentSlots(providerId, targetDate);
-        return ResponseEntity.ok(slots);
-    }
+        @GetMapping("/provider/{providerId}/availability/{date}")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "Get available time slots for a provider on a specific date")
+        public ResponseEntity<List<String>> getAvailableTimeSlots(
+                        @PathVariable UUID providerId,
+                        @PathVariable String date) {
+                List<String> timeSlots = appointmentService.getAvailableTimeSlots(providerId, date);
+                return ResponseEntity.ok(timeSlots);
+        }
+
+        @GetMapping("/provider/{providerId}/slots/{date}")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "Get optimized appointment slots (start_time, duration) for a provider on a specific date")
+        public ResponseEntity<List<AppointmentSlot>> getAppointmentSlots(
+                        @PathVariable UUID providerId,
+                        @PathVariable String date) {
+                LocalDate targetDate = LocalDate.parse(date);
+                List<AppointmentSlot> slots = appointmentService.getAppointmentSlots(providerId, targetDate);
+                return ResponseEntity.ok(slots);
+        }
 }

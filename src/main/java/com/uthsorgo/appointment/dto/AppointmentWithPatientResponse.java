@@ -26,4 +26,5 @@ public class AppointmentWithPatientResponse {
     AppointmentStatus status;
     UrgencyLevel urgencyLevel;
     String notes;
+    String videoRoom;
 }

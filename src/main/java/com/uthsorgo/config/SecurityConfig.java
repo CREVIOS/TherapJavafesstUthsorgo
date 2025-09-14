@@ -170,7 +170,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/consultations/agora/stt/stream").permitAll()
                         .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/callback").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/callback").permitAll()
-                        // Temporarily allow starting/stopping STT without auth for testing
+
                         .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/start").permitAll()
                         .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/stop").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/start").permitAll()

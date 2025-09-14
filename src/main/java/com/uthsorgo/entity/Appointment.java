@@ -26,11 +26,10 @@ import java.util.UUID;
  * @author Uthsorgo Team
  */
 @Entity
-@Table(name = "appointments", 
-       indexes = {
-           @Index(name = "idx_appointments_provider_slot", columnList = "provider_id, appointment_date, start_time"),
-           @Index(name = "idx_appointments_patient_recent", columnList = "patient_id, appointment_date DESC, status")
-       })
+@Table(name = "appointments", indexes = {
+        @Index(name = "idx_appointments_provider_slot", columnList = "provider_id, appointment_date, start_time"),
+        @Index(name = "idx_appointments_patient_recent", columnList = "patient_id, appointment_date DESC, status")
+})
 @EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor
@@ -84,6 +83,9 @@ public class Appointment {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    @Column(name = "video_room")
+    private String videoRoom;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -134,9 +136,9 @@ public class Appointment {
      * Check if appointment is urgent.
      */
     public boolean isUrgent() {
-        return urgencyLevel == UrgencyLevel.HIGH || 
-               urgencyLevel == UrgencyLevel.CRITICAL || 
-               urgencyLevel == UrgencyLevel.EMERGENCY;
+        return urgencyLevel == UrgencyLevel.HIGH ||
+                urgencyLevel == UrgencyLevel.CRITICAL ||
+                urgencyLevel == UrgencyLevel.EMERGENCY;
     }
 
     /**
