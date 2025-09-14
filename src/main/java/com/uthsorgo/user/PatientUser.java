@@ -3,9 +3,10 @@ package com.uthsorgo.user;
 import com.uthsorgo.user.enums.UserRole;
 import com.uthsorgo.user.enums.Gender;
 import com.uthsorgo.user.enums.BloodType;
-import com.uthsorgo.user.converter.BloodTypeConverter;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Size;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -31,6 +32,7 @@ import java.util.List;
 @Table(name = "patient_users")
 @PrimaryKeyJoinColumn(name = "user_id")
 @DiscriminatorValue("PATIENT")
+@org.hibernate.annotations.DynamicUpdate
 @Data
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
@@ -41,23 +43,40 @@ public class PatientUser extends User {
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "gender")
+    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLGenderType.class)
     private Gender gender;
 
-    @Convert(converter = BloodTypeConverter.class)
-    @Column(name = "blood_type", columnDefinition = "blood_type")
+    @Column(name = "blood_type")
+    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLBloodTypeType.class)
     private BloodType bloodType;
 
     @Column(name = "allergies", columnDefinition = "TEXT[]")
-    @Convert(converter = StringListConverter.class)
+    @JdbcTypeCode(SqlTypes.ARRAY)
     private List<String> allergies;
 
-    @Size(max = 255, message = "Emergency contact must not exceed 255 characters")
-    @Column(name = "emergency_contact", length = 255)
+    @Column(name = "emergency_contact")
+    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLJSONBType.class)
     private String emergencyContact;
-
-    // Emergency phone removed as per schema normalization
+    
+    @Column(name = "medical_history")
+    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLJSONBType.class)
+    private String medicalHistory;
+    
+    @Column(name = "height")
+    private Integer height;
+    
+    @Column(name = "weight")
+    private Integer weight;
+    
+    @Column(name = "occupation")
+    private String occupation;
+    
+    @Column(name = "marital_status")
+    private String maritalStatus;
+    
+    @Column(name = "address", columnDefinition = "TEXT")
+    private String address;
 
     /**
      * Constructor for creating a new patient user.
@@ -137,18 +156,29 @@ public class PatientUser extends User {
 
 /**
  * JPA Converter for String List to PostgreSQL TEXT[] mapping.
+ * This converter handles the conversion between Java List<String> and PostgreSQL TEXT[] arrays.
  */
 @Converter
 class StringListConverter implements AttributeConverter<List<String>, String> {
-
-    private static final String DELIMITER = ",";
 
     @Override
     public String convertToDatabaseColumn(List<String> stringList) {
         if (stringList == null || stringList.isEmpty()) {
             return null;
         }
-        return String.join(DELIMITER, stringList);
+        // Convert to PostgreSQL array format: {"item1","item2","item3"}
+        StringBuilder sb = new StringBuilder();
+        sb.append("{");
+        for (int i = 0; i < stringList.size(); i++) {
+            if (i > 0) {
+                sb.append(",");
+            }
+            // Escape any double quotes in the string and wrap in quotes
+            String escaped = stringList.get(i).replace("\"", "\\\"");
+            sb.append("\"").append(escaped).append("\"");
+        }
+        sb.append("}");
+        return sb.toString();
     }
 
     @Override
@@ -156,6 +186,53 @@ class StringListConverter implements AttributeConverter<List<String>, String> {
         if (string == null || string.trim().isEmpty()) {
             return new java.util.ArrayList<>();
         }
-        return java.util.Arrays.asList(string.split(DELIMITER));
+        
+        // Handle PostgreSQL array format: {"item1","item2","item3"}
+        if (string.startsWith("{") && string.endsWith("}")) {
+            String content = string.substring(1, string.length() - 1);
+            if (content.trim().isEmpty()) {
+                return new java.util.ArrayList<>();
+            }
+            
+            java.util.List<String> result = new java.util.ArrayList<>();
+            // Simple parsing - split by comma but respect quoted strings
+            boolean inQuotes = false;
+            StringBuilder current = new StringBuilder();
+            
+            for (int i = 0; i < content.length(); i++) {
+                char c = content.charAt(i);
+                if (c == '"' && (i == 0 || content.charAt(i-1) != '\\')) {
+                    inQuotes = !inQuotes;
+                } else if (c == ',' && !inQuotes) {
+                    String item = current.toString().trim();
+                    if (!item.isEmpty()) {
+                        // Remove surrounding quotes and unescape
+                        if (item.startsWith("\"") && item.endsWith("\"")) {
+                            item = item.substring(1, item.length() - 1);
+                        }
+                        item = item.replace("\\\"", "\"");
+                        result.add(item);
+                    }
+                    current = new StringBuilder();
+                } else {
+                    current.append(c);
+                }
+            }
+            
+            // Add the last item
+            String item = current.toString().trim();
+            if (!item.isEmpty()) {
+                if (item.startsWith("\"") && item.endsWith("\"")) {
+                    item = item.substring(1, item.length() - 1);
+                }
+                item = item.replace("\\\"", "\"");
+                result.add(item);
+            }
+            
+            return result;
+        } else {
+            // Fallback to comma-separated parsing for backward compatibility
+            return java.util.Arrays.asList(string.split(","));
+        }
     }
 }

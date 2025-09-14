@@ -37,4 +37,7 @@ public class ProviderResponse {
 
     @Schema(description = "Verification status")
     Boolean verified;
+    
+    @Schema(description = "Professional biography")
+    String bio;
 }

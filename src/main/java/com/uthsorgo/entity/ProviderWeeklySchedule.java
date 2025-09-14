@@ -34,7 +34,7 @@ public class ProviderWeeklySchedule {
     private UUID id;
 
     @NotNull(message = "Provider is required")
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "provider_id", nullable = false, referencedColumnName = "user_id")
     private ProviderUser provider;
 

@@ -145,6 +145,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/patients/**")
                         .hasAnyRole("PATIENT", "PROVIDER", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/patients/**").hasRole("ADMIN")
+                        
+                        // Patient profile endpoints
+                        .requestMatchers(HttpMethod.GET, "/api/v1/patient-profiles/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/patient-profiles/**").authenticated()
 
                         // Provider dashboard aggregates (read-only)
                         .requestMatchers(HttpMethod.GET, "/api/v1/provider-dashboard/**").permitAll()
@@ -152,6 +156,9 @@ public class SecurityConfig {
                         // User management endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/profile").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/users/profile").authenticated()
+                        // Allow users to access their own profile by ID
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users/{id}").authenticated()
+                        // All other user endpoints require ADMIN role
                         .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
 
                         // Health and diagnostic endpoints

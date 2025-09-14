@@ -55,13 +55,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     try {
                         uuid = java.util.UUID.fromString(userId);
                     } catch (Exception ignore) {
+                        log.debug("Failed to parse UUID from token: {}", userId);
                     }
                     if (uuid == null)
                         throw ex;
-                    if (userDetailsService instanceof com.uthsorgo.user.service.UserDetailsServiceImpl uds) {
-                        userDetails = uds.loadUserById(uuid);
-                    } else {
-                        throw ex;
+                    
+                    try {
+                        if (userDetailsService instanceof com.uthsorgo.user.service.UserDetailsServiceImpl uds) {
+                            userDetails = uds.loadUserById(uuid);
+                        } else {
+                            throw ex;
+                        }
+                    } catch (Exception e) {
+                        // Log the real cause of the exception for debugging
+                        log.error("Error loading user by ID {}: {}", uuid, e.getMessage());
+                        Throwable rootCause = getRootCause(e);
+                        if (rootCause != null) {
+                            log.error("Root cause: {} - {}", rootCause.getClass().getName(), rootCause.getMessage());
+                        }
+                        throw e;
                     }
                 }
 
@@ -82,6 +94,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+    
+    /**
+     * Helper method to get the root cause of an exception
+     */
+    private Throwable getRootCause(Throwable throwable) {
+        if (throwable == null) {
+            return null;
+        }
+        Throwable cause = throwable.getCause();
+        if (cause == null) {
+            return throwable;
+        }
+        return getRootCause(cause);
     }
 
     /**
@@ -107,14 +133,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Skip JWT filter for public endpoints
         return path.startsWith("/api/v1/auth/") ||
                 path.startsWith("/api/v1/public/") ||
-                // Allow read-only dashboard endpoints while wiring
-                path.startsWith("/api/v1/patients/") ||
-                path.startsWith("/patients/") ||
-                path.startsWith("/api/v1/providers/") ||
+                // Allow read-only dashboard endpoints while wiring - but only for GET operations
+                // and exclude specific protected endpoints
+                (path.startsWith("/api/v1/patients/") && request.getMethod().equals("GET")) ||
+                (path.startsWith("/patients/") && request.getMethod().equals("GET")) ||
+                // Remove providers from the exclusion list since they need authentication
+                // path.startsWith("/api/v1/providers/") || 
                 path.startsWith("/api/v1/appointments/") ||
                 path.startsWith("/appointments/") ||
                 path.startsWith("/api/v1/provider-dashboard/") ||
-                path.startsWith("/provider-dashboard/") ||
+                (path.startsWith("/provider-dashboard/") && request.getMethod().equals("GET")) ||
                 path.startsWith("/swagger-ui/") ||
                 path.startsWith("/v3/api-docs/") ||
                 path.startsWith("/actuator/") ||

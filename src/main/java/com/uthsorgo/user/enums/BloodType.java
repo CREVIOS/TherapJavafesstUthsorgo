@@ -29,4 +29,23 @@ public enum BloodType {
     public String toString() {
         return displayName;
     }
+    
+    /**
+     * Converts a display name (e.g. "B+") to the corresponding enum constant (B_POSITIVE)
+     * 
+     * @param displayName the display name to convert
+     * @return the corresponding BloodType enum constant
+     * @throws IllegalArgumentException if no matching enum constant is found
+     */
+    public static BloodType fromDisplayName(String displayName) {
+        if (displayName == null) {
+            return null;
+        }
+        for (BloodType type : BloodType.values()) {
+            if (type.getDisplayName().equals(displayName)) {
+                return type;
+            }
+        }
+        throw new IllegalArgumentException("No enum constant for display name: " + displayName);
+    }
 }
