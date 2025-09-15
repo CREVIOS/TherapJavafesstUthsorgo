@@ -59,7 +59,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     }
                     if (uuid == null)
                         throw ex;
-                    
+
                     try {
                         if (userDetailsService instanceof com.uthsorgo.user.service.UserDetailsServiceImpl uds) {
                             userDetails = uds.loadUserById(uuid);
@@ -95,7 +95,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         filterChain.doFilter(request, response);
     }
-    
+
     /**
      * Helper method to get the root cause of an exception
      */
@@ -131,16 +131,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         // Skip JWT filter for public endpoints
-        return path.startsWith("/api/v1/auth/") ||
+        boolean isPublic = path.startsWith("/api/v1/auth/") ||
                 path.startsWith("/api/v1/public/") ||
-                // Allow read-only dashboard endpoints while wiring - but only for GET operations
-                // and exclude specific protected endpoints
+                // Allow read-only dashboard endpoints while wiring - but only for GET
+                // operations
                 (path.startsWith("/api/v1/patients/") && request.getMethod().equals("GET")) ||
                 (path.startsWith("/patients/") && request.getMethod().equals("GET")) ||
-                // Remove providers from the exclusion list since they need authentication
-                // path.startsWith("/api/v1/providers/") || 
-                path.startsWith("/api/v1/appointments/") ||
-                path.startsWith("/appointments/") ||
+                // Appointments: allow GETs to be public, but require auth for POST/modify
+                (path.startsWith("/api/v1/appointments") && request.getMethod().equals("GET")) ||
+                (path.startsWith("/appointments") && request.getMethod().equals("GET")) ||
                 path.startsWith("/api/v1/provider-dashboard/") ||
                 (path.startsWith("/provider-dashboard/") && request.getMethod().equals("GET")) ||
                 path.startsWith("/swagger-ui/") ||
@@ -148,5 +147,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 path.startsWith("/actuator/") ||
                 path.equals("/swagger-ui.html") ||
                 "OPTIONS".equalsIgnoreCase(request.getMethod());
+
+        return isPublic;
     }
 }

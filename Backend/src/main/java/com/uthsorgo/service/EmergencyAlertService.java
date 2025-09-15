@@ -24,13 +24,13 @@ public class EmergencyAlertService {
 
     public EmergencyAlert createAlert(EmergencyAlert alert) {
         EmergencyAlert savedAlert = emergencyAlertRepository.save(alert);
-        
+
         if (savedAlert.isCritical()) {
             notificationService.sendCriticalEmergencyNotification(savedAlert);
         } else if (savedAlert.isHighPriority()) {
             notificationService.sendHighPriorityNotification(savedAlert);
         }
-        
+
         return savedAlert;
     }
 
@@ -52,7 +52,7 @@ public class EmergencyAlertService {
 
     public List<EmergencyAlert> getActiveCriticalAlerts() {
         return emergencyAlertRepository.findByUrgencyLevelAndIsResolvedFalseOrderByCreatedAtDesc(
-            UrgencyLevel.CRITICAL);
+                UrgencyLevel.CRITICAL);
     }
 
     public List<EmergencyAlert> getRecentAlerts(int hours) {
@@ -75,25 +75,25 @@ public class EmergencyAlertService {
 
     public EmergencyAlert createCriticalAlert(PatientUser patient, String alertType, String message) {
         EmergencyAlert alert = EmergencyAlert.builder()
-            .patient(patient)
-            .urgencyLevel(UrgencyLevel.CRITICAL)
-            .alertType(alertType)
-            .message(message)
-            .severityLevel(5)
-            .build();
-        
+                .patient(patient)
+                .urgencyLevel(UrgencyLevel.CRITICAL)
+                .alertType(alertType)
+                .message(message)
+                .severityLevel(5)
+                .build();
+
         return createAlert(alert);
     }
 
     public EmergencyAlert createHighPriorityAlert(PatientUser patient, String alertType, String message) {
         EmergencyAlert alert = EmergencyAlert.builder()
-            .patient(patient)
-            .urgencyLevel(UrgencyLevel.HIGH)
-            .alertType(alertType)
-            .message(message)
-            .severityLevel(4)
-            .build();
-        
+                .patient(patient)
+                .urgencyLevel(UrgencyLevel.HIGH)
+                .alertType(alertType)
+                .message(message)
+                .severityLevel(4)
+                .build();
+
         return createAlert(alert);
     }
 
@@ -108,7 +108,7 @@ public class EmergencyAlertService {
 
     @Transactional(readOnly = true)
     public long countActiveCriticalAlerts() {
-        return emergencyAlertRepository.findByUrgencyLevelAndIsResolvedFalseOrderByCreatedAtDesc(
-            UrgencyLevel.CRITICAL).size();
+        // Use parameterized repository method to avoid enum literal issues
+        return emergencyAlertRepository.countByUrgencyLevelAndResolvedAtIsNull(UrgencyLevel.CRITICAL);
     }
 }

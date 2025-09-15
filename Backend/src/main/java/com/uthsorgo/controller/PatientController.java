@@ -2,14 +2,21 @@ package com.uthsorgo.controller;
 
 import com.uthsorgo.entity.DiagnosticAssessment;
 import com.uthsorgo.entity.HealthMetric;
-import com.uthsorgo.entity.PatientMedication;
 import com.uthsorgo.service.DiagnosticService;
 import com.uthsorgo.service.HealthMetricService;
 import com.uthsorgo.service.MedicationService;
 import com.uthsorgo.service.EmergencyAlertService;
+import com.uthsorgo.user.enums.UserRole;
+import com.uthsorgo.user.dto.UserResponse;
+import com.uthsorgo.user.service.UserService;
+import com.uthsorgo.user.mapper.UserMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -28,46 +35,22 @@ public class PatientController {
     private final DiagnosticService diagnosticService;
     private final HealthMetricService healthMetricService;
     private final EmergencyAlertService emergencyAlertService;
+    private final UserService userService;
+    private final UserMapper userMapper;
 
-    @GetMapping("/{patientId}/medications/active")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "Active medications for patient")
-    @Transactional(readOnly = true)
-    public ResponseEntity<List<MedicationDTO>> getActiveMedications(@PathVariable UUID patientId) {
-        List<MedicationDTO> result = medicationService.getCurrentlyActiveMedications(patientId)
-                .stream()
-                .map(m -> new MedicationDTO(
-                        m.getId(),
-                        m.getMedicationName(),
-                        m.getDosage(),
-                        m.getFrequency(),
-                        m.getStartDate(),
-                        m.getEndDate(),
-                        Boolean.TRUE.equals(m.getIsActive()),
-                        m.getNotes(),
-                        safeProviderName(m)))
-                .toList();
+    @GetMapping
+    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @Operation(summary = "List patients (providers/admins)")
+    public ResponseEntity<Page<UserResponse>> listPatients(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        Sort sort = Sort.by(Sort.Direction.fromString(sortDir), sortBy);
+        Pageable pageable = PageRequest.of(page, size, sort);
+        Page<UserResponse> result = userService.getUsersByRole(UserRole.PATIENT, pageable)
+                .map(userMapper::toResponse);
         return ResponseEntity.ok(result);
-    }
-
-    private String safeProviderName(PatientMedication m) {
-        try {
-            return m.getPrescribedBy() != null ? String.valueOf(m.getPrescribedBy().getName()) : null;
-        } catch (Exception ex) {
-            return null;
-        }
-    }
-
-    public static record MedicationDTO(
-            UUID id,
-            String medicationName,
-            String dosage,
-            String frequency,
-            java.time.LocalDate startDate,
-            java.time.LocalDate endDate,
-            boolean isActive,
-            String notes,
-            String prescribedBy) {
     }
 
     @GetMapping("/{patientId}/diagnostics")

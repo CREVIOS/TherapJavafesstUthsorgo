@@ -156,8 +156,8 @@ public class SecurityConfig {
                         // User management endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/profile").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/users/profile").authenticated()
-                        // Allow users to access their own profile by ID
-                        .requestMatchers(HttpMethod.GET, "/api/v1/users/{id}").authenticated()
+                        // Allow users to access their own profile by ID (use Ant-style pattern)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users/*").authenticated()
                         // All other user endpoints require ADMIN role
                         .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
 
@@ -177,21 +177,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/stop").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/appointments/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/appointments/**").permitAll()
+
+                        .requestMatchers(HttpMethod.GET, "/api/v1/medications/search/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/medications/search/**").permitAll()
                         .requestMatchers("/api/v1/medications/**").authenticated()
 
                         // Provider dashboard aggregates (read-only)
                         .requestMatchers(HttpMethod.GET, "/api/v1/provider-dashboard/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/provider-dashboard/**").permitAll()
 
-                        // All other requests require authentication
                         .anyRequest().authenticated())
-                // Temporarily disable OAuth2 Resource Server to test custom JWT validation
-                // .oauth2ResourceServer(oauth2 -> oauth2
-                // .jwt(jwt -> jwt
-                // .jwtAuthenticationConverter(jwtAuthenticationConverter)
-                // )
-                // .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                // )
+
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

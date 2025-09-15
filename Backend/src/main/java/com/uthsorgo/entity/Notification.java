@@ -75,6 +75,11 @@ public class Notification {
     @Column(name = "reference_type", length = 100)
     private String referenceType;
 
+    // delivery status tracking (in-notification quick view; detailed log in
+    // separate table)
+    @Column(name = "delivery_status", length = 20)
+    private String deliveryStatus;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

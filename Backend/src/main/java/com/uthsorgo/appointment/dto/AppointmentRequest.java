@@ -1,5 +1,7 @@
 package com.uthsorgo.appointment.dto;
 
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.uthsorgo.entity.enums.ConsultationType;
 import com.uthsorgo.entity.enums.UrgencyLevel;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,6 +15,7 @@ import java.util.UUID;
 
 @Value
 @Schema(name = "AppointmentRequest", description = "Create/update appointment payload")
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public class AppointmentRequest {
 
     @Schema(description = "Patient ID", requiredMode = Schema.RequiredMode.REQUIRED)

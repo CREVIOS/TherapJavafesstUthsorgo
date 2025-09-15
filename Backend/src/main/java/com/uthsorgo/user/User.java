@@ -14,6 +14,8 @@ import lombok.experimental.SuperBuilder;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -62,7 +64,8 @@ public class User {
 
     @NotNull(message = "Role is required")
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, insertable = false, updatable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "role", nullable = false, columnDefinition = "user_role", insertable = false, updatable = false)
     private UserRole role;
 
     @Size(max = 20, message = "Phone number must not exceed 20 characters")
@@ -76,6 +79,21 @@ public class User {
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private Instant updatedAt;
+
+    @Column(name = "fcm_token")
+    private String fcmToken;
+
+    @Column(name = "push_notifications_enabled", nullable = false)
+    @Builder.Default
+    private Boolean pushNotificationsEnabled = true;
+
+    @Column(name = "email_notifications_enabled", nullable = false)
+    @Builder.Default
+    private Boolean emailNotificationsEnabled = true;
 
     /**
      * Pre-persist callback to set creation timestamp.

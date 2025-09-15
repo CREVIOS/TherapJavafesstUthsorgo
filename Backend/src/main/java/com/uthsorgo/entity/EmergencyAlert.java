@@ -60,9 +60,8 @@ public class EmergencyAlert {
     @Column(name = "alert_data", columnDefinition = "JSONB")
     private Map<String, Object> alertData;
 
-    @Column(name = "is_resolved", nullable = false)
-    @Builder.Default
-    private Boolean isResolved = false;
+    @Transient
+    private Boolean isResolved;
 
     @Column(name = "resolved_at")
     private Instant resolvedAt;
@@ -75,9 +74,15 @@ public class EmergencyAlert {
     private Instant createdAt;
 
     public void resolve(String resolvedBy) {
-        this.isResolved = true;
         this.resolvedAt = Instant.now();
         this.resolvedBy = resolvedBy;
+        this.isResolved = true;
+    }
+
+    public Boolean getIsResolved() {
+        if (this.resolvedAt != null)
+            return true;
+        return Boolean.TRUE.equals(isResolved);
     }
 
     public boolean isCritical() {

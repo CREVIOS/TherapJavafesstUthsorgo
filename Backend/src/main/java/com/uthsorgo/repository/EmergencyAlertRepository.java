@@ -14,20 +14,32 @@ import java.util.UUID;
 
 @Repository
 public interface EmergencyAlertRepository extends JpaRepository<EmergencyAlert, UUID> {
-    
-    List<EmergencyAlert> findByPatientAndIsResolvedFalse(PatientUser patient);
-    
-    List<EmergencyAlert> findByPatientIdAndIsResolvedFalse(UUID patientId);
-    
-    List<EmergencyAlert> findByUrgencyLevelAndIsResolvedFalseOrderByCreatedAtDesc(UrgencyLevel urgencyLevel);
-    
-    @Query("SELECT a FROM EmergencyAlert a WHERE a.isResolved = false " +
-           "AND a.urgencyLevel IN ('CRITICAL', 'HIGH') " +
-           "ORDER BY a.urgencyLevel DESC, a.createdAt DESC")
-    List<EmergencyAlert> findActiveHighPriorityAlerts();
-    
-    @Query("SELECT a FROM EmergencyAlert a WHERE a.isResolved = false " +
-           "AND a.createdAt >= :since " +
-           "ORDER BY a.urgencyLevel DESC, a.createdAt DESC")
-    List<EmergencyAlert> findActiveAlertsSince(@Param("since") Instant since);
+
+       @Query("SELECT a FROM EmergencyAlert a WHERE a.patient = :patient AND a.resolvedAt IS NULL")
+       List<EmergencyAlert> findByPatientAndIsResolvedFalse(@Param("patient") PatientUser patient);
+
+       @Query("SELECT a FROM EmergencyAlert a WHERE a.patient.id = :patientId AND a.resolvedAt IS NULL")
+       List<EmergencyAlert> findByPatientIdAndIsResolvedFalse(@Param("patientId") UUID patientId);
+
+       @Query("SELECT a FROM EmergencyAlert a WHERE a.urgencyLevel = :urgencyLevel AND a.resolvedAt IS NULL ORDER BY a.createdAt DESC")
+       List<EmergencyAlert> findByUrgencyLevelAndIsResolvedFalseOrderByCreatedAtDesc(
+                     @Param("urgencyLevel") UrgencyLevel urgencyLevel);
+
+       @Query("SELECT a FROM EmergencyAlert a WHERE a.resolvedAt IS NULL " +
+                     "AND a.urgencyLevel IN ('CRITICAL', 'HIGH') " +
+                     "ORDER BY a.urgencyLevel DESC, a.createdAt DESC")
+       List<EmergencyAlert> findActiveHighPriorityAlerts();
+
+       @Query("SELECT a FROM EmergencyAlert a WHERE a.resolvedAt IS NULL " +
+                     "AND a.createdAt >= :since " +
+                     "ORDER BY a.urgencyLevel DESC, a.createdAt DESC")
+       List<EmergencyAlert> findActiveAlertsSince(@Param("since") Instant since);
+
+       // Some deployments may not have the boolean column; use resolvedAt IS NULL
+       // instead of isResolved
+       @Query("SELECT COUNT(a) FROM EmergencyAlert a WHERE a.urgencyLevel = com.uthsorgo.entity.enums.UrgencyLevel.CRITICAL AND a.resolvedAt IS NULL")
+       long countActiveCriticalAlertsResolvedAtNull();
+
+       // Prefer parameterized count to avoid enum literal typing issues on PostgreSQL
+       long countByUrgencyLevelAndResolvedAtIsNull(UrgencyLevel urgencyLevel);
 }

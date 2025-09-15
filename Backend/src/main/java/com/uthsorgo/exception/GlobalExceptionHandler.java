@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
@@ -147,9 +148,12 @@ public class GlobalExceptionHandler {
         }
 
         /**
-         * Handle IOException, particularly broken pipe exceptions from SSE client disconnects.
-         * When a client disconnects from an SSE stream, the server gets a broken pipe exception
-         * when trying to write to the closed connection. This is normal behavior, not an error.
+         * Handle IOException, particularly broken pipe exceptions from SSE client
+         * disconnects.
+         * When a client disconnects from an SSE stream, the server gets a broken pipe
+         * exception
+         * when trying to write to the closed connection. This is normal behavior, not
+         * an error.
          */
         @ExceptionHandler(IOException.class)
         public ResponseEntity<ErrorResponse> handleIOException(
@@ -159,13 +163,14 @@ public class GlobalExceptionHandler {
 
                 // Check if it's a broken pipe exception (client disconnect)
                 if (StringUtils.containsIgnoreCase(rootCause, "Broken pipe") ||
-                    StringUtils.containsIgnoreCase(rootCause, "Connection reset") ||
-                    StringUtils.containsIgnoreCase(ex.getMessage(), "Broken pipe")) {
+                                StringUtils.containsIgnoreCase(rootCause, "Connection reset") ||
+                                StringUtils.containsIgnoreCase(ex.getMessage(), "Broken pipe")) {
 
                         // Log as debug level since this is expected behavior for SSE client disconnects
                         log.debug("Client disconnected from SSE stream: {}", request.getRequestURI());
 
-                        // Return null to tell Spring the connection is broken and don't send any response
+                        // Return null to tell Spring the connection is broken and don't send any
+                        // response
                         return null;
                 }
 
@@ -199,5 +204,24 @@ public class GlobalExceptionHandler {
 
                 log.error("Unexpected exception: ", ex);
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+
+        /**
+         * Handle 404 - No resource (controller or static) found.
+         */
+        @ExceptionHandler(NoResourceFoundException.class)
+        public ResponseEntity<ErrorResponse> handleNoResourceFound(
+                        NoResourceFoundException ex, WebRequest request) {
+
+                ErrorResponse errorResponse = ErrorResponse.builder()
+                                .timestamp(Instant.now())
+                                .status(HttpStatus.NOT_FOUND.value())
+                                .error("Not Found")
+                                .message(ex.getMessage())
+                                .path(request.getDescription(false).replace("uri=", ""))
+                                .build();
+
+                log.warn("Resource not found: {}", errorResponse.getPath());
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
         }
 }

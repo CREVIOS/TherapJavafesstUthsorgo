@@ -72,36 +72,36 @@ public class ConsultationService {
 
     public ConsultationRecord createFromAppointment(Appointment appointment, ConsultationType type) {
         ConsultationRecord consultation = ConsultationRecord.builder()
-            .patient(appointment.getPatient())
-            .provider(appointment.getProvider())
-            .appointment(appointment)
-            .consultationType(type)
-            .build();
-        
+                .patient(appointment.getPatient())
+                .provider(appointment.getProvider())
+                .appointment(appointment)
+                .consultationType(type)
+                .build();
+
         return createConsultation(consultation);
     }
 
-    public ConsultationRecord createEmergencyConsultation(PatientUser patient, ProviderUser provider, 
-                                                         String chiefComplaint) {
+    public ConsultationRecord createEmergencyConsultation(PatientUser patient, ProviderUser provider,
+            String chiefComplaint) {
         ConsultationRecord consultation = ConsultationRecord.builder()
-            .patient(patient)
-            .provider(provider)
-            .consultationType(ConsultationType.EMERGENCY)
-            .chiefComplaint(chiefComplaint)
-            .build();
-        
+                .patient(patient)
+                .provider(provider)
+                .consultationType(ConsultationType.EMERGENCY)
+                .chiefComplaint(chiefComplaint)
+                .build();
+
         return createConsultation(consultation);
     }
 
     public ConsultationRecord createTelemedicineConsultation(PatientUser patient, ProviderUser provider,
-                                                           Appointment appointment) {
+            Appointment appointment) {
         ConsultationRecord consultation = ConsultationRecord.builder()
-            .patient(patient)
-            .provider(provider)
-            .appointment(appointment)
-            .consultationType(ConsultationType.TELEMEDICINE)
-            .build();
-        
+                .patient(patient)
+                .provider(provider)
+                .appointment(appointment)
+                .consultationType(ConsultationType.VIDEO)
+                .build();
+
         return createConsultation(consultation);
     }
 
@@ -123,9 +123,9 @@ public class ConsultationService {
     public boolean hasRecentConsultation(PatientUser patient, ProviderUser provider, int hours) {
         Instant since = Instant.now().minus(hours, ChronoUnit.HOURS);
         List<ConsultationRecord> recentConsultations = consultationRepository
-            .findPatientConsultationsSince(patient, since);
-        
+                .findPatientConsultationsSince(patient, since);
+
         return recentConsultations.stream()
-            .anyMatch(consultation -> consultation.getProvider().equals(provider));
+                .anyMatch(consultation -> consultation.getProvider().equals(provider));
     }
 }

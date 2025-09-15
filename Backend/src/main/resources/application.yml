@@ -24,7 +24,10 @@ spring:
           # No timezone conversion - keep times exactly as stored
           # time_zone: UTC  # REMOVED - This was causing 6-hour offset!
         type:
+          preferred_enum_type: postgres_enum
           blood_type: org.hibernate.type.SqlTypes.VARCHAR
+        globally_quoted_identifiers: false
+        globally_quoted_identifiers_skip_column_definitions: true
     open-in-view: false
 
   flyway:

@@ -114,10 +114,10 @@ public class UserController {
                         @ApiResponse(responseCode = "404", description = "User not found"),
                         @ApiResponse(responseCode = "403", description = "Access denied")
         })
-    @GetMapping("/{userId}")
-    @PreAuthorize("@authorizationService.canAccessUserProfile(#userId)")
-    public ResponseEntity<UserResponse> getUserById(
-                    @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId) {
+        @GetMapping("/{userId}")
+        @PreAuthorize("@authorizationService.canAccessUserProfile(#userId)")
+        public ResponseEntity<UserResponse> getUserById(
+                        @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId) {
 
                 log.debug("Getting user by ID: {}", userId);
 
@@ -134,11 +134,11 @@ public class UserController {
                         @ApiResponse(responseCode = "400", description = "Invalid request data"),
                         @ApiResponse(responseCode = "403", description = "Access denied")
         })
-    @PutMapping("/{userId}")
-    @PreAuthorize("@authorizationService.canAccessUserProfile(#userId)")
-    public ResponseEntity<UserResponse> updateUser(
-                    @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId,
-                    @Valid @RequestBody UserUpdateRequest request) {
+        @PutMapping("/{userId}")
+        @PreAuthorize("@authorizationService.canAccessUserProfile(#userId)")
+        public ResponseEntity<UserResponse> updateUser(
+                        @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId,
+                        @Valid @RequestBody UserUpdateRequest request) {
 
                 log.info("Updating user with ID: {}", userId);
 
@@ -325,6 +325,39 @@ public class UserController {
                 List<UserResponse> response = userMapper.toResponseList(incompleteUsers);
 
                 return ResponseEntity.ok(response);
+        }
+
+        @Operation(summary = "Update FCM token", description = "Updates the device FCM token for push notifications")
+        @PutMapping("/profile/fcm-token")
+        @PreAuthorize("isAuthenticated()")
+        public ResponseEntity<?> updateFcmToken(@AuthenticationPrincipal UserPrincipal principal,
+                        @RequestBody Map<String, String> body) {
+                return userService.findById(principal.getId())
+                                .map(user -> {
+                                        user.setFcmToken(body.get("fcmToken"));
+                                        userService.updateUser(user);
+                                        return ResponseEntity.ok().build();
+                                }).orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+        }
+
+        @Operation(summary = "Update notification preferences", description = "Enable/disable push and email notifications")
+        @PutMapping("/profile/notification-preferences")
+        @PreAuthorize("isAuthenticated()")
+        public ResponseEntity<UserResponse> updateNotificationPreferences(
+                        @AuthenticationPrincipal UserPrincipal principal,
+                        @RequestBody Map<String, Boolean> body) {
+                return userService.findById(principal.getId())
+                                .map(user -> {
+                                        if (body.containsKey("pushNotificationsEnabled")) {
+                                                user.setPushNotificationsEnabled(Boolean.TRUE
+                                                                .equals(body.get("pushNotificationsEnabled")));
+                                        }
+                                        if (body.containsKey("emailNotificationsEnabled")) {
+                                                user.setEmailNotificationsEnabled(Boolean.TRUE
+                                                                .equals(body.get("emailNotificationsEnabled")));
+                                        }
+                                        return ResponseEntity.ok(userMapper.toResponse(userService.updateUser(user)));
+                                }).orElse(ResponseEntity.notFound().build());
         }
 
         @Operation(summary = "Batch activate users", description = "Activates multiple users in a single operation")
