@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/uthsorgo_app
+        working-directory: App/
 
     steps:
       - name: Checkout repository
