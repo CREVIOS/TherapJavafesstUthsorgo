@@ -1,6 +1,9 @@
 "use client"
 
+import { AppointmentCalendar } from "./appointment-calendar"
+//import { AppointmentStats } from "./appointment-stats"
 import { NewAppointmentDialog } from "./new-appointment-dialog"
+import { ScheduleManagementDialog } from "./schedule-management-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Plus, Calendar, CalendarClock } from "lucide-react"
@@ -20,20 +23,22 @@ export function AppointmentManagement() {
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Appointment Management</h1>
             <p className="text-slate-600 text-lg">Schedule and manage patient appointments</p>
           </div>
-          <Button 
-            className={cn(
-              "w-full sm:w-auto",
-              "bg-gradient-to-r from-blue-600 to-indigo-600",
-              "hover:from-blue-700 hover:to-indigo-700",
-              "text-white shadow-lg hover:shadow-xl shadow-blue-500/20 hover:shadow-blue-500/30",
-              "transition-all duration-300 py-5 px-6"
-            )}
-          >
-            <span className="p-1 bg-blue-500/20 rounded-full mr-2 backdrop-blur-md">
-              <CalendarClock className="w-4 h-4" />
-            </span>
-            Schedule Management
-          </Button>
+          <ScheduleManagementDialog>
+            <Button 
+              className={cn(
+                "w-full sm:w-auto",
+                "bg-gradient-to-r from-blue-600 to-indigo-600",
+                "hover:from-blue-700 hover:to-indigo-700",
+                "text-white shadow-lg hover:shadow-xl shadow-blue-500/20 hover:shadow-blue-500/30",
+                "transition-all duration-300 py-5 px-6"
+              )}
+            >
+              <span className="p-1 bg-blue-500/20 rounded-full mr-2 backdrop-blur-md">
+                <CalendarClock className="w-4 h-4" />
+              </span>
+              Schedule Management
+            </Button>
+          </ScheduleManagementDialog>
         </div>
       </div>
 
@@ -50,7 +55,7 @@ export function AppointmentManagement() {
         </CardHeader>
         <CardContent className="p-6">
           <div className="overflow-x-auto">
-            {/* Remove the AppointmentCalendar component usage */}
+            <AppointmentCalendar />
           </div>
         </CardContent>
       </Card>
