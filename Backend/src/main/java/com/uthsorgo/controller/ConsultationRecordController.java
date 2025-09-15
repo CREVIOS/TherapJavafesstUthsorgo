@@ -1,0 +1,395 @@
+package com.uthsorgo.controller;
+
+import com.uthsorgo.entity.Appointment;
+import com.uthsorgo.entity.ConsultationRecord;
+import com.uthsorgo.entity.enums.ConsultationType;
+import com.uthsorgo.service.AppointmentService;
+import com.uthsorgo.service.ConsultationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/consultation-records")
+@RequiredArgsConstructor
+@Tag(name = "Consultation Records", description = "Create and update consultation records")
+public class ConsultationRecordController {
+
+    private final ConsultationService consultationService;
+    private final AppointmentService appointmentService;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
+    @GetMapping("/by-appointment/{appointmentId}")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get consultation record by appointment id (if exists)")
+    public ResponseEntity<ConsultationRecord> getByAppointment(@PathVariable UUID appointmentId) {
+        Optional<ConsultationRecord> found = consultationService.getConsultationByAppointment(appointmentId);
+        return found.map(ResponseEntity::ok).orElse(ResponseEntity.noContent().build());
+    }
+
+    @GetMapping("/{id}/complete")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get complete consultation data by consultation id")
+    public ResponseEntity<CompleteResponse> getCompleteById(@PathVariable UUID id) {
+        ConsultationRecord rec = consultationService.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation record not found"));
+        Appointment appt = rec.getAppointment() != null
+                ? appointmentService.findById(rec.getAppointment().getId()).orElse(rec.getAppointment())
+                : null;
+        CompleteResponse resp = CompleteResponse.from(rec, appt);
+        return ResponseEntity.ok(resp);
+    }
+
+    @GetMapping("/by-appointment/{appointmentId}/complete")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get complete consultation data by appointment id (if exists)")
+    public ResponseEntity<CompleteResponse> getCompleteByAppointment(@PathVariable UUID appointmentId) {
+        Optional<ConsultationRecord> found = consultationService.getConsultationByAppointment(appointmentId);
+        if (found.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        ConsultationRecord rec = found.get();
+        Appointment appt = appointmentService.findById(appointmentId).orElse(rec.getAppointment());
+        CompleteResponse resp = CompleteResponse.from(rec, appt);
+        return ResponseEntity.ok(resp);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @Operation(summary = "Create a consultation record")
+    public ResponseEntity<ConsultationRecord> create(@RequestBody CreateRequest req) {
+        Appointment appt = appointmentService.findById(req.appointmentId())
+                .orElseThrow(() -> new IllegalArgumentException("Appointment not found"));
+        ConsultationRecord rec = ConsultationRecord.builder()
+                .appointment(appt)
+                .patient(appt.getPatient())
+                .provider(appt.getProvider())
+                .consultationType(req.consultationType() != null ? req.consultationType() : appt.getConsultationType())
+                .consultationNotes(req.consultationNotes())
+                .chiefComplaint(req.chiefComplaint())
+                .historyPresentIllness(req.historyPresentIllness())
+                .physicalExamination(req.physicalExamination())
+                .assessment(req.assessment())
+                .plan(req.plan())
+                .prescription(req.prescription() != null ? writeJson(req.prescription()) : null)
+                .followUpInstructions(req.followUpInstructions())
+                .durationMinutes(req.durationMinutes())
+                .vitalSigns(req.vitalSigns())
+                .diagnosticResults(req.diagnosticResults())
+                .build();
+        ConsultationRecord saved = consultationService.createConsultation(rec);
+        return ResponseEntity.ok(saved);
+    }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @Operation(summary = "Update a consultation record")
+    public ResponseEntity<ConsultationRecord> update(@PathVariable UUID id, @RequestBody UpdateRequest req) {
+        ConsultationRecord rec = consultationService.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation record not found"));
+        if (req.consultationStart() != null)
+            rec.setConsultationStart(req.consultationStart());
+        if (req.consultationEnd() != null)
+            rec.setConsultationEnd(req.consultationEnd());
+        if (req.consultationNotes() != null)
+            rec.setConsultationNotes(req.consultationNotes());
+        if (req.providerNotes() != null)
+            rec.setProviderNotes(req.providerNotes());
+        if (req.chiefComplaint() != null)
+            rec.setChiefComplaint(req.chiefComplaint());
+        if (req.historyPresentIllness() != null)
+            rec.setHistoryPresentIllness(req.historyPresentIllness());
+        if (req.physicalExamination() != null)
+            rec.setPhysicalExamination(req.physicalExamination());
+        if (req.assessment() != null)
+            rec.setAssessment(req.assessment());
+        if (req.plan() != null)
+            rec.setPlan(req.plan());
+        if (req.prescription() != null)
+            rec.setPrescription(writeJson(req.prescription()));
+        if (req.followUpInstructions() != null)
+            rec.setFollowUpInstructions(req.followUpInstructions());
+        if (req.durationMinutes() != null)
+            rec.setDurationMinutes(req.durationMinutes());
+        if (req.vitalSigns() != null)
+            rec.setVitalSigns(req.vitalSigns());
+        if (req.diagnosticResults() != null)
+            rec.setDiagnosticResults(req.diagnosticResults());
+        if (req.followUpRequired() != null)
+            rec.setFollowUpRequired(req.followUpRequired());
+        if (req.nextAppointmentRecommended() != null)
+            rec.setNextAppointmentRecommended(req.nextAppointmentRecommended());
+        ConsultationRecord saved = consultationService.updateConsultation(rec);
+        return ResponseEntity.ok(saved);
+    }
+
+    @GetMapping("/by-patient/{patientId}")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get consultations by patient ID")
+    public ResponseEntity<java.util.List<ConsultationRecord>> getByPatient(@PathVariable UUID patientId) {
+        return ResponseEntity.ok(consultationService.getPatientConsultations(patientId));
+    }
+
+    @GetMapping("/by-provider/{providerId}")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get consultations by provider ID")
+    public ResponseEntity<java.util.List<ConsultationRecord>> getByProvider(@PathVariable UUID providerId) {
+        return ResponseEntity.ok(consultationService.getProviderConsultations(providerId));
+    }
+
+    @GetMapping("/history/patient/{patientId}")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get patient consultation history within last N days")
+    public ResponseEntity<java.util.List<ConsultationRecord>> getPatientHistory(@PathVariable UUID patientId,
+            @RequestParam(name = "days", required = false, defaultValue = "30") int days) {
+        Instant since = Instant.now().minus(days, ChronoUnit.DAYS);
+        java.util.List<ConsultationRecord> all = consultationService.getPatientConsultations(patientId);
+        java.util.List<ConsultationRecord> filtered = all.stream()
+                .filter(c -> c.getCreatedAt() != null && !c.getCreatedAt().isBefore(since))
+                .toList();
+        return ResponseEntity.ok(filtered);
+    }
+
+    @GetMapping("/history/provider/{providerId}")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get provider consultation history within last N days")
+    public ResponseEntity<java.util.List<ConsultationRecord>> getProviderHistory(@PathVariable UUID providerId,
+            @RequestParam(name = "days", required = false, defaultValue = "30") int days) {
+        Instant since = Instant.now().minus(days, ChronoUnit.DAYS);
+        java.util.List<ConsultationRecord> all = consultationService.getProviderConsultations(providerId);
+        java.util.List<ConsultationRecord> filtered = all.stream()
+                .filter(c -> c.getCreatedAt() != null && !c.getCreatedAt().isBefore(since))
+                .toList();
+        return ResponseEntity.ok(filtered);
+    }
+
+    @PatchMapping("/{id}/start")
+    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @Operation(summary = "Set consultation start time")
+    public ResponseEntity<ConsultationRecord> setStart(@PathVariable UUID id, @RequestBody StartEndRequest body) {
+        ConsultationRecord rec = consultationService.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation record not found"));
+        rec.setConsultationStart(body.timestamp());
+        ConsultationRecord saved = consultationService.updateConsultation(rec);
+        return ResponseEntity.ok(saved);
+    }
+
+    @PatchMapping("/{id}/end")
+    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @Operation(summary = "Set consultation end time")
+    public ResponseEntity<ConsultationRecord> setEnd(@PathVariable UUID id, @RequestBody StartEndRequest body) {
+        ConsultationRecord rec = consultationService.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation record not found"));
+        rec.setConsultationEnd(body.timestamp());
+        if (rec.getConsultationStart() != null && body.timestamp() != null) {
+            long minutes = ChronoUnit.MINUTES.between(rec.getConsultationStart(), body.timestamp());
+            rec.setDurationMinutes((int) Math.max(minutes, 0));
+        }
+        ConsultationRecord saved = consultationService.updateConsultation(rec);
+        return ResponseEntity.ok(saved);
+    }
+
+    @PatchMapping("/{id}/follow-up")
+    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @Operation(summary = "Update follow-up requirements")
+    public ResponseEntity<ConsultationRecord> setFollowUp(@PathVariable UUID id, @RequestBody FollowUpRequest body) {
+        ConsultationRecord rec = consultationService.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation record not found"));
+        if (body.followUpRequired() != null)
+            rec.setFollowUpRequired(body.followUpRequired());
+        if (body.nextAppointmentRecommended() != null)
+            rec.setNextAppointmentRecommended(body.nextAppointmentRecommended());
+        if (body.followUpInstructions() != null)
+            rec.setFollowUpInstructions(body.followUpInstructions());
+        ConsultationRecord saved = consultationService.updateConsultation(rec);
+        return ResponseEntity.ok(saved);
+    }
+
+    public record CreateRequest(
+            @NotNull UUID appointmentId,
+            ConsultationType consultationType,
+            String consultationNotes,
+            String chiefComplaint,
+            String historyPresentIllness,
+            String physicalExamination,
+            String assessment,
+            String plan,
+            Object prescription,
+            String followUpInstructions,
+            Integer durationMinutes,
+            Map<String, Object> vitalSigns,
+            Map<String, Object> diagnosticResults) {
+    }
+
+    public record UpdateRequest(
+            Instant consultationStart,
+            Instant consultationEnd,
+            String consultationNotes,
+            String providerNotes,
+            String chiefComplaint,
+            String historyPresentIllness,
+            String physicalExamination,
+            String assessment,
+            String plan,
+            Object prescription,
+            String followUpInstructions,
+            Integer durationMinutes,
+            Map<String, Object> vitalSigns,
+            Map<String, Object> diagnosticResults,
+            Boolean followUpRequired,
+            LocalDate nextAppointmentRecommended) {
+    }
+
+    public record StartEndRequest(Instant timestamp) {
+    }
+
+    public record FollowUpRequest(Boolean followUpRequired, LocalDate nextAppointmentRecommended,
+            String followUpInstructions) {
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid JSON for prescription", e);
+        }
+    }
+
+    public record CompleteResponse(
+            ConsultationDTO consultation,
+            AppointmentDTO appointment,
+            PatientDTO patient,
+            ProviderDTO provider) {
+
+        public static CompleteResponse from(ConsultationRecord rec, Appointment appt) {
+            ConsultationDTO c = ConsultationDTO.from(rec);
+            AppointmentDTO a = appt != null ? AppointmentDTO.from(appt) : null;
+            PatientDTO p = appt != null && appt.getPatient() != null ? PatientDTO.from(appt.getPatient()) : null;
+            ProviderDTO d = appt != null && appt.getProvider() != null ? ProviderDTO.from(appt.getProvider()) : null;
+            return new CompleteResponse(c, a, p, d);
+        }
+    }
+
+    public record ConsultationDTO(
+            UUID id,
+            UUID appointmentId,
+            UUID patientId,
+            UUID providerId,
+            ConsultationType consultationType,
+            String consultationNotes,
+            String chiefComplaint,
+            String historyPresentIllness,
+            String physicalExamination,
+            String assessment,
+            String plan,
+            String prescription,
+            String followUpInstructions,
+            Integer durationMinutes,
+            Map<String, Object> vitalSigns,
+            Map<String, Object> diagnosticResults,
+            Instant consultationStart,
+            Instant consultationEnd,
+            Map<String, Object> transcript,
+            String providerNotes,
+            Boolean followUpRequired,
+            LocalDate nextAppointmentRecommended,
+            Instant createdAt) {
+        public static ConsultationDTO from(ConsultationRecord rec) {
+            return new ConsultationDTO(
+                    rec.getId(),
+                    rec.getAppointment() != null ? rec.getAppointment().getId() : null,
+                    rec.getPatient() != null ? rec.getPatient().getId() : null,
+                    rec.getProvider() != null ? rec.getProvider().getId() : null,
+                    rec.getConsultationType(),
+                    rec.getConsultationNotes(),
+                    rec.getChiefComplaint(),
+                    rec.getHistoryPresentIllness(),
+                    rec.getPhysicalExamination(),
+                    rec.getAssessment(),
+                    rec.getPlan(),
+                    rec.getPrescription(),
+                    rec.getFollowUpInstructions(),
+                    rec.getDurationMinutes(),
+                    rec.getVitalSigns(),
+                    rec.getDiagnosticResults(),
+                    rec.getConsultationStart(),
+                    rec.getConsultationEnd(),
+                    rec.getTranscript(),
+                    rec.getProviderNotes(),
+                    rec.getFollowUpRequired(),
+                    rec.getNextAppointmentRecommended(),
+                    rec.getCreatedAt());
+        }
+    }
+
+    public record AppointmentDTO(
+            UUID id,
+            UUID patientId,
+            String patientName,
+            UUID providerId,
+            java.time.LocalDate appointmentDate,
+            java.time.LocalTime startTime,
+            Integer durationMinutes,
+            com.uthsorgo.entity.enums.ConsultationType consultationType,
+            com.uthsorgo.entity.enums.AppointmentStatus status,
+            com.uthsorgo.entity.enums.UrgencyLevel urgencyLevel,
+            String notes,
+            String videoRoom,
+            Instant createdAt) {
+        public static AppointmentDTO from(Appointment a) {
+            return new AppointmentDTO(
+                    a.getId(),
+                    a.getPatient() != null ? a.getPatient().getId() : null,
+                    a.getPatient() != null ? a.getPatient().getName() : null,
+                    a.getProvider() != null ? a.getProvider().getId() : null,
+                    a.getAppointmentDate(),
+                    a.getStartTime(),
+                    a.getDurationMinutes(),
+                    a.getConsultationType(),
+                    a.getStatus(),
+                    a.getUrgencyLevel(),
+                    a.getNotes(),
+                    a.getVideoRoom(),
+                    a.getCreatedAt());
+        }
+    }
+
+    public record PatientDTO(
+            UUID id,
+            String firstName,
+            String lastName,
+            String email,
+            String phoneNumber) {
+        public static PatientDTO from(com.uthsorgo.user.PatientUser p) {
+            String name = p.getName();
+            String first = name != null ? name.split(" ", 2)[0] : null;
+            String last = name != null && name.contains(" ") ? name.split(" ", 2)[1] : null;
+            return new PatientDTO(p.getId(), first, last, p.getEmail(), p.getPhone());
+        }
+    }
+
+    public record ProviderDTO(
+            UUID id,
+            String firstName,
+            String lastName,
+            String email,
+            String phoneNumber) {
+        public static ProviderDTO from(com.uthsorgo.user.ProviderUser d) {
+            String name = d.getName();
+            String first = name != null ? name.split(" ", 2)[0] : null;
+            String last = name != null && name.contains(" ") ? name.split(" ", 2)[1] : null;
+            return new ProviderDTO(d.getId(), first, last, d.getEmail(), d.getPhone());
+        }
+    }
+}

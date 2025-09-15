@@ -3,6 +3,7 @@ package com.uthsorgo.user;
 import com.uthsorgo.user.enums.UserRole;
 import com.uthsorgo.user.enums.Gender;
 import com.uthsorgo.user.enums.BloodType;
+import com.uthsorgo.user.converter.BloodTypeConverter;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Size;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -43,38 +44,38 @@ public class PatientUser extends User {
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
-    @Column(name = "gender")
-    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLGenderType.class)
+    @Column(name = "gender", columnDefinition = "gender")
+    @Enumerated(EnumType.STRING)
     private Gender gender;
 
-    @Column(name = "blood_type")
-    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLBloodTypeType.class)
+    @Column(name = "blood_type", columnDefinition = "blood_type")
+    @Convert(converter = BloodTypeConverter.class)
     private BloodType bloodType;
 
     @Column(name = "allergies", columnDefinition = "TEXT[]")
     @JdbcTypeCode(SqlTypes.ARRAY)
     private List<String> allergies;
 
-    @Column(name = "emergency_contact")
-    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLJSONBType.class)
+    @Column(name = "emergency_contact", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
     private String emergencyContact;
-    
-    @Column(name = "medical_history")
-    @org.hibernate.annotations.Type(com.uthsorgo.config.PostgreSQLJSONBType.class)
+
+    @Column(name = "medical_history", columnDefinition = "JSONB")
+    @JdbcTypeCode(SqlTypes.JSON)
     private String medicalHistory;
-    
+
     @Column(name = "height")
     private Integer height;
-    
+
     @Column(name = "weight")
     private Integer weight;
-    
+
     @Column(name = "occupation")
     private String occupation;
-    
+
     @Column(name = "marital_status")
     private String maritalStatus;
-    
+
     @Column(name = "address", columnDefinition = "TEXT")
     private String address;
 
@@ -156,7 +157,8 @@ public class PatientUser extends User {
 
 /**
  * JPA Converter for String List to PostgreSQL TEXT[] mapping.
- * This converter handles the conversion between Java List<String> and PostgreSQL TEXT[] arrays.
+ * This converter handles the conversion between Java List<String> and
+ * PostgreSQL TEXT[] arrays.
  */
 @Converter
 class StringListConverter implements AttributeConverter<List<String>, String> {
@@ -186,22 +188,22 @@ class StringListConverter implements AttributeConverter<List<String>, String> {
         if (string == null || string.trim().isEmpty()) {
             return new java.util.ArrayList<>();
         }
-        
+
         // Handle PostgreSQL array format: {"item1","item2","item3"}
         if (string.startsWith("{") && string.endsWith("}")) {
             String content = string.substring(1, string.length() - 1);
             if (content.trim().isEmpty()) {
                 return new java.util.ArrayList<>();
             }
-            
+
             java.util.List<String> result = new java.util.ArrayList<>();
             // Simple parsing - split by comma but respect quoted strings
             boolean inQuotes = false;
             StringBuilder current = new StringBuilder();
-            
+
             for (int i = 0; i < content.length(); i++) {
                 char c = content.charAt(i);
-                if (c == '"' && (i == 0 || content.charAt(i-1) != '\\')) {
+                if (c == '"' && (i == 0 || content.charAt(i - 1) != '\\')) {
                     inQuotes = !inQuotes;
                 } else if (c == ',' && !inQuotes) {
                     String item = current.toString().trim();
@@ -218,7 +220,7 @@ class StringListConverter implements AttributeConverter<List<String>, String> {
                     current.append(c);
                 }
             }
-            
+
             // Add the last item
             String item = current.toString().trim();
             if (!item.isEmpty()) {
@@ -228,7 +230,7 @@ class StringListConverter implements AttributeConverter<List<String>, String> {
                 item = item.replace("\\\"", "\"");
                 result.add(item);
             }
-            
+
             return result;
         } else {
             // Fallback to comma-separated parsing for backward compatibility

@@ -68,7 +68,8 @@ public class JacksonConfig {
      * The time is deserialized exactly as provided.
      */
     static class ExactLocalTimeDeserializer extends JsonDeserializer<LocalTime> {
-        private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
+        private static final DateTimeFormatter TIME_FORMATTER_WITH_SECONDS = DateTimeFormatter.ofPattern("HH:mm:ss");
+        private static final DateTimeFormatter TIME_FORMATTER_WITHOUT_SECONDS = DateTimeFormatter.ofPattern("HH:mm");
 
         @Override
         public LocalTime deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
@@ -76,8 +77,20 @@ public class JacksonConfig {
             if (timeStr.isEmpty()) {
                 return null;
             }
-            // Parse time without timezone adjustment
-            return LocalTime.parse(timeStr, TIME_FORMATTER);
+
+            // Handle different time formats
+            try {
+                // Try with seconds first
+                return LocalTime.parse(timeStr, TIME_FORMATTER_WITH_SECONDS);
+            } catch (Exception e1) {
+                try {
+                    // Try without seconds
+                    return LocalTime.parse(timeStr, TIME_FORMATTER_WITHOUT_SECONDS);
+                } catch (Exception e2) {
+                    // Try ISO time format parsing as fallback
+                    return LocalTime.parse(timeStr);
+                }
+            }
         }
     }
 }

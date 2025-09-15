@@ -13,8 +13,7 @@ public enum ConsultationType {
     AUDIO,
     CHAT,
     EMERGENCY,
-    TELEMEDICINE,
-    IN_PERSON;
+    PERSON;
 
     /**
      * Tolerant parser that accepts variants like "IN-PERSON", "in_person", "in

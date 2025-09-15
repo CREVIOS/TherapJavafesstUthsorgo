@@ -45,6 +45,8 @@ public class AppointmentController {
                 ProviderUser provider = providerRepo.findById(req.getProviderId())
                                 .orElseThrow(() -> new IllegalArgumentException("Provider not found"));
 
+                String randomRoom = "apt_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+
                 Appointment appointment = Appointment.builder()
                                 .patient(patient)
                                 .provider(provider)
@@ -56,10 +58,7 @@ public class AppointmentController {
                                 .urgencyLevel(req.getUrgencyLevel() != null ? req.getUrgencyLevel()
                                                 : com.uthsorgo.entity.enums.UrgencyLevel.LOW)
                                 .notes(req.getNotes())
-                                .videoRoom(req.getVideoRoom() != null && !req.getVideoRoom().isBlank()
-                                                ? req.getVideoRoom()
-                                                : ("apt_" + java.util.UUID.randomUUID().toString().replace("-", "")
-                                                                .substring(0, 10)))
+                                .videoRoom(randomRoom)
                                 .build();
 
                 Appointment saved = appointmentService.createAppointment(appointment);

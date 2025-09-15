@@ -6,6 +6,8 @@ import com.uthsorgo.entity.enums.UrgencyLevel;
 import com.uthsorgo.user.PatientUser;
 import com.uthsorgo.user.ProviderUser;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
@@ -66,17 +68,20 @@ public class Appointment {
     private Integer durationMinutes = 30;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "consultation_type", nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "consultation_type", nullable = false, columnDefinition = "consultation_type")
     @Builder.Default
     private ConsultationType consultationType = ConsultationType.VIDEO;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "status", nullable = false, columnDefinition = "appointment_status")
     @Builder.Default
     private AppointmentStatus status = AppointmentStatus.SCHEDULED;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "urgency_level", nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "urgency_level", nullable = false, columnDefinition = "urgency_level")
     @Builder.Default
     private UrgencyLevel urgencyLevel = UrgencyLevel.LOW;
 

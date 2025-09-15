@@ -1,0 +1,43 @@
+name: AI CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "AI/**"
+      - ".github/workflows/ai-ci.yml"
+  pull_request:
+    paths:
+      - "AI/**"
+      - ".github/workflows/ai-ci.yml"
+
+concurrency:
+  group: ai-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: AI
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: AI/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Tests
+        run: |
+          if [ -f "pytest.ini" ] || [ -d "tests" ]; then pytest -q; else echo "No tests"; fi

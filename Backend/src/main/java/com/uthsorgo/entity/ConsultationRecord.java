@@ -15,13 +15,12 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
 @Entity
 @Table(name = "consultation_records", indexes = {
-        @Index(name = "idx_consultation_patient", columnList = "patient_id"),
-        @Index(name = "idx_consultation_provider", columnList = "provider_id"),
         @Index(name = "idx_consultation_appointment", columnList = "appointment_id")
 })
 @EntityListeners(AuditingEntityListener.class)
@@ -52,7 +51,7 @@ public class ConsultationRecord {
 
     @NotNull(message = "Consultation type is required")
     @Enumerated(EnumType.STRING)
-    @Column(name = "consultation_type", nullable = false)
+    @Column(name = "consultation_type", nullable = false, columnDefinition = "consultation_type")
     private ConsultationType consultationType;
 
     @Column(name = "chief_complaint", columnDefinition = "TEXT")
@@ -90,12 +89,32 @@ public class ConsultationRecord {
     @Column(name = "consultation_notes", columnDefinition = "TEXT")
     private String consultationNotes;
 
+    @Column(name = "provider_notes", columnDefinition = "TEXT")
+    private String providerNotes;
+
+    @Column(name = "follow_up_required")
+    private Boolean followUpRequired;
+
+    @Column(name = "next_appointment_recommended")
+    private LocalDate nextAppointmentRecommended;
+
+    @Column(name = "consultation_start")
+    private Instant consultationStart;
+
+    @Column(name = "consultation_end")
+    private Instant consultationEnd;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "transcript", columnDefinition = "JSONB")
+    private Map<String, Object> transcript;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     public boolean isTelemedicine() {
-        return consultationType == ConsultationType.TELEMEDICINE;
+        return consultationType == ConsultationType.VIDEO || consultationType == ConsultationType.AUDIO
+                || consultationType == ConsultationType.CHAT;
     }
 
     public boolean isEmergency() {

@@ -18,6 +18,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Map;
 import java.util.UUID;
 
@@ -69,6 +70,11 @@ public class PatientMedication {
     @JsonIgnore
     private ProviderUser prescribedBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "consultation_id")
+    @JsonIgnore
+    private ConsultationRecord consultation;
+
     @Column(name = "start_date")
     private LocalDate startDate;
 
@@ -91,6 +97,24 @@ public class PatientMedication {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    // Reminder-related fields
+    @Column(name = "morning_time")
+    private LocalTime morningTime;
+
+    @Column(name = "afternoon_time")
+    private LocalTime afternoonTime;
+
+    @Column(name = "night_time")
+    private LocalTime nightTime;
+
+    @Column(name = "frequency_per_day")
+    @Builder.Default
+    private Integer frequencyPerDay = 1;
+
+    @Column(name = "reminder_enabled")
+    @Builder.Default
+    private Boolean reminderEnabled = true;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -102,12 +126,12 @@ public class PatientMedication {
         if (!Boolean.TRUE.equals(isActive)) {
             return false;
         }
-        
+
         LocalDate now = LocalDate.now();
         if (startDate != null && now.isBefore(startDate)) {
             return false;
         }
-        
+
         return endDate == null || !now.isAfter(endDate);
     }
 

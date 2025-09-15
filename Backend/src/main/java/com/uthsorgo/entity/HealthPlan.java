@@ -1,5 +1,7 @@
 package com.uthsorgo.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.uthsorgo.user.PatientUser;
 import com.uthsorgo.user.ProviderUser;
 import jakarta.persistence.*;
@@ -42,6 +44,7 @@ public class HealthPlan {
     @NotNull(message = "Patient is required")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "patient_id", nullable = false, referencedColumnName = "user_id")
+    @JsonIgnore
     private PatientUser patient;
 
     @NotBlank(message = "Plan name is required")
@@ -63,6 +66,7 @@ public class HealthPlan {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", referencedColumnName = "user_id")
+    @JsonIgnore
     private ProviderUser createdBy;
 
     @Column(name = "is_active", nullable = false)
@@ -76,6 +80,17 @@ public class HealthPlan {
     @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    // Expose scalar IDs for frontend without initializing lazy proxies
+    @JsonProperty("patient_id")
+    public java.util.UUID getPatientIdRef() {
+        return patient != null ? patient.getId() : null;
+    }
+
+    @JsonProperty("created_by")
+    public java.util.UUID getCreatedByIdRef() {
+        return createdBy != null ? createdBy.getId() : null;
+    }
 
     /**
      * Activate the health plan.
