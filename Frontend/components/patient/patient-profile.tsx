@@ -18,9 +18,9 @@ import { apiGet, apiPut } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import type { PatientProfile } from "./patient-profile-types"
 import { PersonalInfoTab } from "./personal-info-tab"
-// import { MedicalHistoryTab } from "./medical-history-tab"
-// import { EmergencyContactTab } from "./emergency-contact-tab"
-// import { InsuranceTab } from "./insurance-tab"
+import { MedicalHistoryTab } from "./medical-history-tab"
+import { EmergencyContactTab } from "./emergency-contact-tab"
+import { InsuranceTab } from "./insurance-tab"
 
 // Helper functions for blood type conversion
 function formatBloodTypeForDisplay(bloodType: string | null): string {
@@ -713,20 +713,29 @@ export function PatientProfile() {
         </TabsContent>
 
           <TabsContent value="medical">
-            {/* <MedicalHistoryTab
+            <MedicalHistoryTab
               profileData={profileData}
               isEditing={isEditing}
               handleInputChange={handleInputChange}
               setIsEditing={setIsEditing}
-            /> */}
+            />
           </TabsContent>
 
         <TabsContent value="emergency">
-          {/* <InsuranceTab
+          <EmergencyContactTab
             profileData={profileData}
             isEditing={isEditing}
             handleInputChange={handleInputChange}
-          /> */}
+            formatBloodTypeForDisplay={formatBloodTypeForDisplay}
+          />
+        </TabsContent>
+
+        <TabsContent value="insurance">
+          <InsuranceTab
+            profileData={profileData}
+            isEditing={isEditing}
+            handleInputChange={handleInputChange}
+          />
         </TabsContent>
       </Tabs>
     </div>
