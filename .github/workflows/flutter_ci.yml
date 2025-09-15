@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "apps/uthsorgo_app/**"
+      - "App/**"
       - ".github/workflows/flutter_ci.yml"
   pull_request:
     branches: [main]
     paths:
-      - "apps/uthsorgo_app/**"
+      - "App/**"
       - ".github/workflows/flutter_ci.yml"
       
 concurrency:
