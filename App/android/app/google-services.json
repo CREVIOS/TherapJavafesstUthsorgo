@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "176944715013",
+    "project_id": "uthsorgo-8e577",
+    "storage_bucket": "uthsorgo-8e577.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:176944715013:android:88805febaefb73c845d36c",
+        "android_client_info": {
+          "package_name": "com.example.uthsorgo_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAPradi6XO6ItZvluUCGhZBmdOG3xs15Y0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
