@@ -1,19 +1,19 @@
 "use client"
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
-import { Sidebar } from "@/components/layout/sidebar"
 import { AgoraCall } from "@/components/consultation/agora-call"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator" 
-import { Copy, Mic, MicOff, Camera, CameraOff, PhoneOff, Captions, Link as LinkIcon } from "lucide-react"
+import { Copy, Mic, MicOff, Camera, CameraOff, PhoneOff, Captions, Link as LinkIcon, ArrowLeft } from "lucide-react"
 
 export default function PatientConsultationCallPage() {
   const params = useParams() as { channel?: string }
   const channel = params?.channel || "consultation-demo"
+  const router = useRouter()
 
   const callRef = useRef<any>(null)
   const [muted, setMuted] = useState(false)
@@ -117,19 +117,22 @@ export default function PatientConsultationCallPage() {
   }, [captionsOn, channel])
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Sidebar />
-      <div className="md:pl-64">
-        <Header />
-        <main className="py-6">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <Header hideSearch />
+      <main className="py-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div>
+            <Button variant="ghost" className="-ml-2 gap-2" onClick={() => router.back()}>
+              <ArrowLeft className="w-4 h-4" /> Back
+            </Button>
+          </div>
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">Telemedicine Session</h1>
-                <p className="text-gray-600">Channel: <span className="font-mono">{channel}</span></p>
+                <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Telemedicine Session</h1>
+                <p className="text-slate-600">Channel: <span className="font-mono">{channel}</span></p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge className="bg-green-100 text-green-800">Connected</Badge>
+                <Badge className="bg-emerald-100 text-emerald-800">Connected</Badge>
                 <Button variant="outline" onClick={copyLink} className="gap-2">
                   <LinkIcon className="w-4 h-4" /> Copy Invite Link
                 </Button>
@@ -138,9 +141,9 @@ export default function PatientConsultationCallPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Video Area */}
-              <Card className="lg:col-span-2 shadow-sm">
+              <Card className="lg:col-span-2 shadow-sm border-slate-200/60">
                 <CardContent className="p-4 space-y-4">
-                  <div className="rounded-xl overflow-hidden bg-black aspect-video">
+                  <div className="rounded-2xl overflow-hidden aspect-video ring-1 ring-slate-200 bg-black">
                     <Suspense fallback={<div className="h-full w-full grid place-items-center text-white">Loading video…</div>}>
                       <AgoraCall
                         ref={(ref: any) => {
@@ -155,10 +158,10 @@ export default function PatientConsultationCallPage() {
                     </Suspense>
                   </div>
 
-                  <div className="flex items-center justify-center gap-3">
+                  <div className="flex flex-wrap items-center justify-center gap-3">
                     <Button
                       variant={muted ? "destructive" : "default"}
-                      className="gap-2"
+                      className="gap-2 shadow-sm"
                       disabled={!callReady}
                       onClick={async () => { const next = !muted; setMuted(next); await callRef.current?.setMuted(next) }}
                       title={muted ? "Unmute" : "Mute"}
@@ -168,7 +171,7 @@ export default function PatientConsultationCallPage() {
                     </Button>
                     <Button
                       variant={cameraOff ? "destructive" : "default"}
-                      className="gap-2"
+                      className="gap-2 shadow-sm"
                       disabled={!callReady}
                       onClick={async () => { const next = !cameraOff; setCameraOff(next); await callRef.current?.setCameraOff(next) }}
                       title={cameraOff ? "Turn Camera On" : "Turn Camera Off"}
@@ -178,7 +181,7 @@ export default function PatientConsultationCallPage() {
                     </Button>
                     <Button
                       variant={captionsOn ? "default" : "outline"}
-                      className="gap-2"
+                      className="gap-2 shadow-sm"
                       onClick={() => setCaptionsOn((v) => !v)}
                       title="Toggle Live Captions"
                     >
@@ -186,7 +189,7 @@ export default function PatientConsultationCallPage() {
                     </Button>
                     {!joined ? (
                       <Button
-                        className="gap-2"
+                        className="gap-2 bg-emerald-600 hover:bg-emerald-700 shadow-sm"
                         disabled={!callReady}
                         onClick={async () => {
                           try {
@@ -202,7 +205,7 @@ export default function PatientConsultationCallPage() {
                     ) : (
                       <Button
                         variant="destructive"
-                        className="gap-2"
+                        className="gap-2 shadow-sm"
                         onClick={async () => {
                           try {
                             await callRef.current?.leave();
@@ -221,32 +224,31 @@ export default function PatientConsultationCallPage() {
 
               {/* Side Info */}
               <div className="space-y-6">
-                <Card className="shadow-sm">
+                <Card className="shadow-sm border-slate-200/60">
                   <CardContent className="p-4 space-y-3">
-                    <h2 className="font-semibold text-gray-900">Session Tips</h2>
-                    <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
+                    <h2 className="font-semibold text-slate-900">Session Tips</h2>
+                    <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
                       <li>Find a quiet, well‑lit place for your call.</li>
                       <li>Use headphones to reduce echo.</li>
                       <li>Keep your ID and recent reports handy.</li>
                     </ul>
                     <Separator className="my-2" />
-                    <div className="text-xs text-gray-500">If you experience issues, refresh the page or rejoin.</div>
+                    <div className="text-xs text-slate-500">If you experience issues, refresh the page or rejoin.</div>
                   </CardContent>
                 </Card>
 
-                <Card className="shadow-sm">
+                <Card className="shadow-sm border-slate-200/60">
                   <CardContent className="p-4 space-y-3">
-                    <h2 className="font-semibold text-gray-900">Live Captions</h2>
-                    <div className="min-h-[120px] text-sm bg-gray-50 border border-gray-200 rounded-lg p-3 whitespace-pre-wrap">
+                    <h2 className="font-semibold text-slate-900">Live Captions</h2>
+                    <div className="min-h-[140px] text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 whitespace-pre-wrap shadow-inner">
                       {captionsOn ? (captions || "Listening…") : "Captions are off."}
                     </div>
                   </CardContent>
                 </Card>
               </div>
             </div>
-          </div>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   )
 }

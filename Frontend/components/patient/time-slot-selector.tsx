@@ -8,14 +8,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Clock, RefreshCw, AlertCircle, CheckCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useAvailableTimeSlots } from "@/hooks/use-available-time-slots"
+import { useAvailableTimeSlots, AvailableSlot } from "@/hooks/use-available-time-slots"
 
 interface TimeSlotSelectorProps {
   providerId: string | null
   selectedDate: Date | null
   selectedTimeSlot: string | null
   onTimeSlotSelect: (timeSlot: string) => void
-  slotDuration?: number // in minutes
+  slotDuration?: number // fallback in minutes if API lacks duration
 }
 
 export function TimeSlotSelector({
@@ -47,12 +47,12 @@ export function TimeSlotSelector({
     }
   }
 
-  const getSlotEndTime = (timeSlot: string) => {
+  const getSlotEndTime = (timeSlot: string, duration: number) => {
     const [hours, minutes] = timeSlot.split(':')
     const hour = parseInt(hours, 10)
     const minute = parseInt(minutes || '00', 10)
     
-    const totalMinutes = hour * 60 + minute + slotDuration
+    const totalMinutes = hour * 60 + minute + duration
     const endHour = Math.floor(totalMinutes / 60)
     const endMinute = totalMinutes % 60
     
@@ -157,6 +157,15 @@ export function TimeSlotSelector({
     )
   }
 
+  // Filter out any malformed/dummy slots without a valid start time
+  const cleanedSlots = timeSlots.filter((s) => {
+    const start = (s as any).start_time || (s as any).startTime || (s as any).slot_time
+    if (!start || typeof start !== 'string') return false
+    // Drop obvious dummy midnight placeholders
+    if (start === '00:00' || start === '00:00:00') return false
+    return /^\d{2}:\d{2}(:\d{2})?$/.test(start)
+  })
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -167,7 +176,7 @@ export function TimeSlotSelector({
         <div className="flex items-center gap-3">
           <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 px-3 py-1.5 text-sm font-medium">
             <div className="w-2 h-2 bg-emerald-500 rounded-full mr-2 animate-pulse"></div>
-            {timeSlots.length} slot{timeSlots.length !== 1 ? 's' : ''} available
+            {cleanedSlots.length} slot{cleanedSlots.length !== 1 ? 's' : ''} available
           </Badge>
           <Button
             variant="outline"
@@ -182,14 +191,17 @@ export function TimeSlotSelector({
       </div>
 
       <div className="flex flex-wrap gap-4">
-        {timeSlots.map((timeSlot, index) => {
-          const isSelected = selectedTimeSlot === timeSlot
-          const formattedTime = formatTimeSlot(timeSlot)
-          const endTime = getSlotEndTime(timeSlot)
+        {cleanedSlots.map((slot, index) => {
+          const start = (slot as any).start_time || slot.startTime || (slot as any).slot_time || "00:00:00"
+          const end = (slot as any).end_time || (slot as any).endTime
+          const duration = (slot as any).duration_minutes || slot.durationMinutes || slotDuration || 30
+          const isSelected = selectedTimeSlot === start
+          const formattedTime = formatTimeSlot(start)
+          const endTime = end ? formatTimeSlot(end) : getSlotEndTime(start, duration)
 
           return (
             <motion.div
-              key={timeSlot}
+              key={`${start}-${index}`}
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ 
@@ -208,7 +220,7 @@ export function TimeSlotSelector({
                     ? "bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-lg shadow-blue-500/25 border-blue-500"
                     : "border-gray-200 hover:border-blue-300 hover:bg-gradient-to-br hover:from-blue-50 hover:to-blue-100 hover:text-blue-700 hover:shadow-md hover:shadow-blue-500/10"
                 )}
-                onClick={() => onTimeSlotSelect(timeSlot)}
+                onClick={() => onTimeSlotSelect(start)}
               >
                 {/* Background gradient overlay for selected state */}
                 {isSelected && (
@@ -239,7 +251,7 @@ export function TimeSlotSelector({
                       : "bg-gray-100 text-gray-600 border-gray-200 group-hover:bg-blue-100 group-hover:text-blue-600 group-hover:border-blue-200"
                   )}
                 >
-                  {slotDuration} min
+                  {duration} min
                 </Badge>
               </Button>
             </motion.div>

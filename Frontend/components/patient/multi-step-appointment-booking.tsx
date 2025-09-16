@@ -40,7 +40,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDoctorAvailability } from "@/hooks/use-doctor-availability"
 import { useProviderAvailableDates } from "@/hooks/use-provider-available-dates"
 import { TimeSlotSelector } from "./time-slot-selector"
-import { addDays, format, isAfter, isBefore } from "date-fns"
+import { useAvailableTimeSlots } from "@/hooks/use-available-time-slots"
+import { addDays, format, isAfter, isBefore, startOfToday } from "date-fns"
 import { useAuth } from "@/contexts/auth-context"
 import { useToast } from "@/hooks/use-toast"
 
@@ -110,6 +111,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(null)
+  const { timeSlots: availableSlots } = useAvailableTimeSlots({ providerId: selectedDoctor?.id || null, selectedDate })
   const [consultationType, setConsultationType] = useState<string>("VIDEO")
   const [isBooking, setIsBooking] = useState(false)
   // Prevent triage auto-advance after user manually navigates back
@@ -226,18 +228,8 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
 
     setIsBooking(true)
     try {
-      // Parse the time slot (e.g., "9:30 AM" -> "09:30:00")
-      const [timeStr, ampm] = selectedTimeSlot.split(' ')
-      const [hourStr, minuteStr] = timeStr.split(':')
-      let hour = parseInt(hourStr, 10)
-      
-      if (ampm === 'PM' && hour !== 12) {
-        hour += 12
-      } else if (ampm === 'AM' && hour === 12) {
-        hour = 0
-      }
-      
-      const startTime = `${String(hour).padStart(2, '0')}:${minuteStr}:00`
+      // `selectedTimeSlot` is already a 24h string like "HH:MM:SS"
+      const startTime = selectedTimeSlot
       
       // Format date as YYYY-MM-DD
       const appointmentDate = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`
@@ -250,12 +242,15 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
         'EMERGENCY': 'EMERGENCY'
       }
 
+      const selectedSlot = availableSlots.find(s => ((s as any).start_time || s.startTime || (s as any).slot_time) === startTime)
+      const duration = (selectedSlot as any)?.duration_minutes ?? selectedSlot?.durationMinutes ?? 30
+
       await apiPost('/appointments', {
         patientId: state.user.id,
         providerId: selectedDoctor.id,
         appointmentDate: appointmentDate,
         startTime: startTime,
-        durationMinutes: 30,
+        durationMinutes: duration,
         consultationType: consultationTypeMap[consultationType] || 'VIDEO',
         urgencyLevel: consultationType === 'EMERGENCY' ? 'HIGH' : 'LOW',
         notes: `Appointment booked through ${selectedDepartment || 'General'} department`
@@ -609,7 +604,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
                     onSelect={(d: Date | undefined) => setSelectedDate(d ?? null)}
                     disabled={(date: Date) => {
                       // Check min/max date constraints
-                      if (isBefore(date, new Date())) return true
+                      if (isBefore(date, startOfToday())) return true
                       if (isAfter(date, addDays(new Date(), 30))) return true
 
                       // Check doctor availability
@@ -774,7 +769,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
                   <div className="w-4 h-4 bg-blue-200 rounded-full flex items-center justify-center">
                     <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
                   </div>
-                  <span><strong>Duration:</strong> 30 minutes</span>
+                  <span><strong>Duration:</strong> {(availableSlots.find(s => (s.startTime || (s as any).slot_time) === selectedTimeSlot)?.durationMinutes) || 30} minutes</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-4 h-4 bg-blue-200 rounded-full flex items-center justify-center">
