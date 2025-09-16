@@ -7,7 +7,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { CalendarIcon, Clock, MapPin, Video, Phone, QrCode } from "lucide-react"
-import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 type Props = {
@@ -91,7 +90,7 @@ export function AppointmentQR(props: Props) {
           <Card className="shadow-sm border border-gray-100">
             <CardContent className="p-5">
               <div className="flex items-center justify-center p-4 bg-white rounded-xl border border-gray-100">
-                <QRCode ref={svgRef as any} value={qrPayload} size={192} level="M" fgColor="#111827" />
+                <QRCode ref={svgRef} value={qrPayload} size={192} level="M" fgColor="#111827" />
               </div>
               <Separator className="my-4" />
               <div className="space-y-2 text-sm text-gray-700">
@@ -123,4 +122,3 @@ export function AppointmentQR(props: Props) {
 }
 
 export default AppointmentQR
-

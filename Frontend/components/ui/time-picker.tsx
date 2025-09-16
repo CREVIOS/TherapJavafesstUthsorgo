@@ -41,7 +41,6 @@ export function TimePicker({
   }
 
   const formatDisplayTime = (h: number, m: number) => {
-    const hourStr = h.toString().padStart(2, '0')
     const minuteStr = m.toString().padStart(2, '0')
     const period = h >= 12 ? 'PM' : 'AM'
     const displayHour = h === 0 ? 12 : h > 12 ? h - 12 : h

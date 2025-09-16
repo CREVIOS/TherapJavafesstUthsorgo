@@ -9,6 +9,14 @@ spring:
     username: postgres.hfebwznqmyktkpzmufnn
     password: ${DB_PASSWORD:b27zCFTOkjNQoPPK}
     driver-class-name: org.postgresql.Driver
+    # hikari:
+    #   maximum-pool-size: 10
+    #   minimum-idle: 2
+    #   idle-timeout: 30000 # 30s
+    #   max-lifetime: 300000 # 5m (shorter than Supabase/pgbouncer)
+    #   connection-timeout: 20000 # 20s
+    #   validation-timeout: 5000
+    #   pool-name: HikariPool-1
 
   jpa:
     hibernate:

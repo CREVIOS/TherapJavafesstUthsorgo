@@ -1,11 +1,8 @@
 "use client"
-
-import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
 import { 
   Heart, 
   AlertTriangle, 
@@ -19,7 +16,7 @@ import { PatientProfile } from "./patient-profile-types"
 interface MedicalHistoryTabProps {
   profileData: PatientProfile;
   isEditing: boolean;
-  handleInputChange: (field: string, value: any) => void;
+  handleInputChange: (field: keyof PatientProfile, value: PatientProfile[keyof PatientProfile]) => void;
   setIsEditing: (value: boolean) => void;
 }
 

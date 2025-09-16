@@ -41,24 +41,70 @@ type ProviderPage = {
   content: Provider[]
 }
 
+type AppointmentApiResponse = {
+  id: string | number
+  appointmentDate?: string
+  appointment_date?: string
+  startTime?: string
+  start_time?: string
+  consultationType?: string
+  consultation_type?: string
+  status?: string
+  videoRoom?: string
+  video_room?: string
+  providerId?: string
+  provider_id?: string
+  providerFirstName?: string
+  provider_first_name?: string
+  providerLastName?: string
+  provider_last_name?: string
+  provider_name?: string
+  provider?: { name?: string; specialization?: string }
+  provider_specialization?: string
+  providerSpecialization?: string
+  specialization?: string
+  speciality?: string
+  department?: string
+}
+
+type AppointmentType = "video" | "phone" | "chat" | "emergency" | "person"
+
+type ProviderDetails = { name: string; specialty?: string }
+
+const normalizeConsultationType = (value?: string | null): AppointmentType => {
+  const raw = (value || "").toUpperCase()
+  switch (raw) {
+    case "VIDEO":
+      return "video"
+    case "AUDIO":
+      return "phone"
+    case "CHAT":
+      return "chat"
+    case "EMERGENCY":
+      return "emergency"
+    default:
+      return "person"
+  }
+}
+
 export function AppointmentBooking() {
   const { state } = useAuth()
   const { toast } = useToast()
   const router = useRouter()
   const [symptoms, setSymptoms] = useState("")
   const [isAnalyzing, setIsAnalyzing] = useState(false)
-  const [upcoming, setUpcoming] = useState<any[]>([])
   const [previous, setPrevious] = useState<any[]>([])
   const [showPrevious, setShowPrevious] = useState(false)
+  const [upcoming, setUpcoming] = useState<AppointmentApiResponse[]>([])
   const [recommendedDept, setRecommendedDept] = useState<string>("")
   const [firstAid, setFirstAid] = useState<string>("")
-  const [providerMap, setProviderMap] = useState<Record<string, { name: string; specialty?: string }>>({})
+  const [providerMap, setProviderMap] = useState<Record<string, ProviderDetails>>({})
 
   useEffect(() => {
     const load = async () => {
       if (!state.user?.id) return
       try {
-        const all = await apiGet<any[]>(`/appointments/patient/${state.user.id}/all`)
+        const all = await apiGet<AppointmentApiResponse[]>(`/appointments/patient/${state.user.id}/all`)
         const today = new Date()
         const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
         const upcomingList: any[] = []
@@ -86,10 +132,12 @@ export function AppointmentBooking() {
           const cleanedName = (embeddedName || "").toString().trim()
           const name = cleanedName.length > 0 ? cleanedName : "Provider"
           const specialty = a.provider_specialization || a.provider?.specialization || a.providerSpecialization || a.specialization || a.department || a.speciality
-          map[pid] = { name, specialty }
+          map[String(pid)] = { name, specialty }
         }
         setProviderMap(map)
-      } catch {}
+      } catch (error) {
+        console.error("Failed to load upcoming appointments", error)
+      }
     }
     load()
   }, [state.user?.id])
@@ -114,8 +162,9 @@ export function AppointmentBooking() {
           await apiGet<ProviderPage>(`/providers?specialization=${encodeURIComponent(dept)}&size=1`)
         } catch {}
       }
-    } catch (e: any) {
-      toast({ title: "AI analysis failed", description: e?.message || "", variant: "destructive" })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : ""
+      toast({ title: "AI analysis failed", description: message, variant: "destructive" })
     } finally {
       setIsAnalyzing(false)
     }
@@ -132,8 +181,9 @@ export function AppointmentBooking() {
       toast({ title: "Appointment cancelled", description: "The appointment has been cancelled." })
       setUpcoming((prev) => prev.filter((a) => String(a.id) !== String(appointmentId)))
       setPrevious((prev) => prev.filter((a) => String(a.id) !== String(appointmentId)))
-    } catch (e: any) {
-      toast({ title: "Failed to cancel", description: e?.message || "Please try again.", variant: "destructive" })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Please try again."
+      toast({ title: "Failed to cancel", description: message, variant: "destructive" })
     }
   }
 
@@ -231,138 +281,180 @@ export function AppointmentBooking() {
               <CardContent className="p-4">
                 {(showPrevious ? previous : upcoming).length > 0 ? (
                   <div className="space-y-6">
-                    {(showPrevious ? previous : upcoming).map((appointment) => (
-                      <div 
-                        key={appointment.id} 
-                        className="border border-gray-100 rounded-xl overflow-hidden shadow-sm hover:border-green-100 transition-all duration-200"
-                      >
-                        <div className="flex flex-col sm:flex-row">
-                          {/* Left side - Doctor info */}
-                          <div className="p-4 flex-1">
-                            <div className="flex items-start gap-4">
-                              <Avatar className="h-12 w-12 rounded-xl border-2 border-gray-100 shadow-sm">
-                                <AvatarFallback className="bg-gradient-to-br from-green-100 to-green-200 text-green-700 text-lg font-medium">
-                                  {(providerMap[(appointment.provider_id || appointment.providerId) as string]?.name || "?")
-                                    .split(" ").map((n: string) => n[0]).join("")}
-                                </AvatarFallback>
-                              </Avatar>
-                              
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2">
-                                  <h3 className="font-semibold text-gray-900">{providerMap[(appointment.provider_id || appointment.providerId) as string]?.name || appointment.provider_name || "Provider"}</h3>
-                                  <Badge className="bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-50">
-                                    {(appointment.consultation_type || appointment.consultationType || "VIDEO").toString()}
-                                  </Badge>
+                    {(showPrevious ? previous : upcoming).map((appointment) => {
+                      const dateStr = (appointment as any).appointment_date || (appointment as any).appointmentDate || ""
+                      const timeStr = (appointment as any).start_time || (appointment as any).startTime || ""
+                      const typeUpper = ((appointment as any).consultation_type || (appointment as any).consultationType || "").toString().toUpperCase()
+                      const typeNorm = normalizeConsultationType((appointment as any).consultation_type || (appointment as any).consultationType)
+                      const statusLower = ((appointment as any).status || '').toString().toLowerCase()
+                      const providerId = (appointment as any).provider_id || (appointment as any).providerId
+                      const provider = providerId ? providerMap[String(providerId)] : undefined
+                      const nameFallbackCombined = [
+                        (appointment as any).providerFirstName || (appointment as any).provider_first_name,
+                        (appointment as any).providerLastName || (appointment as any).provider_last_name,
+                      ].filter(Boolean).join(" ")
+                      const derivedNameRaw = (appointment as any).provider_name || (appointment as any).provider?.name || nameFallbackCombined
+                      const displayName = (provider?.name || (derivedNameRaw || "").toString().trim() || "Provider")
+                      const derivedSpecialty = (appointment as any).provider_specialization || (appointment as any).provider?.specialization || (appointment as any).providerSpecialization || (appointment as any).specialization || (appointment as any).department || (appointment as any).speciality
+                      const displaySpecialty = provider?.specialty || derivedSpecialty
+                      const prettyDate = dateStr ? format(new Date(`${dateStr}T00:00:00`), "MMM dd, yyyy") : ""
+                      const prettyTime = timeStr ? timeStr.toString().slice(0, 5) : ""
+                      const channel = (appointment as any).video_room || (appointment as any).videoRoom
+                      return (
+                        <div 
+                          key={appointment.id} 
+                          className="border border-gray-100 rounded-xl overflow-hidden shadow-sm hover:border-green-100 transition-all duration-200"
+                        >
+                          <div className="flex flex-col sm:flex-row">
+                            {/* Left side - Doctor info */}
+                            <div className="p-4 flex-1">
+                              <div className="flex items-start gap-4">
+                                <Avatar className="h-12 w-12 rounded-xl border-2 border-gray-100 shadow-sm">
+                                  <AvatarFallback className="bg-gradient-to-br from-green-100 to-green-200 text-green-700 text-lg font-medium">
+                                    {(displayName || "?").split(" ").map((n: string) => n[0]).join("")}
+                                  </AvatarFallback>
+                                </Avatar>
+                                
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <h3 className="font-semibold text-gray-900">{displayName}</h3>
+                                    <Badge className="bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-50">
+                                      {typeUpper || "VIDEO"}
+                                    </Badge>
+                                  </div>
+                                  {displaySpecialty && (
+                                    <div className="text-xs text-gray-600">{displaySpecialty}</div>
+                                  )}
+                                  <p className="text-sm text-gray-600">{(appointment as any).notes || 'No additional notes'}</p>
+                                  
+                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2">
+                                    <div className="flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-full">
+                                      <CalendarIcon className="w-3.5 h-3.5 text-gray-500" />
+                                      <span className="text-xs font-medium text-gray-700">{prettyDate}</span>
+                                    </div>
+                                    
+                                    <div className="flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-full">
+                                      <Clock className="w-3.5 h-3.5 text-gray-500" />
+                                      <span className="text-xs font-medium text-gray-700">{timeStr}</span>
+                                    </div>
+                                    
+                                    <div className={cn(
+                                      "flex items-center gap-1.5 px-2.5 py-1 rounded-full",
+                                      typeUpper === "VIDEO" ? "bg-blue-50 text-blue-700" :
+                                      typeUpper === "AUDIO" ? "bg-green-50 text-green-700" :
+                                      typeUpper === "CHAT" ? "bg-purple-50 text-purple-700" :
+                                      typeUpper === "EMERGENCY" ? "bg-red-50 text-red-700" :
+                                      "bg-gray-50 text-gray-700"
+                                    )}>
+                                      {typeUpper === "VIDEO" && <Video className="w-3.5 h-3.5" />}
+                                      {typeUpper === "AUDIO" && <Phone className="w-3.5 h-3.5" />}
+                                      {typeUpper === "CHAT" && <MessageSquare className="w-3.5 h-3.5" />}
+                                      {typeUpper === "EMERGENCY" && <AlertTriangle className="w-3.5 h-3.5" />}
+                                      <span className="text-xs font-medium capitalize">{(typeUpper || '').toString().toLowerCase()}</span>
+                                    </div>
+                                    
+                                    <Badge 
+                                      variant={((appointment as any).status || '').toString() === "CONFIRMED" ? "outline" : "secondary"} 
+                                      className={cn(
+                                        showPrevious 
+                                          ? "bg-gray-50 text-gray-700 border-gray-200"
+                                          : ((appointment as any).status || '').toString() === "CONFIRMED" 
+                                            ? "bg-green-50 text-green-700 border-green-200" 
+                                            : "bg-amber-50 text-amber-700 border-amber-200"
+                                      )}
+                                    >
+                                      {showPrevious ? "Completed" : ((appointment as any).status || '').toString()}
+                                    </Badge>
+                                  </div>
                                 </div>
-                                
-                                <p className="text-sm text-gray-600">{appointment.notes || 'No additional notes'}</p>
-                                
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2">
-                                  <div className="flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-full">
-                                    <CalendarIcon className="w-3.5 h-3.5 text-gray-500" />
-                                    <span className="text-xs font-medium text-gray-700">
-                                      {format(new Date(appointment.appointment_date || appointment.appointmentDate), "MMM dd, yyyy")}
-                                    </span>
-                                  </div>
-                                  
-                                  <div className="flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-full">
-                                    <Clock className="w-3.5 h-3.5 text-gray-500" />
-                                    <span className="text-xs font-medium text-gray-700">{appointment.start_time || appointment.startTime}</span>
-                                  </div>
-                                  
-                                  <div className={cn(
-                                    "flex items-center gap-1.5 px-2.5 py-1 rounded-full",
-                                    (appointment.consultation_type || appointment.consultationType) === "VIDEO" ? "bg-blue-50 text-blue-700" :
-                                    (appointment.consultation_type || appointment.consultationType) === "AUDIO" ? "bg-green-50 text-green-700" :
-                                    (appointment.consultation_type || appointment.consultationType) === "CHAT" ? "bg-purple-50 text-purple-700" :
-                                    (appointment.consultation_type || appointment.consultationType) === "EMERGENCY" ? "bg-red-50 text-red-700" :
-                                    "bg-gray-50 text-gray-700"
-                                  )}>
-                                    {(appointment.consultation_type || appointment.consultationType) === "VIDEO" && <Video className="w-3.5 h-3.5" />}
-                                    {(appointment.consultation_type || appointment.consultationType) === "AUDIO" && <Phone className="w-3.5 h-3.5" />}
-                                    {(appointment.consultation_type || appointment.consultationType) === "CHAT" && <MessageSquare className="w-3.5 h-3.5" />}
-                                    {(appointment.consultation_type || appointment.consultationType) === "EMERGENCY" && <AlertTriangle className="w-3.5 h-3.5" />}
-                                    <span className="text-xs font-medium capitalize">{(appointment.consultation_type || appointment.consultationType || '').toString().toLowerCase()}</span>
-                                  </div>
-                                  
-                                  <Badge variant={(appointment.status || '').toString() === "CONFIRMED" ? "outline" : "secondary"} className={cn(
-                                    showPrevious 
-                                      ? "bg-gray-50 text-gray-700 border-gray-200"
-                                      : (appointment.status || '').toString() === "CONFIRMED" 
-                                        ? "bg-green-50 text-green-700 border-green-200" 
-                                        : "bg-amber-50 text-amber-700 border-amber-200"
-                                  )}>
-                                    {showPrevious ? "Completed" : (appointment.status || '').toString()}
-                                  </Badge>
-                                </div>
-                                
-                                {!showPrevious && (
-                                  <div className="mt-3">
-                                    <Button size="sm" variant="outline" className="rounded-lg border-red-200 text-red-600 hover:text-red-700 hover:bg-red-50 hover:border-red-300" onClick={() => handleCancelAppointment(String(appointment.id))}>
-                                      <X className="w-4 h-4 mr-2" />
-                                      Cancel Appointment
-                                    </Button>
-                                  </div>
-                                )}
                               </div>
                             </div>
+                            
+                            {/* Right side - Status/Action */}
+                            {showPrevious ? (
+                              <div className={cn(
+                                "px-4 py-3 sm:w-[160px] flex sm:flex-col items-center justify-between sm:justify-center sm:gap-2 border-t sm:border-t-0 sm:border-l border-gray-100",
+                                "bg-gray-50/30"
+                              )}>
+                                <div className="flex flex-col items-center">
+                                  <div className="w-8 h-8 rounded-full flex items-center justify-center mb-1 bg-gray-100 text-gray-600">
+                                    <CheckCircle className="w-4 h-4" />
+                                  </div>
+                                  <span className="text-xs font-medium text-gray-600 capitalize">Completed</span>
+                                </div>
+                                <div className="sm:text-center">
+                                  <p className="text-xs text-gray-500">
+                                    {dateStr ? Math.ceil((new Date().getTime() - new Date(`${dateStr}T00:00:00`).getTime()) / (1000 * 60 * 60 * 24)) : 0} days ago
+                                  </p>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="px-4 py-3 sm:w-[200px] flex items-center justify-center border-t sm:border-t-0 sm:border-l border-gray-100">
+                                <TooltipProvider>
+                                  <div className="flex items-center gap-2">
+                                    <AppointmentQR
+                                      id={String(appointment.id)}
+                                      doctor={displayName}
+                                      specialty={displaySpecialty}
+                                      date={prettyDate}
+                                      time={prettyTime}
+                                      type={typeNorm}
+                                      status={statusLower}
+                                      iconOnly
+                                      tooltipLabel="Show QR"
+                                    />
+                                    {channel && (
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Button 
+                                            size="icon" 
+                                            className={cn(
+                                              typeUpper === 'VIDEO' ? 'bg-blue-600 hover:bg-blue-700' :
+                                              typeUpper === 'AUDIO' ? 'bg-green-600 hover:bg-green-700' :
+                                              typeUpper === 'CHAT' ? 'bg-purple-600 hover:bg-purple-700' :
+                                              'bg-blue-600 hover:bg-blue-700'
+                                            )}
+                                            onClick={() => handleJoinConsultation(channel)}
+                                          >
+                                            {typeUpper === 'VIDEO' && <Video className="w-4 h-4" />}
+                                            {typeUpper === 'AUDIO' && <Phone className="w-4 h-4" />}
+                                            {typeUpper === 'CHAT' && <MessageSquare className="w-4 h-4" />}
+                                          </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                          <p>{typeUpper === 'CHAT' ? 'Start Chat' : (typeUpper === 'AUDIO' ? 'Join Audio Call' : 'Join Video Call')}</p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    )}
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <Button size="icon" variant="destructive" onClick={() => handleCancelAppointment(String(appointment.id))}>
+                                          <span className="sr-only">Cancel</span>
+                                          <AlertCircle className="w-4 h-4" />
+                                        </Button>
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        <p>Cancel Appointment</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </div>
+                                </TooltipProvider>
+                              </div>
+                            )}
                           </div>
                           
-                          {/* Right side - Status/Action */}
-                          {showPrevious ? (
-                            <div className={cn(
-                              "px-4 py-3 sm:w-[160px] flex sm:flex-col items-center justify-between sm:justify-center sm:gap-2 border-t sm:border-t-0 sm:border-l border-gray-100",
-                              "bg-gray-50/30"
-                            )}>
-                              <div className="flex flex-col items-center">
-                                <div className="w-8 h-8 rounded-full flex items-center justify-center mb-1 bg-gray-100 text-gray-600">
-                                  <CheckCircle className="w-4 h-4" />
-                                </div>
-                                <span className="text-xs font-medium text-gray-600 capitalize">Completed</span>
-                              </div>
-                              <div className="sm:text-center">
-                                <p className="text-xs text-gray-500">
-                                  {Math.ceil((new Date().getTime() - new Date(appointment.appointment_date || appointment.appointmentDate).getTime()) / (1000 * 60 * 60 * 24))} days ago
-                                </p>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="px-4 py-3 sm:w-[180px] flex items-center justify-center border-t sm:border-t-0 sm:border-l border-gray-100">
-                              {(() => {
-                                const type = (appointment.consultation_type || appointment.consultationType || '').toString().toUpperCase()
-                                const channel = appointment.video_room || appointment.videoRoom
-                                if (!channel) {
-                                  return <div className="text-xs text-gray-500">Preparing...</div>
-                                }
-                                const btnClasses = cn(
-                                  "w-full rounded-lg shadow-sm",
-                                  type === 'VIDEO' ? 'bg-blue-600 hover:bg-blue-700' :
-                                  type === 'AUDIO' ? 'bg-green-600 hover:bg-green-700' :
-                                  type === 'CHAT' ? 'bg-purple-600 hover:bg-purple-700' :
-                                  'bg-blue-600 hover:bg-blue-700'
-                                )
-                                const label = type === 'CHAT' ? 'Start Chat' : 'Join Call'
-                                return (
-                                  <Button size="sm" className={btnClasses} onClick={() => handleJoinConsultation(channel)}>
-                                    {label}
-                                  </Button>
-                                )
-                              })()}
+                          {/* Action buttons (previous only) */}
+                          {showPrevious && (
+                            <div className="flex flex-wrap gap-2 p-3 bg-gray-50/50 border-t border-gray-100">
+                              <Button size="sm" variant="outline" className="rounded-lg border-gray-200 text-blue-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-200">
+                                <MessageSquare className="w-4 h-4 mr-2" />
+                                View Details
+                              </Button>
                             </div>
                           )}
                         </div>
-                        
-                        {/* Action buttons (previous only) */}
-                        {showPrevious && (
-                          <div className="flex flex-wrap gap-2 p-3 bg-gray-50/50 border-t border-gray-100">
-                            <Button size="sm" variant="outline" className="rounded-lg border-gray-200 text-blue-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-200">
-                              <MessageSquare className="w-4 h-4 mr-2" />
-                              View Details
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 ) : (
                   <div className="text-center py-12 border border-dashed border-gray-200 rounded-xl bg-gray-50/50">

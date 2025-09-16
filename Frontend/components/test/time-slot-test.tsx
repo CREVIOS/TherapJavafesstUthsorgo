@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { TimeSlotSelector } from "@/components/patient/time-slot-selector"
 import { Calendar } from "@/components/ui/calendar"
-import { addDays } from "date-fns"
 
 export function TimeSlotTest() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)

@@ -1,6 +1,4 @@
 "use client"
-
-import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -9,7 +7,6 @@ import { Badge } from "@/components/ui/badge"
 import { 
   Phone, 
   Mail, 
-  Edit, 
   Download, 
   Plus,
   Droplets,
@@ -23,7 +20,7 @@ import { PatientProfile } from "./patient-profile-types"
 interface EmergencyContactTabProps {
   profileData: PatientProfile;
   isEditing: boolean;
-  handleInputChange: (field: string, value: any) => void;
+  handleInputChange: (field: keyof PatientProfile, value: PatientProfile[keyof PatientProfile]) => void;
   formatBloodTypeForDisplay: (bloodType: string | null) => string;
 }
 

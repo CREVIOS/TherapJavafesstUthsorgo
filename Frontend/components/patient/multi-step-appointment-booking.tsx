@@ -5,11 +5,10 @@ import { motion, AnimatePresence } from "framer-motion"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
 import {
   Building2,
   Heart,
@@ -21,8 +20,6 @@ import {
   Mail,
   Phone,
   MapPin,
-  Users,
-  Star,
   Calendar,
   Clock,
   UserRound,
@@ -114,11 +111,9 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
   const { timeSlots: availableSlots } = useAvailableTimeSlots({ providerId: selectedDoctor?.id || null, selectedDate })
   const [consultationType, setConsultationType] = useState<string>("VIDEO")
   const [isBooking, setIsBooking] = useState(false)
-  // Prevent triage auto-advance after user manually navigates back
-  const [autoAdvanceDisabled, setAutoAdvanceDisabled] = useState(false)
 
   // Get doctor availability for the selected doctor
-  const { availableWeekdays, loading: availabilityLoading, error: availabilityError } = useDoctorAvailability(selectedDoctor?.id || null)
+  const { availableWeekdays } = useDoctorAvailability(selectedDoctor?.id || null)
   const { hasDate: providerHasDate } = useProviderAvailableDates(selectedDoctor?.id || null, 30)
 
   // Load departments on component mount
@@ -171,7 +166,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
       setSearchTerm("")
       setCurrentStep(2)
     }
-  }, [prefillDepartment])
+  }, [prefillDepartment, selectedDepartment])
 
   // After providers load, optionally preselect doctor and advance to scheduling
   useEffect(() => {
@@ -270,11 +265,12 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
       setSelectedDate(null)
       setSelectedTimeSlot(null)
       setConsultationType("VIDEO")
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to book appointment:", error)
+      const description = error instanceof Error ? error.message : "Failed to book appointment. Please try again."
       toast({
         title: "Booking Failed",
-        description: error?.message || "Failed to book appointment. Please try again.",
+        description,
         variant: "destructive"
       })
     } finally {
@@ -642,7 +638,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
           <div className="space-y-2">
             <div className="space-y-1">
               <h3 className="text-xl font-semibold text-gray-800">Consultation Type</h3>
-              <p className="text-sm text-gray-500">Choose how you'd like to meet with your doctor</p>
+              <p className="text-sm text-gray-500">Choose how you&apos;d like to meet with your doctor</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {[

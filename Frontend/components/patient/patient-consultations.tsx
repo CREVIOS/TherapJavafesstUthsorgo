@@ -5,7 +5,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Plus } from "lucide-react"
+
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Calendar, Clock, Download, Eye, MapPin, Phone, Pill, Plus, Star, TestTube, Video } from "lucide-react"
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/auth-context"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -15,12 +26,14 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Link from "next/link"
 import ConsultationDetailsDialog from "@/components/patient/consultation-details-dialog"
 
+type ConsultationType = "video" | "phone" | "chat" | "emergency" | "in-person" | "audio" | "person"
+
 type UpcomingConsultationVM = {
   id: string
   doctor: { name: string; specialty?: string; avatar?: string }
   date: string
   time: string
-  type: "video" | "phone" | "chat" | "emergency" | "in-person" | "audio" | "person"
+  type: ConsultationType
   status: string
   reason?: string
   meetingLink?: string
@@ -64,27 +77,39 @@ export function PatientConsultations() {
         for (const [k, v] of entries) map[k] = v
         setProviderMap(map)
 
-        const mapped: UpcomingConsultationVM[] = (appts || []).map((a) => {
-          const typeRaw = (a.consultationType || a.consultation_type || "VIDEO").toString().toUpperCase()
-          const mappedType =
-            typeRaw === "VIDEO" ? "video" :
-            typeRaw === "AUDIO" ? "phone" :
-            typeRaw === "CHAT" ? "chat" :
-            typeRaw === "EMERGENCY" ? "emergency" :
-            "in-person"
+        const mapped = (appts || []).map((appointment: any) => {
+          const rawType = (appointment.consultationType ?? appointment.consultation_type ?? "VIDEO").toString().toUpperCase()
+          const type: ConsultationType =
+            rawType === "VIDEO" ? "video" :
+            rawType === "AUDIO" ? "phone" :
+            rawType === "CHAT" ? "chat" :
+            rawType === "EMERGENCY" ? "emergency" : "person"
+          const providerId = appointment.providerId ?? appointment.provider_id
+          const meta = providerId ? map[String(providerId)] : undefined
+          const nameCombined = [appointment.provider_first_name, appointment.provider_last_name].filter(Boolean).join(" ")
+          const doctorName = meta?.name || appointment.provider?.name || appointment.provider_name || nameCombined || "Provider"
+          const doctorSpecialty = meta?.specialty || appointment.provider?.specialization || appointment.provider_specialization
           return {
-            id: String(a.id),
-            doctor: { name: map[a.providerId || a.provider_id]?.name || "Provider", specialty: map[a.providerId || a.provider_id]?.specialty },
-            date: a.appointmentDate || a.appointment_date,
-            time: a.startTime || a.start_time,
-            type: mappedType,
-            status: (a.status || "SCHEDULED").toString().toLowerCase(),
-            channel: a.videoRoom || a.video_room,
-          }
+            id: String(appointment.id),
+            doctor: {
+              name: doctorName,
+              specialty: doctorSpecialty,
+              avatar: appointment.provider?.avatar,
+            },
+            date: appointment.appointment_date || appointment.appointmentDate || "",
+            time: appointment.start_time || appointment.startTime || "",
+            type,
+            status: (appointment.status ?? "SCHEDULED").toString().toLowerCase(),
+            channel: appointment.videoRoom || appointment.video_room,
+          } as UpcomingConsultationVM
         })
         setUpcoming(mapped)
-      } catch {}
+      } catch (error) {
+        console.error("Failed to load upcoming consultations", error)
+        setUpcoming([])
+      }
     }
+
     load()
   }, [state.user?.id])
 

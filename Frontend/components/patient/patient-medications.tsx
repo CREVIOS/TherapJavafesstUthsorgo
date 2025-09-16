@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -25,35 +25,33 @@ import {
 } from "lucide-react"
 
 import { useAuth } from "@/contexts/auth-context"
-import { apiGet, listPatientMedications, listMedicationReminders, createMedicationReminder, bulkDisableMedicationReminders, listRemindersByMedication, toggleMedicationReminder, deleteMedicationReminder } from "@/lib/api"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import {
+  listPatientMedications,
+  listMedicationReminders,
+  createMedicationReminder,
+  bulkDisableMedicationReminders,
+  listRemindersByMedication,
+  toggleMedicationReminder,
+  deleteMedicationReminder,
+} from "@/lib/api"
+import type { MedicationReminder, MedicationResponse } from "@/lib/api"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 
-type MedicationDTO = {
-  id?: string
+type PrescriberRef = { name?: string } | string | null | undefined
+
+type MedicationDTO = MedicationResponse & {
   medication_name?: string
-  medicationName?: string
-  dosage: string
-  frequency?: string
-  prescribed_by?: { name?: string } | string
-  prescribedBy?: { name?: string } | string
+  prescribed_by?: PrescriberRef
+  prescribedBy?: PrescriberRef
   start_date?: string
-  startDate?: string
   end_date?: string | null
-  endDate?: string | null
   is_active?: boolean
-  isActive?: boolean
-  notes?: string
   morning_time?: string
-  morningTime?: string
   afternoon_time?: string
-  afternoonTime?: string
   night_time?: string
-  nightTime?: string
   frequency_per_day?: number
-  frequencyPerDay?: number
   reminder_enabled?: boolean
-  reminderEnabled?: boolean
 }
 
 type MedicationVM = {
@@ -87,7 +85,7 @@ export function PatientMedications() {
   const [reminderDateTime, setReminderDateTime] = useState<string>("")
   const [reminderTimeOfDay, setReminderTimeOfDay] = useState<string>("morning")
   const [savingReminder, setSavingReminder] = useState(false)
-  const [medReminders, setMedReminders] = useState<any[]>([])
+  const [medReminders, setMedReminders] = useState<MedicationReminder[]>([])
 
   useEffect(() => {
     const load = async () => {
@@ -96,34 +94,39 @@ export function PatientMedications() {
       setError(null)
       try {
         const all = await listPatientMedications(state.user.id)
-        const raw = all as any as MedicationDTO[]
-        const mappedAll: MedicationVM[] = raw.map((m) => ({
-          id: String(m.id || crypto.randomUUID()),
-          name: (m.medication_name ?? m.medicationName ?? "Medication") as string,
-          dosage: m.dosage,
-          frequency: m.frequency,
-          prescribedBy:
-            typeof (m.prescribed_by ?? m.prescribedBy) === "string"
-              ? String(m.prescribed_by ?? m.prescribedBy)
-              : (((m.prescribed_by as any)?.name ?? (m.prescribedBy as any)?.name) || "Provider"),
-          startDate: (m.start_date ?? m.startDate) as string | undefined,
-          endDate: (m.end_date ?? m.endDate) as string | undefined,
-          status: (m.is_active ?? m.isActive ?? true) ? "active" : "discontinued",
-          adherence: undefined,
-          sideEffects: [],
-          interactions: [],
-          nextRefill: undefined,
-          pillsRemaining: undefined,
-          instructions: m.notes,
-          morningTime: (m.morning_time ?? m.morningTime) as string | undefined,
-          afternoonTime: (m.afternoon_time ?? m.afternoonTime) as string | undefined,
-          nightTime: (m.night_time ?? m.nightTime) as string | undefined,
-        }))
+        const mappedAll: MedicationVM[] = (all ?? []).map((medication) => {
+          const dto = medication as MedicationDTO
+          const prescriber = dto.prescribedBy ?? dto.prescribed_by
+          const prescriberName =
+            typeof prescriber === "string"
+              ? prescriber
+              : prescriber?.name ?? "Provider"
+
+          return {
+            id: String(dto.id ?? crypto.randomUUID()),
+            name: dto.medication_name ?? dto.medicationName ?? "Medication",
+            dosage: dto.dosage,
+            frequency: dto.frequency,
+            prescribedBy: prescriberName,
+            startDate: dto.start_date ?? dto.startDate,
+            endDate: dto.end_date ?? dto.endDate,
+            status: (dto.is_active ?? dto.isActive ?? true) ? "active" : "discontinued",
+            adherence: undefined,
+            sideEffects: [],
+            interactions: [],
+            nextRefill: undefined,
+            pillsRemaining: undefined,
+            instructions: dto.notes,
+            morningTime: dto.morning_time ?? dto.morningTime,
+            afternoonTime: dto.afternoon_time ?? dto.afternoonTime,
+            nightTime: dto.night_time ?? dto.nightTime,
+          }
+        })
         setMedications(mappedAll.filter(m => m.status === 'active'))
         setInactiveMeds(mappedAll.filter(m => m.status !== 'active'))
-      } catch (e: any) {
-        console.error(e)
-        setError(e?.message || "Failed to load medications")
+      } catch (error: unknown) {
+        console.error(error)
+        setError(error instanceof Error ? error.message : "Failed to load medications")
       } finally {
         setLoading(false)
       }
@@ -131,7 +134,7 @@ export function PatientMedications() {
     load()
   }, [state.user?.id])
 
-  const [todaySchedule, setTodaySchedule] = useState<Array<{ time: string; medication: string; status: "pending"|"taken"; timeOfDay?: string; active?: boolean }>>([])
+  const [todaySchedule, setTodaySchedule] = useState<Array<{ time: string; medication: string; status: "pending" | "taken"; timeOfDay?: string | null; active?: boolean }>>([])
 
   useEffect(() => {
     const loadReminders = async () => {
@@ -146,16 +149,16 @@ export function PatientMedications() {
         const start = `00:00:00${tz}`
         const end = `23:59:59${tz}`
         const reminders = await listMedicationReminders(state.user.id, start, end)
-        const items = reminders.map((r: any) => {
-          const medId = r.medicationId || r.medication?.id
-          const medName = medications.find(m => m.id === String(medId))?.name || 'Medication'
-          const timeStr = r.scheduledTime ? String(r.scheduledTime).slice(0,5) : ''
+        const items = reminders.map((reminder) => {
+          const medId = reminder.medicationId || reminder.medication?.id
+          const medName = medications.find((m) => m.id === String(medId))?.name || "Medication"
+          const timeStr = reminder.scheduledTime ? String(reminder.scheduledTime).slice(0, 5) : ""
           return {
             time: timeStr,
             medication: medName,
             status: 'pending' as const,
-            timeOfDay: r.timeOfDay,
-            active: r.reminderActive !== false
+            timeOfDay: reminder.timeOfDay ?? null,
+            active: reminder.reminderActive !== false,
           }
         })
         if (items.length === 0) {
@@ -175,10 +178,30 @@ export function PatientMedications() {
           // Include inactive reminders as requested; filter out only if medication inactive
           setTodaySchedule(items)
         }
-      } catch {}
+      } catch (error) {
+        console.error("Failed to load medication reminders", error)
+      }
     }
     loadReminders()
-  }, [state.user?.id, JSON.stringify(medications)])
+  }, [state.user?.id, medications])
+
+  const refreshRemindersForMedication = useCallback(
+    async (medicationId: string) => {
+      if (!state.user?.id) return
+      try {
+        const list = await listRemindersByMedication(state.user.id, medicationId)
+        setMedReminders(list)
+      } catch (error) {
+        console.error("Failed to refresh reminders", error)
+      }
+    },
+    [state.user?.id]
+  )
+
+  useEffect(() => {
+    if (!reminderOpenFor?.id) return
+    refreshRemindersForMedication(reminderOpenFor.id)
+  }, [refreshRemindersForMedication, reminderOpenFor?.id])
 
   const healthAlerts = [
     {
@@ -310,7 +333,7 @@ export function PatientMedications() {
       <Tabs defaultValue="overview" className="space-y-6">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="schedule">Today's Schedule</TabsTrigger>
+          <TabsTrigger value="schedule">Today&apos;s Schedule</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
@@ -453,13 +476,17 @@ export function PatientMedications() {
 
                   {/* Actions */}
                   <div className="flex gap-2 pt-2">
-                    <Dialog open={reminderOpenFor?.id === medication.id} onOpenChange={async (o) => { if (!o) { setReminderOpenFor(null); setReminderDateTime("") } else { try { if (state.user?.id) { const list = await listRemindersByMedication(state.user.id, medication.id); setMedReminders(list as any) } } catch {} } }}>
-                      {/* <DialogTrigger asChild>
-                        <Button size="sm" variant="outline" className="flex-1 bg-transparent" onClick={() => setReminderOpenFor(medication)}>
-                          <Bell className="w-4 h-4 mr-2" />
-                          Add Reminder
-                    </Button>
-                      </DialogTrigger> */}
+                    <Dialog
+                      open={reminderOpenFor?.id === medication.id}
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          setReminderOpenFor(null)
+                          setReminderDateTime("")
+                        } else {
+                          setReminderOpenFor(medication)
+                        }
+                      }}
+                    >
                       <DialogContent>
                         <DialogHeader>
                           <DialogTitle>Reminders for {medication.name}</DialogTitle>
@@ -473,15 +500,36 @@ export function PatientMedications() {
                           <TabsContent value="list" className="space-y-4">
                             {medReminders.length > 0 ? (
                               <div className="border rounded-md divide-y">
-                                {medReminders.map((r: any) => (
-                                  <div key={r.id} className="flex items-center justify-between p-3">
+                                {medReminders.map((reminder) => (
+                                  <div key={reminder.id} className="flex items-center justify-between p-3">
                                     <div className="flex items-center gap-3">
-                                      <Badge className="bg-gray-100 text-gray-800 capitalize">{r.timeOfDay || 'custom'}</Badge>
-                                      <div className="font-medium">{String(r.scheduledTime).slice(0,5)}</div>
+                                      <Badge className="bg-gray-100 text-gray-800 capitalize">{reminder.timeOfDay || 'custom'}</Badge>
+                                      <div className="font-medium">{String(reminder.scheduledTime).slice(0,5)}</div>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                      <Button variant="outline" size="sm" onClick={async () => { if (!state.user?.id) return; await toggleMedicationReminder(state.user.id, r.id, !(r.reminderActive !== false)); const list = await listRemindersByMedication(state.user.id, medication.id); setMedReminders(list as any) }}>{(r.reminderActive !== false) ? 'Deactivate' : 'Activate'}</Button>
-                                      <Button variant="destructive" size="sm" onClick={async () => { if (!state.user?.id) return; await deleteMedicationReminder(state.user.id, r.id); const list = await listRemindersByMedication(state.user.id, medication.id); setMedReminders(list as any) }}>Delete</Button>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={async () => {
+                                          if (!state.user?.id) return
+                                          const shouldActivate = reminder.reminderActive === false
+                                          await toggleMedicationReminder(state.user.id, reminder.id, shouldActivate)
+                                          refreshRemindersForMedication(medication.id)
+                                        }}
+                                      >
+                                        {reminder.reminderActive !== false ? 'Deactivate' : 'Activate'}
+                                      </Button>
+                                      <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={async () => {
+                                          if (!state.user?.id) return
+                                          await deleteMedicationReminder(state.user.id, reminder.id)
+                                          refreshRemindersForMedication(medication.id)
+                                        }}
+                                      >
+                                        Delete
+                                      </Button>
                                     </div>
                                   </div>
                                 ))}
@@ -490,7 +538,16 @@ export function PatientMedications() {
                               <div className="text-sm text-gray-500">No reminders yet</div>
                             )}
                             <div className="flex justify-end">
-                              <Button variant="destructive" onClick={async () => { if (!state.user?.id || !reminderOpenFor) return; await bulkDisableMedicationReminders(state.user.id, reminderOpenFor.id); const list = await listRemindersByMedication(state.user.id, reminderOpenFor.id); setMedReminders(list as any) }}>Disable All</Button>
+                              <Button
+                                variant="destructive"
+                                onClick={async () => {
+                                  if (!state.user?.id || !reminderOpenFor) return
+                                  await bulkDisableMedicationReminders(state.user.id, reminderOpenFor.id)
+                                  refreshRemindersForMedication(reminderOpenFor.id)
+                                }}
+                              >
+                                Disable All
+                              </Button>
                             </div>
                           </TabsContent>
                           <TabsContent value="add" className="space-y-4">
@@ -525,7 +582,7 @@ export function PatientMedications() {
                                     timeOfDay: reminderTimeOfDay,
                                     reminderActive: true,
                                   })
-                                  if (state.user?.id) { const list = await listRemindersByMedication(state.user.id, reminderOpenFor.id); setMedReminders(list as any) }
+                                  await refreshRemindersForMedication(reminderOpenFor.id)
                                   setReminderDateTime("")
                                 } finally {
                                   setSavingReminder(false)
@@ -551,7 +608,7 @@ export function PatientMedications() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-blue-600" />
-                Today's Medication Schedule
+                Today&apos;s Medication Schedule
               </CardTitle>
               <CardDescription className="text-sm">Track your daily medication intake</CardDescription>
             </CardHeader>

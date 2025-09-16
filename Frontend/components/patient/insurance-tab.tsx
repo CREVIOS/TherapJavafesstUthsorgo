@@ -10,7 +10,7 @@ import { PatientProfile } from "./patient-profile-types"
 interface InsuranceTabProps {
   profileData: PatientProfile;
   isEditing: boolean;
-  handleInputChange: (field: string, value: any) => void;
+  handleInputChange: (field: keyof PatientProfile, value: PatientProfile[keyof PatientProfile]) => void;
 }
 
 export function InsuranceTab({ 

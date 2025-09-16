@@ -52,6 +52,149 @@ interface ExercisePlan {
   weekly_schedule: WeeklyScheduleItem[]
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null
+
+const toStringArray = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
+
+const toMonitoringTarget = (value: unknown): MonitoringTarget => {
+  if (!isRecord(value)) return { component: "" }
+  return {
+    component: typeof value.component === "string" ? value.component : "",
+    min: typeof value.min === "number" ? value.min : undefined,
+    max: typeof value.max === "number" ? value.max : undefined,
+  }
+}
+
+const toMonitoringParameter = (value: unknown): MonitoringParameter => {
+  if (!isRecord(value)) {
+    return {
+      metric_name: "",
+      unit: "",
+      frequency: "",
+      timing: "",
+      instructions: "",
+      target_range: [],
+      critical_range: { thresholds: [], action: "" },
+    }
+  }
+
+  const targetRange = Array.isArray(value.target_range)
+    ? value.target_range.map(toMonitoringTarget)
+    : []
+
+  const thresholds = Array.isArray(value.critical_range?.thresholds)
+    ? value.critical_range.thresholds.map(toMonitoringTarget)
+    : []
+
+  return {
+    metric_name: typeof value.metric_name === "string" ? value.metric_name : "",
+    unit: typeof value.unit === "string" ? value.unit : "",
+    frequency: typeof value.frequency === "string" ? value.frequency : "",
+    timing: typeof value.timing === "string" ? value.timing : "",
+    instructions: typeof value.instructions === "string" ? value.instructions : "",
+    target_range: targetRange,
+    critical_range: {
+      thresholds,
+      action: isRecord(value.critical_range) && typeof value.critical_range.action === "string"
+        ? value.critical_range.action
+        : "",
+    },
+  }
+}
+
+const parseMonitoringSchedule = (value: unknown): MonitoringSchedule => {
+  if (!isRecord(value) || !Array.isArray(value.parameters)) {
+    return { parameters: [] }
+  }
+  return { parameters: value.parameters.map(toMonitoringParameter) }
+}
+
+const parseDietaryPlan = (value: unknown): DietaryPlan => {
+  if (!isRecord(value)) {
+    return { plan_goals: [], general_guidelines: { maintain: [], avoid: [] }, nutritional_targets: [] }
+  }
+
+  const nutritionalTargets = Array.isArray(value.nutritional_targets)
+    ? value.nutritional_targets.map((target): { nutrient: string; target_value: number; unit: string } => {
+        if (!isRecord(target)) {
+          return { nutrient: "", target_value: 0, unit: "" }
+        }
+        return {
+          nutrient: typeof target.nutrient === "string" ? target.nutrient : "",
+          target_value: Number(target.target_value ?? 0),
+          unit: typeof target.unit === "string" ? target.unit : "",
+        }
+      })
+    : []
+
+  const guidelines = isRecord(value.general_guidelines)
+    ? {
+        maintain: toStringArray(value.general_guidelines.maintain),
+        avoid: toStringArray(value.general_guidelines.avoid),
+      }
+    : { maintain: [], avoid: [] }
+
+  return {
+    plan_goals: toStringArray(value.plan_goals),
+    general_guidelines: guidelines,
+    nutritional_targets: nutritionalTargets,
+  }
+}
+
+const parseExercisePlan = (value: unknown): ExercisePlan => {
+  if (!isRecord(value)) {
+    return {
+      plan_goals: [],
+      general_guidelines: { warm_up: "", cool_down: "", avoid: [] },
+      weekly_schedule: [],
+    }
+  }
+
+  const weeklySchedule = Array.isArray(value.weekly_schedule)
+    ? value.weekly_schedule.map((item): WeeklyScheduleItem => {
+        if (!isRecord(item)) {
+          return { no_of_day_in_week: "", focus: "", activities: [] }
+        }
+
+        const activities = Array.isArray(item.activities)
+          ? item.activities.map((activity): ExerciseActivity => {
+              if (!isRecord(activity)) {
+                return { name: "", type: "", intensity: "" }
+              }
+              return {
+                name: typeof activity.name === "string" ? activity.name : "",
+                type: typeof activity.type === "string" ? activity.type : "",
+                intensity: typeof activity.intensity === "string" ? activity.intensity : "",
+                notes: typeof activity.notes === "string" ? activity.notes : undefined,
+              }
+            })
+          : []
+
+        return {
+          no_of_day_in_week: String(item.no_of_day_in_week ?? ""),
+          focus: typeof item.focus === "string" ? item.focus : "",
+          activities,
+        }
+      })
+    : []
+
+  const guidelines = isRecord(value.general_guidelines)
+    ? {
+        warm_up: typeof value.general_guidelines.warm_up === "string" ? value.general_guidelines.warm_up : "",
+        cool_down: typeof value.general_guidelines.cool_down === "string" ? value.general_guidelines.cool_down : "",
+        avoid: toStringArray(value.general_guidelines.avoid),
+      }
+    : { warm_up: "", cool_down: "", avoid: [] }
+
+  return {
+    plan_goals: toStringArray(value.plan_goals),
+    general_guidelines: guidelines,
+    weekly_schedule: weeklySchedule,
+  }
+}
+
 export function HealthPlanModal({ patientId, open, onOpenChange, providerId }: HealthPlanModalProps) {
   const [plans, setPlans] = useState<HealthPlan[]>([])
   const [loading, setLoading] = useState(false)
@@ -88,8 +231,9 @@ export function HealthPlanModal({ patientId, open, onOpenChange, providerId }: H
       if (data.length > 0 && !selectedId) {
         setSelectedId(data[0].id)
       }
-    } catch (e: any) {
-      setError(e?.message || "Failed to load health plans")
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to load health plans"
+      setError(message)
     } finally {
       setLoading(false)
     }
@@ -106,56 +250,9 @@ export function HealthPlanModal({ patientId, open, onOpenChange, providerId }: H
     setIsActive(Boolean(selectedPlan.is_active))
 
     // Map existing JSONB into editor state (fallback to defaults when absent)
-    const m: MonitoringSchedule = (selectedPlan.monitoring_schedule as any) || { parameters: [] }
-    const d: DietaryPlan = (selectedPlan.dietary_plan as any) || { plan_goals: [], general_guidelines: { maintain: [], avoid: [] }, nutritional_targets: [] }
-    const e: ExercisePlan = (selectedPlan.exercise_plan as any) || { plan_goals: [], general_guidelines: { warm_up: "", cool_down: "", avoid: [] }, weekly_schedule: [] }
-
-    setMonitoringState({
-      parameters: Array.isArray(m.parameters) ? m.parameters.map(p => ({
-        metric_name: p.metric_name || "",
-        unit: p.unit || "",
-        frequency: p.frequency || "",
-        timing: p.timing || "",
-        instructions: p.instructions || "",
-        target_range: Array.isArray(p.target_range) ? p.target_range.map((t: any) => ({ component: t.component || "", min: t.min, max: t.max })) : [],
-        critical_range: {
-          thresholds: Array.isArray(p.critical_range?.thresholds) ? p.critical_range.thresholds.map((t: any) => ({ component: t.component || "", min: t.min, max: t.max })) : [],
-          action: (p.critical_range && p.critical_range.action) || "",
-        },
-      })) : []
-    })
-
-    setDietaryState({
-      plan_goals: Array.isArray(d.plan_goals) ? d.plan_goals : [],
-      general_guidelines: {
-        maintain: Array.isArray(d.general_guidelines?.maintain) ? d.general_guidelines.maintain : [],
-        avoid: Array.isArray(d.general_guidelines?.avoid) ? d.general_guidelines.avoid : [],
-      },
-      nutritional_targets: Array.isArray(d.nutritional_targets) ? d.nutritional_targets.map((n: any) => ({
-        nutrient: n.nutrient || "",
-        target_value: Number(n.target_value ?? 0),
-        unit: n.unit || "",
-      })) : [],
-    })
-
-    setExerciseState({
-      plan_goals: Array.isArray(e.plan_goals) ? e.plan_goals : [],
-      general_guidelines: {
-        warm_up: e.general_guidelines?.warm_up || "",
-        cool_down: e.general_guidelines?.cool_down || "",
-        avoid: Array.isArray(e.general_guidelines?.avoid) ? e.general_guidelines.avoid : [],
-      },
-      weekly_schedule: Array.isArray(e.weekly_schedule) ? e.weekly_schedule.map((w: any) => ({
-        no_of_day_in_week: String(w.no_of_day_in_week || ""),
-        focus: w.focus || "",
-        activities: Array.isArray(w.activities) ? w.activities.map((a: any) => ({
-          name: a.name || "",
-          type: a.type || "",
-          intensity: a.intensity || "",
-          notes: a.notes || "",
-        })) : [],
-      })) : [],
-    })
+    setMonitoringState(parseMonitoringSchedule(selectedPlan.monitoring_schedule))
+    setDietaryState(parseDietaryPlan(selectedPlan.dietary_plan))
+    setExerciseState(parseExercisePlan(selectedPlan.exercise_plan))
   }, [selectedPlan])
 
   const onCreateNew = () => {
@@ -175,7 +272,7 @@ export function HealthPlanModal({ patientId, open, onOpenChange, providerId }: H
     setSaving(true)
     setError(null)
     try {
-      const payload = {
+      const payload: Parameters<typeof createHealthPlan>[0] = {
         patientId,
         planName: planName.trim(),
         dietaryPlan: dietaryState,
@@ -185,21 +282,23 @@ export function HealthPlanModal({ patientId, open, onOpenChange, providerId }: H
         isActive,
       }
       if (!selectedId) {
-        const created = await createHealthPlan(payload as any)
+        const created = await createHealthPlan(payload)
         setPlans(prev => [created, ...prev])
         setSelectedId(created.id)
       } else {
-        const updated = await updateHealthPlan(selectedId, {
+        const updatePayload: Parameters<typeof updateHealthPlan>[1] = {
           planName: payload.planName,
           dietaryPlan: payload.dietaryPlan,
           exercisePlan: payload.exercisePlan,
           monitoringSchedule: payload.monitoringSchedule,
           isActive: payload.isActive,
-        } as any)
+        }
+        const updated = await updateHealthPlan(selectedId, updatePayload)
         setPlans(prev => prev.map(p => p.id === updated.id ? updated : p))
       }
-    } catch (e: any) {
-      setError(e?.message || "Failed to save health plan")
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to save health plan"
+      setError(message)
     } finally {
       setSaving(false)
     }
@@ -213,8 +312,9 @@ export function HealthPlanModal({ patientId, open, onOpenChange, providerId }: H
       await deleteHealthPlan(selectedId)
       setPlans(prev => prev.filter(p => p.id !== selectedId))
       setSelectedId(plans.find(p => p.id !== selectedId)?.id || null)
-    } catch (e: any) {
-      setError(e?.message || "Failed to delete health plan")
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to delete health plan"
+      setError(message)
     } finally {
       setSaving(false)
     }

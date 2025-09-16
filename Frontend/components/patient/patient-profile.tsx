@@ -49,6 +49,55 @@ function formatBloodTypeForDisplay(bloodType: string | null): string {
   }
 }
 
+type PatientProfileApiResponse = {
+  id: string
+  email: string
+  name: string
+  phone: string | null
+  role?: string
+  isActive?: boolean
+  createdAt?: string
+  date_of_birth?: string | null
+  age?: number | null
+  gender?: string | { name?: string }
+  blood_type?: string | { name?: string; displayName?: string }
+  allergies?: unknown
+  height?: number | string | null
+  weight?: number | string | null
+  occupation?: string | null
+  marital_status?: string | null
+  address?: string | null
+  emergency_contact?: unknown
+  medical_history?: unknown
+  insurance_provider?: string | null
+  insurance_number?: string | null
+}
+
+type PatientProfileUpdateRequest = {
+  name: string
+  email: string
+  phone?: string | null
+  dateOfBirth?: string | null
+  gender?: string | null
+  bloodType?: string | null
+  allergies: string[]
+  height?: number | string | null
+  weight?: number | string | null
+  occupation?: string | null
+  maritalStatus?: string | null
+  address?: string | null
+  emergencyContact: {
+    name: string
+    email?: string
+    phone?: string
+  }
+  medicalHistory: {
+    surgeries: string[]
+    conditions: string[]
+    medications: string[]
+  }
+}
+
   // Using the type definition from the imported file
 
 export function PatientProfile() {
@@ -56,7 +105,6 @@ export function PatientProfile() {
   const { toast } = useToast()
   const [isEditing, setIsEditing] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
-  const [originalData, setOriginalData] = useState<PatientProfile | null>(null)
   
   // Patient state based on database schema fields
   const [profileData, setProfileData] = useState<PatientProfile>({
@@ -107,7 +155,7 @@ export function PatientProfile() {
           console.log("📡 [PATIENT PROFILE] Making API call to patient profiles endpoint...");
           // Using the new patient profiles endpoint
           console.log("Fetching patient profile data with ID:", state.user.id)
-          const data = await apiGet<any>(`/patient-profiles/${state.user.id}`)
+          const data = await apiGet<PatientProfileApiResponse>(`/patient-profiles/${state.user.id}`)
           
           console.log("📊 [PATIENT PROFILE] Raw patient data from server:", JSON.stringify(data, null, 2))
           console.log("🔍 [PATIENT PROFILE] Data type analysis:");
@@ -391,7 +439,6 @@ export function PatientProfile() {
           console.log("🔄 [PATIENT PROFILE] Setting profile data state...");
           setProfileData(mappedData);
           console.log("✅ [PATIENT PROFILE] Profile data state updated successfully");
-          setOriginalData(mappedData);
         } else {
           console.log("❌ [PATIENT PROFILE] No user ID found, skipping profile fetch");
         }
@@ -510,9 +557,10 @@ export function PatientProfile() {
       console.log("  - profileData.emergencyContact:", profileData.emergencyContact);
 
       // Prepare data for the PatientProfileUpdateRequest DTO format
-      const requestData = {
+      const requestData: PatientProfileUpdateRequest = {
         // Basic user fields
         name: profileData.name.trim(),
+        email: profileData.email,
         phone: profileData.phone || "",
         
         // Patient-specific fields
@@ -545,7 +593,7 @@ export function PatientProfile() {
       
       // Send update request to backend
       // Using the new patient profiles endpoint
-      const response = await apiPut<any>(
+      const response = await apiPut<PatientProfileApiResponse, PatientProfileUpdateRequest>(
         `/patient-profiles/${state.user.id}`, 
         requestData
       )
@@ -563,7 +611,6 @@ export function PatientProfile() {
           title: "Success", 
           description: "Profile updated successfully",
         })
-        setOriginalData({...profileData})
       }
       
       setIsEditing(false)
@@ -579,7 +626,7 @@ export function PatientProfile() {
     }
   }
 
-  const handleInputChange = (field: string, value: any) => {
+  const handleInputChange = (field: keyof PatientProfile, value: unknown) => {
     console.log("🔄 [handleInputChange] Field:", field);
     console.log("🔄 [handleInputChange] Value:", JSON.stringify(value, null, 2));
     
@@ -589,7 +636,10 @@ export function PatientProfile() {
         emergencyContact: prev.emergencyContact
       });
       
-      const updated = { ...prev, [field]: value };
+      const updated = {
+        ...prev,
+        [field]: value as PatientProfile[keyof PatientProfile],
+      }
       
       console.log("🔄 [handleInputChange] New state after update:", {
         medicalHistory: updated.medicalHistory,

@@ -92,7 +92,7 @@ public class ProviderController {
     }
 
     @GetMapping("/{providerId}/schedules")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Get provider weekly schedules")
     @Transactional(readOnly = true)
     public ResponseEntity<List<ProviderWeeklyScheduleResponse>> getSchedules(@PathVariable UUID providerId) {
@@ -116,7 +116,7 @@ public class ProviderController {
     }
 
     @PostMapping("/{providerId}/schedules")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Add weekly schedule entry for provider")
     public ResponseEntity<Void> addSchedule(@PathVariable UUID providerId,
             @Valid @RequestBody ProviderWeeklyScheduleRequest req) {
@@ -132,21 +132,19 @@ public class ProviderController {
         appointmentService.createWeeklySchedule(schedule);
         return ResponseEntity.ok().build();
     }
-    
+
     @PutMapping("/{providerId}/schedules/bulk")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
-    @Operation(
-        summary = "Bulk update weekly schedules for provider",
-        description = "Replaces all existing weekly schedules for the provider with the new schedule entries. " +
-                      "This operation first deletes all existing schedules and then adds the new ones."
-    )
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Bulk update weekly schedules for provider", description = "Replaces all existing weekly schedules for the provider with the new schedule entries. "
+            +
+            "This operation first deletes all existing schedules and then adds the new ones.")
     public ResponseEntity<List<ProviderWeeklyScheduleResponse>> bulkUpdateSchedules(
             @PathVariable UUID providerId,
             @Valid @RequestBody ProviderWeeklyScheduleBulkRequest req) {
-        
+
         ProviderUser provider = providerRepo.findById(providerId)
                 .orElseThrow(() -> new IllegalArgumentException("Provider not found"));
-        
+
         // Convert requests to entities
         List<ProviderWeeklySchedule> schedules = req.getSchedules().stream()
                 .map(scheduleReq -> ProviderWeeklySchedule.builder()
@@ -154,23 +152,25 @@ public class ProviderController {
                         .dayOfWeek(scheduleReq.getDayOfWeek())
                         .startTime(scheduleReq.getStartTime())
                         .endTime(scheduleReq.getEndTime())
-                        .slotDurationMinutes(scheduleReq.getSlotDurationMinutes() != null ? 
-                                scheduleReq.getSlotDurationMinutes() : 30)
+                        .slotDurationMinutes(
+                                scheduleReq.getSlotDurationMinutes() != null ? scheduleReq.getSlotDurationMinutes()
+                                        : 30)
                         .isActive(true)
                         .build())
                 .toList();
-        
+
         // Perform the bulk update
-        List<ProviderWeeklySchedule> updatedSchedules = appointmentService.bulkUpdateWeeklySchedule(provider, schedules);
-        
+        List<ProviderWeeklySchedule> updatedSchedules = appointmentService.bulkUpdateWeeklySchedule(provider,
+                schedules);
+
         // Convert to response DTOs
         List<ProviderWeeklyScheduleResponse> responseList = scheduleMapper.toResponseList(updatedSchedules);
-        
+
         return ResponseEntity.ok(responseList);
     }
 
     @GetMapping("/{providerId}/unavailable")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Get provider unavailability records")
     @Transactional(readOnly = true)
     public ResponseEntity<List<ProviderUnavailableResponse>> getUnavailability(@PathVariable UUID providerId) {
@@ -182,7 +182,7 @@ public class ProviderController {
     }
 
     @PostMapping("/{providerId}/unavailable")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Mark provider as unavailable")
     public ResponseEntity<Void> addUnavailability(@PathVariable UUID providerId,
             @Valid @RequestBody ProviderUnavailableRequest req) {
@@ -198,25 +198,21 @@ public class ProviderController {
         appointmentService.createUnavailability(u);
         return ResponseEntity.ok().build();
     }
-    
+
     @PutMapping("/{providerId}/profile")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
-    @Operation(
-        summary = "Update provider profile information",
-        description = "Update a provider's profile details. The provider can only update their own profile unless they are an admin.",
-        responses = {
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Update provider profile information", description = "Update a provider's profile details. The provider can only update their own profile unless they are an admin.", responses = {
             @ApiResponse(responseCode = "200", description = "Profile updated successfully"),
             @ApiResponse(responseCode = "404", description = "Provider not found"),
             @ApiResponse(responseCode = "403", description = "Not authorized to update this profile")
-        }
-    )
+    })
     public ResponseEntity<ProviderResponse> updateProfile(
             @PathVariable UUID providerId,
             @Valid @RequestBody UpdateProviderProfileRequest req) {
-        
+
         ProviderUser provider = providerRepo.findById(providerId)
                 .orElseThrow(() -> new IllegalArgumentException("Provider not found"));
-                
+
         // Set updated fields
         provider.setName(req.getName());
         provider.setPhone(req.getPhone());
@@ -225,10 +221,10 @@ public class ProviderController {
         provider.setLocation(req.getLocation());
         provider.setExperienceYears(req.getExperienceYears());
         provider.setBio(req.getBio());
-        
+
         // Save updated provider
         ProviderUser updatedProvider = providerRepo.save(provider);
-        
+
         return ResponseEntity.ok(toResponse(updatedProvider));
     }
 }

@@ -107,86 +107,97 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .authorizeHttpRequests(authz -> authz
                         // Public endpoints
-                        .requestMatchers("/api/v1/auth/**").permitAll()
-                        .requestMatchers("/api/v1/public/**").permitAll()
-                        .requestMatchers("/debug/**").permitAll() // Temporary for debugging
-                        .requestMatchers("/api/v1/debug/**").permitAll() // JWT debug endpoints
+                        // .requestMatchers("/api/v1/auth/**").permitAll()
+                        // .requestMatchers("/api/v1/public/**").permitAll()
+                        // .requestMatchers("/debug/**").permitAll() // Temporary for debugging
+                        // .requestMatchers("/api/v1/debug/**").permitAll() // JWT debug endpoints
 
-                        // Swagger/OpenAPI endpoints
-                        .requestMatchers("/swagger-ui/**").permitAll()
-                        .requestMatchers("/swagger-ui.html").permitAll()
-                        .requestMatchers("/v3/api-docs/**").permitAll()
-                        .requestMatchers("/swagger-resources/**").permitAll()
-                        .requestMatchers("/webjars/**").permitAll()
+                        // // Swagger/OpenAPI endpoints
+                        // .requestMatchers("/swagger-ui/**").permitAll()
+                        // .requestMatchers("/swagger-ui.html").permitAll()
+                        // .requestMatchers("/v3/api-docs/**").permitAll()
+                        // .requestMatchers("/swagger-resources/**").permitAll()
+                        // .requestMatchers("/webjars/**").permitAll()
 
-                        // Actuator endpoints
-                        .requestMatchers("/actuator/**").permitAll()
+                        // // Actuator endpoints
+                        // .requestMatchers("/actuator/**").permitAll()
 
-                        // Options requests
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // // Options requests
+                        // .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        // Admin endpoints
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // // Admin endpoints
+                        // .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 
-                        // Provider endpoints (read allowed for wiring)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/providers/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/providers/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/providers/**").hasAnyRole("PROVIDER", "ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/providers/**").hasAnyRole("PROVIDER", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/providers/**").hasRole("ADMIN")
+                        // // Provider endpoints (read allowed for wiring)
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/providers/**").permitAll()
+                        // .requestMatchers(HttpMethod.GET, "/providers/**").permitAll()
+                        // .requestMatchers(HttpMethod.POST, "/api/v1/providers/**").permitAll()
+                        // .requestMatchers(HttpMethod.PUT, "/api/v1/providers/**").permitAll()
+                        // .requestMatchers(HttpMethod.DELETE, "/api/v1/providers/**").hasRole("ADMIN")
 
-                        // Departments (admin analytics)
-                        .requestMatchers(HttpMethod.GET, "/departments/**").hasRole("ADMIN")
+                        // // Departments (admin analytics)
+                        // .requestMatchers(HttpMethod.GET, "/departments/**").hasRole("ADMIN")
 
-                        // Patient endpoints (temporarily allow GET for dashboard reads)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/patients/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/patients/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/patients/**").hasAnyRole("PATIENT", "ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/patients/**")
-                        .hasAnyRole("PATIENT", "PROVIDER", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/patients/**").hasRole("ADMIN")
+                        // // Patient endpoints (temporarily allow GET for dashboard reads)
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/patients/**").permitAll()
+                        // .requestMatchers(HttpMethod.GET, "/patients/**").permitAll()
+                        // .requestMatchers(HttpMethod.POST,
+                        // "/api/v1/patients/**").hasAnyRole("PATIENT", "ADMIN")
+                        // .requestMatchers(HttpMethod.PUT, "/api/v1/patients/**")
+                        // .hasAnyRole("PATIENT", "PROVIDER", "ADMIN")
+                        // .requestMatchers(HttpMethod.DELETE, "/api/v1/patients/**").hasRole("ADMIN")
 
-                        // Patient profile endpoints
-                        .requestMatchers(HttpMethod.GET, "/api/v1/patient-profiles/**").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/patient-profiles/**").authenticated()
+                        // // Patient profile endpoints
+                        // .requestMatchers(HttpMethod.GET,
+                        // "/api/v1/patient-profiles/**").authenticated()
+                        // .requestMatchers(HttpMethod.PUT,
+                        // "/api/v1/patient-profiles/**").authenticated()
 
-                        // Provider dashboard aggregates (read-only)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/provider-dashboard/**").permitAll()
+                        // // Provider dashboard aggregates (read-only)
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/provider-dashboard/**").permitAll()
 
-                        // User management endpoints
-                        .requestMatchers(HttpMethod.GET, "/api/v1/users/profile").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/users/profile").authenticated()
-                        // Allow users to access their own profile by ID (use Ant-style pattern)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/users/*").authenticated()
-                        // All other user endpoints require ADMIN role
-                        .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
+                        // // User management endpoints
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/users/profile").authenticated()
+                        // .requestMatchers(HttpMethod.PUT, "/api/v1/users/profile").authenticated()
+                        // // Allow users to access their own profile by ID (use Ant-style pattern)
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/users/*").authenticated()
+                        // // All other user endpoints require ADMIN role
+                        // .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
 
-                        // Health and diagnostic endpoints
-                        .requestMatchers("/api/v1/health-plans/**").authenticated()
-                        .requestMatchers("/api/v1/diagnostics/**").authenticated()
-                        // Realtime STT: allow SSE stream and callback publicly (support with and
-                        // without context path)
-                        .requestMatchers(HttpMethod.GET, "/consultations/agora/stt/stream").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/consultations/agora/stt/stream").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/callback").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/callback").permitAll()
+                        // // Health and diagnostic endpoints
+                        // .requestMatchers("/api/v1/health-plans/**").authenticated()
+                        // .requestMatchers("/api/v1/diagnostics/**").authenticated()
+                        // // Realtime STT: allow SSE stream and callback publicly (support with and
+                        // // without context path)
+                        // .requestMatchers(HttpMethod.GET,
+                        // "/consultations/agora/stt/stream").permitAll()
+                        // .requestMatchers(HttpMethod.GET,
+                        // "/api/v1/consultations/agora/stt/stream").permitAll()
+                        // .requestMatchers(HttpMethod.POST,
+                        // "/consultations/agora/stt/callback").permitAll()
+                        // .requestMatchers(HttpMethod.POST,
+                        // "/api/v1/consultations/agora/stt/callback").permitAll()
 
-                        .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/start").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/consultations/agora/stt/stop").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/start").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/consultations/agora/stt/stop").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/appointments/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/appointments/**").permitAll()
+                        // .requestMatchers(HttpMethod.POST,
+                        // "/consultations/agora/stt/start").permitAll()
+                        // .requestMatchers(HttpMethod.POST,
+                        // "/consultations/agora/stt/stop").permitAll()
+                        // .requestMatchers(HttpMethod.POST,
+                        // "/api/v1/consultations/agora/stt/start").permitAll()
+                        // .requestMatchers(HttpMethod.POST,
+                        // "/api/v1/consultations/agora/stt/stop").permitAll()
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/appointments/**").permitAll()
+                        // .requestMatchers(HttpMethod.GET, "/appointments/**").permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/api/v1/medications/search/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/medications/search/**").permitAll()
-                        .requestMatchers("/api/v1/medications/**").authenticated()
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/medications/search/**").permitAll()
+                        // .requestMatchers(HttpMethod.GET, "/medications/search/**").permitAll()
+                        // .requestMatchers("/api/v1/medications/**").authenticated()
 
-                        // Provider dashboard aggregates (read-only)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/provider-dashboard/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/provider-dashboard/**").permitAll()
+                        // // Provider dashboard aggregates (read-only)
+                        // .requestMatchers(HttpMethod.GET, "/api/v1/provider-dashboard/**").permitAll()
+                        // .requestMatchers(HttpMethod.GET, "/provider-dashboard/**").permitAll()
 
-                        .anyRequest().authenticated())
+                        .anyRequest().permitAll())
 
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

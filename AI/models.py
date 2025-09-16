@@ -47,7 +47,7 @@ class WebLink(BaseModel):
 
 class APIResponse(BaseModel):
     drugs: List[DrugInfo]
-    links: List[WebLink] = []
+    links: List[WebLink] = Field(default_factory=list)
 
 
 class TriageQuery(BaseModel):

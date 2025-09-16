@@ -530,7 +530,7 @@ export function AppointmentCalendar() {
         )}
       </div>
 
-      {/* Quick Stats */}
+      {/* Quick Stats
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mt-8">
         <Card className="border border-emerald-100 shadow-md hover:shadow-lg transition-all duration-300 group overflow-hidden">
           <div className="absolute h-1.5 w-full top-0 left-0 bg-gradient-to-r from-emerald-500 to-emerald-600 opacity-80"></div>
@@ -580,7 +580,7 @@ export function AppointmentCalendar() {
             <div className="text-sm text-slate-600 mt-1">Audio Calls</div>
           </CardContent>
         </Card>
-      </div>
+      </div> */}
     </div>
   )
 }

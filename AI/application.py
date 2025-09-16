@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 import uuid
 from typing import Callable
@@ -12,11 +13,22 @@ from models import QueryType
 from routes.core import build_core_router
 from routes.multimodal import build_multimodal_router
 from routes.local_meds import build_local_meds_router
+from routes.deep_research import build_deep_research_router
 from workflow.medical_workflow import MedicalWorkflow
 from tools.local_db import LocalCatalog
 
 
 def create_app() -> FastAPI:
+    # Ensure env vars are available for libraries that read from os.environ
+    if settings.openai_api_key and not os.getenv("OPENAI_API_KEY"):
+        os.environ["OPENAI_API_KEY"] = settings.openai_api_key
+    if settings.anthropic_api_key and not os.getenv("ANTHROPIC_API_KEY"):
+        os.environ["ANTHROPIC_API_KEY"] = settings.anthropic_api_key
+    if settings.google_api_key and not os.getenv("GOOGLE_API_KEY"):
+        os.environ["GOOGLE_API_KEY"] = settings.google_api_key
+    if settings.tavily_api_key and not os.getenv("TAVILY_API_KEY"):
+        os.environ["TAVILY_API_KEY"] = settings.tavily_api_key
+
     ai = AIClients(
         openai_api_key=settings.openai_api_key,
         anthropic_api_key=settings.anthropic_api_key,
@@ -45,6 +57,7 @@ def create_app() -> FastAPI:
     app.include_router(build_core_router(workflow, ai.llm))
     app.include_router(build_multimodal_router(ai.gemini))
     app.include_router(build_local_meds_router(local_db))
+    app.include_router(build_deep_research_router())
 
     # Observability middleware
     logger = logging.getLogger(__name__)

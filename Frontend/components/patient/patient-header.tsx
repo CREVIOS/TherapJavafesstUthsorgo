@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Bell, User, LogOut, Calendar, FileText, Settings as SettingsIcon, HeartPulse, Search } from "lucide-react"
+import { useState } from "react"
+import { Bell, User, LogOut, FileText, Settings as SettingsIcon, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -16,9 +16,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useAuth } from "@/contexts/auth-context"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { motion } from "framer-motion"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
+import { Input } from "@/components/ui/input"
 
 interface PatientHeaderProps {
   children?: React.ReactNode
@@ -42,13 +42,25 @@ export function PatientHeader({ children }: PatientHeaderProps) {
 
         <div className="flex-1 flex items-center justify-center px-2 sm:px-4 md:px-6">
           {state.user?.role !== "doctor" && (
-            <div className={cn(
-              "w-full relative group",
-              isMobile ? 'max-w-[180px] sm:max-w-xs' : 'max-w-md'
-            )}>
-              {isSearchFocused && (
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4 group-focus-within:text-blue-500 transition-colors" />
+            <div
+              className={cn(
+                "w-full relative",
+                isMobile ? "max-w-[200px] sm:max-w-xs" : "max-w-md"
               )}
+            >
+              <Search
+                className={cn(
+                  "absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transition-colors",
+                  isSearchFocused ? "text-blue-500" : "text-slate-400"
+                )}
+              />
+              <Input
+                type="search"
+                placeholder="Search health records"
+                className="pl-9 h-9 bg-white/80 backdrop-blur border-slate-200 focus-visible:ring-blue-500"
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => setIsSearchFocused(false)}
+              />
             </div>
           )}
         </div>

@@ -10,7 +10,7 @@ export default function DoctorAppointmentsPage() {
       <div className={cn(
         "relative rounded-3xl p-1.5",
         "bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-purple-500/10",
-        "overflow-hidden shadow-lg"
+        "overflow-hidden"
       )}>
         <div className={cn(
           "absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,transparent,black)]",
