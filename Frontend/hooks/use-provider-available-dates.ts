@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { apiGet } from '@/lib/api'
+import type { AvailableSlot } from './use-available-time-slots'
 
 function toDateStringLocal(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -27,7 +28,7 @@ export function useProviderAvailableDates(providerId: string | null, daysAhead: 
           const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
           const dateStr = toDateStringLocal(d)
           requests.push(
-            apiGet<string[]>(`/appointments/provider/${providerId}/availability/${dateStr}`)
+            apiGet<AvailableSlot[]>(`/appointments/provider/${providerId}/availability/${dateStr}`)
               .then(slots => ({ date: dateStr, hasSlots: Array.isArray(slots) && slots.length > 0 }))
               .catch(() => ({ date: dateStr, hasSlots: false }))
           )

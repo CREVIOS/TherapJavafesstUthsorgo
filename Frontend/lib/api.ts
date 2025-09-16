@@ -34,7 +34,14 @@ async function getAccessToken(): Promise<string | null> {
   return token || null
 }
 
-export async function apiGet<T>(path: string, skipAuth: boolean = false): Promise<T> {
+// Global micro-cache and in-flight deduplication for GET requests
+// Helps reduce bursty identical requests across re-renders
+const apiGetCache: Map<string, { timestamp: number; data: unknown }> = new Map()
+const apiGetInflight: Map<string, Promise<unknown>> = new Map()
+// Track first-call per logical key since page load to bypass TTL once
+const firstLoadByKey: Set<string> = new Set()
+
+async function _apiGetNoCache<T>(path: string, skipAuth: boolean = false): Promise<T> {
   // IMPORTANT: Do NOT include '/api/v1/' in the path parameter
   // The backend context-path configuration handles this automatically
   console.log(`🔍 [API GET] Starting request to: ${path}`);
@@ -127,6 +134,34 @@ export async function apiGet<T>(path: string, skipAuth: boolean = false): Promis
   } catch (error) {
     console.error(`❌ [API GET] API error in apiGet(${path}):`, error)
     throw error
+  }
+}
+
+export async function apiGet<T>(path: string, skipAuth: boolean = false): Promise<T> {
+  const CACHE_TTL_MS = 5_000 // 5 seconds micro-cache
+  const cacheKey = `${path}|skip:${skipAuth ? 1 : 0}`
+
+  // Serve from cache if still fresh
+  const cached = apiGetCache.get(cacheKey)
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data as T
+  }
+
+  // Deduplicate in-flight identical requests
+  const existing = apiGetInflight.get(cacheKey)
+  if (existing) {
+    return (await existing) as T
+  }
+
+  const inflight = _apiGetNoCache<T>(path, skipAuth)
+  apiGetInflight.set(cacheKey, inflight as unknown as Promise<unknown>)
+  try {
+    const result = await inflight
+    // Cache only successful results
+    apiGetCache.set(cacheKey, { timestamp: Date.now(), data: result as unknown })
+    return result
+  } finally {
+    apiGetInflight.delete(cacheKey)
   }
 }
 
@@ -447,8 +482,38 @@ export type MedicationResponse = {
   reminderEnabled?: boolean
 }
 
+// Cache + in-flight dedup for patient medications
+const patientMedicationsCache: Map<string, { timestamp: number; data: MedicationResponse[] }> = new Map()
+const patientMedicationsInflight: Map<string, Promise<MedicationResponse[]>> = new Map()
+
 export async function listPatientMedications(patientId: string): Promise<MedicationResponse[]> {
-  return apiGet<MedicationResponse[]>(`/patients/${patientId}/medications`)
+  const cacheKey = String(patientId)
+  const now = Date.now()
+  const CACHE_TTL_MS = 120_000
+
+  const cached = patientMedicationsCache.get(cacheKey)
+  const firstKey = `first:medications:${cacheKey}`
+  const isFirstCall = !firstLoadByKey.has(firstKey)
+  if (!isFirstCall && cached && now - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data
+  }
+
+  const inflightExisting = patientMedicationsInflight.get(cacheKey)
+  if (inflightExisting) return await inflightExisting
+
+  const inflightPromise = (async () => {
+    const data = await apiGet<MedicationResponse[]>(`/patients/${patientId}/medications`)
+    patientMedicationsCache.set(cacheKey, { timestamp: Date.now(), data })
+    if (isFirstCall) firstLoadByKey.add(firstKey)
+    return data
+  })()
+
+  patientMedicationsInflight.set(cacheKey, inflightPromise)
+  try {
+    return await inflightPromise
+  } finally {
+    patientMedicationsInflight.delete(cacheKey)
+  }
 }
 
 export async function createPatientMedication(patientId: string, payload: {
@@ -679,6 +744,274 @@ export async function getCompleteConsultationByAppointment(appointmentId: string
   }
 }
 
+// Patient consultation tests (via Backend)
+export type ConsultationTestInfo = {
+  consultation_id: string
+  test_id?: string
+  test_name: string | null
+  test_code: string | null
+  test_description: string | null
+  result_summary: string | null
+  abnormal_flags: any | null
+}
+
+const patientConsultationTestsCache: Map<string, { timestamp: number; data: ConsultationTestInfo[] }> = new Map()
+const patientConsultationTestsInflight: Map<string, Promise<ConsultationTestInfo[]>> = new Map()
+
+export async function listPatientConsultationTestsViaRPC(patientId: string): Promise<ConsultationTestInfo[]> {
+  const cacheKey = String(patientId)
+  const now = Date.now()
+  const CACHE_TTL_MS = 120_000
+
+  const cached = patientConsultationTestsCache.get(cacheKey)
+  const firstKey = `first:rpc_cons_tests:${cacheKey}`
+  const isFirstCall = !firstLoadByKey.has(firstKey)
+  if (!isFirstCall && cached && now - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data
+  }
+
+  const existing = patientConsultationTestsInflight.get(cacheKey)
+  if (existing) return await existing
+
+  const p = (async () => {
+    console.log(`[ConsultationTests] Fetching from backend for patient`, patientId)
+    // Call Backend endpoint which internally uses the RPC
+    const data = await apiGet<unknown[]>(`/patients/${patientId}/consultation-tests`)
+    console.log(`[ConsultationTests] Raw backend response:`, data)
+    // Normalize keys to snake_case structure expected by UI code
+    const arr = (Array.isArray(data) ? data : []).map((row: any) => ({
+      consultation_id: row.consultation_id ?? row.consultationId ?? row.consultationid,
+      test_id: row.test_id ?? row.testId ?? row.testid,
+      test_name: row.test_name ?? row.testName ?? null,
+      test_code: row.test_code ?? row.testCode ?? null,
+      test_description: row.test_description ?? row.testDescription ?? null,
+      result_summary: row.result_summary ?? row.resultSummary ?? null,
+      abnormal_flags: row.abnormal_flags ?? row.abnormalFlags ?? null,
+    })) as ConsultationTestInfo[]
+    console.log(`[ConsultationTests] Normalized items:`, arr)
+    patientConsultationTestsCache.set(cacheKey, { timestamp: Date.now(), data: arr })
+    if (isFirstCall) firstLoadByKey.add(firstKey)
+    return arr
+  })()
+
+  patientConsultationTestsInflight.set(cacheKey, p)
+  try {
+    return await p
+  } finally {
+    patientConsultationTestsInflight.delete(cacheKey)
+  }
+}
+
+// Preferred alias
+export async function listPatientConsultationTests(patientId: string): Promise<ConsultationTestInfo[]> {
+  return listPatientConsultationTestsViaRPC(patientId)
+}
+
+// Patient-facing: list consultations for a patient
+export type PatientConsultationLite = {
+  id: string
+  appointmentId?: string
+  patientId: string
+  providerId: string
+  consultationType?: string
+  chiefComplaint?: string
+  historyPresentIllness?: string
+  physicalExamination?: string
+  assessment?: string
+  plan?: string
+  prescription?: string | null
+  consultationNotes?: string | null
+  followUpInstructions?: string | null
+  createdAt?: string
+  consultationStart?: string
+  consultationEnd?: string
+  transcript?: any
+  transcriptSummary?: string | null
+  providerNotes?: string | null
+  followUpRequired?: boolean
+  nextAppointmentRecommended?: string | null
+  durationMinutes?: number | null
+  vitalSigns?: Record<string, any> | undefined
+  diagnosticResults?: Record<string, any> | undefined
+}
+
+export async function listPatientConsultations(patientId: string): Promise<PatientConsultationLite[]> {
+  const CACHE_TTL_MS = 120_000
+  const cacheKey = `consultations:${patientId}`
+  ;(globalThis as any)._consultationsCache = (globalThis as any)._consultationsCache || new Map()
+  ;(globalThis as any)._consultationsInflight = (globalThis as any)._consultationsInflight || new Map()
+  const cache: Map<string, { timestamp: number; data: PatientConsultationLite[] }> = (globalThis as any)._consultationsCache
+  const inflight: Map<string, Promise<PatientConsultationLite[]>> = (globalThis as any)._consultationsInflight
+
+  const cached = cache.get(cacheKey)
+  // First call after load bypasses TTL to ensure fresh data
+  const firstKey = `first:${cacheKey}`
+  const isFirstCall = !firstLoadByKey.has(firstKey)
+  if (!isFirstCall && cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data
+  }
+  const existing = inflight.get(cacheKey)
+  if (existing) return await existing
+
+  const p = (async () => {
+    const res = await apiGet<any[]>(`/consultation-records/by-patient/${patientId}`)
+    const mapped = (res || []).map((c: any) => ({
+      id: String(c.id),
+      appointmentId: c.appointmentId || c.appointment_id || c.appointment?.id,
+      patientId: c.patientId || c.patient_id || c.patient?.id,
+      providerId: c.providerId || c.provider_id || c.provider?.id,
+      consultationType: (c.consultationType || c.consultation_type || '').toString(),
+      chiefComplaint: c.chiefComplaint || c.chief_complaint || undefined,
+      historyPresentIllness: c.historyPresentIllness || c.history_present_illness || undefined,
+      physicalExamination: c.physicalExamination || c.physical_examination || undefined,
+      assessment: c.assessment || undefined,
+      plan: c.plan || undefined,
+      prescription: c.prescription ?? null,
+      consultationNotes: (c.consultationNotes ?? c.consultation_notes) ?? null,
+      followUpInstructions: c.followUpInstructions ?? c.follow_up_instructions ?? null,
+      createdAt: c.createdAt || c.created_at,
+      consultationStart: c.consultationStart || c.consultation_start,
+      consultationEnd: c.consultationEnd || c.consultation_end,
+      transcript: c.transcript,
+      transcriptSummary: (c?.transcript?.summary ?? c?.transcript_summary) ?? null,
+      providerNotes: c.providerNotes ?? c.provider_notes ?? null,
+      followUpRequired: (typeof c.followUpRequired === 'boolean' ? c.followUpRequired : undefined) ?? (typeof c.follow_up_required === 'boolean' ? c.follow_up_required : undefined),
+      nextAppointmentRecommended: c.nextAppointmentRecommended || c.next_appointment_recommended || null,
+      durationMinutes: (typeof c.durationMinutes === 'number' ? c.durationMinutes : null) ?? (typeof c.duration_minutes === 'number' ? c.duration_minutes : null),
+      vitalSigns: c.vitalSigns || c.vital_signs,
+      diagnosticResults: c.diagnosticResults || c.diagnostic_results,
+    }))
+    cache.set(cacheKey, { timestamp: Date.now(), data: mapped })
+    // Mark first call as completed
+    if (isFirstCall) firstLoadByKey.add(firstKey)
+    return mapped
+  })()
+  inflight.set(cacheKey, p)
+  try {
+    return await p
+  } finally {
+    inflight.delete(cacheKey)
+  }
+}
+
+// Patient tests and reports (backend may add these soon; align names to DB)
+// Patient tests response uses snake_case (matches backend schema)
+export type PatientTest = {
+  id: string
+  patient_id?: string
+  provider_id?: string | null
+  appointment_id?: string | null
+  consultation_id?: string | null
+  test_category_id?: string | null
+  test_name?: string | null
+  test_code?: string | null
+  sample_type?: string | null
+  result_summary?: string | null
+  abnormal_flags?: Record<string, any> | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+// Lightweight cache and in-flight deduplication specifically for patient tests
+// This reduces repeated hits to the backend (and DB pool) from rapid re-renders
+const patientTestsCache: Map<string, { timestamp: number; data: PatientTest[] }> = new Map()
+const patientTestsInflight: Map<string, Promise<PatientTest[]>> = new Map()
+
+export async function listPatientTests(patientId: string): Promise<PatientTest[]> {
+  try {
+    const cacheKey = String(patientId)
+    const now = Date.now()
+    const CACHE_TTL_MS = 30_000 
+
+    const cached = patientTestsCache.get(cacheKey)
+    const firstKey = `first:tests:${cacheKey}`
+    const isFirstCall = !firstLoadByKey.has(firstKey)
+    if (!isFirstCall && cached && now - cached.timestamp < CACHE_TTL_MS) {
+      return cached.data
+    }
+
+    const inflightExisting = patientTestsInflight.get(cacheKey)
+    if (inflightExisting) {
+      return await inflightExisting
+    }
+
+    const inflightPromise = (async () => {
+      const data = await apiGet<PatientTest[]>(`/patients/${patientId}/tests`)
+      patientTestsCache.set(cacheKey, { timestamp: Date.now(), data })
+      if (isFirstCall) firstLoadByKey.add(firstKey)
+      return data
+    })()
+
+    patientTestsInflight.set(cacheKey, inflightPromise)
+    try {
+      return await inflightPromise
+    } finally {
+      patientTestsInflight.delete(cacheKey)
+    }
+  } catch (e) {
+    console.warn('listPatientTests fallback (endpoint missing?):', e)
+    return []
+  }
+}
+
+// Patient reports response uses snake_case (matches backend schema)
+export type PatientReport = {
+  id: string
+  patient_id?: string
+  uploaded_by?: string | null
+  related_test_id?: string | null
+  related_consultation_id?: string | null
+  report_type?: string | null
+  title?: string | null
+  file_url: string
+  file_name?: string | null
+  file_type?: string | null
+  file_size_bytes?: number | null
+  checksum_sha256?: string | null
+  tags?: string[] | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+// Cache + in-flight dedup for patient reports
+const patientReportsCache: Map<string, { timestamp: number; data: PatientReport[] }> = new Map()
+const patientReportsInflight: Map<string, Promise<PatientReport[]>> = new Map()
+
+export async function listPatientReports(patientId: string): Promise<PatientReport[]> {
+  try {
+    const cacheKey = String(patientId)
+    const now = Date.now()
+    const CACHE_TTL_MS = 120_000
+
+    const cached = patientReportsCache.get(cacheKey)
+    const firstKey = `first:reports:${cacheKey}`
+    const isFirstCall = !firstLoadByKey.has(firstKey)
+    if (!isFirstCall && cached && now - cached.timestamp < CACHE_TTL_MS) {
+      return cached.data
+    }
+
+    const inflightExisting = patientReportsInflight.get(cacheKey)
+    if (inflightExisting) return await inflightExisting
+
+    const inflightPromise = (async () => {
+      const data = await apiGet<PatientReport[]>(`/patients/${patientId}/reports`)
+      patientReportsCache.set(cacheKey, { timestamp: Date.now(), data })
+      if (isFirstCall) firstLoadByKey.add(firstKey)
+      return data
+    })()
+
+    patientReportsInflight.set(cacheKey, inflightPromise)
+    try {
+      return await inflightPromise
+    } finally {
+      patientReportsInflight.delete(cacheKey)
+    }
+  } catch (e) {
+    console.warn('listPatientReports fallback (endpoint missing?):', e)
+    return []
+  }
+}
+
 export type HealthPlan = {
   id: string
   patient_id: string
@@ -765,5 +1098,59 @@ export async function bulkDisableMedicationReminders(patientId: string, medicati
 
 export async function listRemindersByMedication(patientId: string, medicationId: string) {
   return apiGet<MedicationReminder[]>(`/patients/${patientId}/medication-reminders/by-medication?medicationId=${encodeURIComponent(medicationId)}`)
+}
+
+// File upload and report management
+export async function uploadPatientReport(
+  patientId: string,
+  file: File,
+  testId?: string,
+  consultationId?: string,
+  title?: string
+): Promise<PatientReport> {
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (testId) formData.append('testId', testId)
+    if (consultationId) formData.append('consultationId', consultationId)
+    if (title) formData.append('title', title)
+
+    const token = await getAccessToken()
+    if (!token) {
+      throw new Error('No authentication token available')
+    }
+
+    const response = await fetch(`${DEFAULT_BASE_URL}/patients/${patientId}/reports`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      },
+      body: formData
+    })
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      throw new Error(`Upload failed: ${response.status} ${errorText}`)
+    }
+
+    const report = await response.json()
+    return report as PatientReport
+  } catch (error) {
+    console.error('Error uploading patient report:', error)
+    throw error
+  }
+}
+
+export async function deletePatientReport(patientId: string, reportId: string): Promise<void> {
+  try {
+    await apiDelete(`/patients/${patientId}/reports/${reportId}`)
+  } catch (error) {
+    console.error('Error deleting patient report:', error)
+    throw error
+  }
+}
+
+export async function getPatientReport(patientId: string, reportId: string): Promise<PatientReport> {
+  return apiGet<PatientReport>(`/patients/${patientId}/reports/${reportId}`)
 }
 

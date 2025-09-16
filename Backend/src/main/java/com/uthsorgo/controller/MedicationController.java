@@ -187,7 +187,8 @@ public class MedicationController {
             LocalTime afternoonTime,
             LocalTime nightTime,
             Integer frequencyPerDay,
-            Boolean reminderEnabled) {
+            Boolean reminderEnabled,
+            UUID consultationId) {
         public static MedicationResponse from(PatientMedication m) {
             String providerName;
             try {
@@ -209,7 +210,8 @@ public class MedicationController {
                     m.getAfternoonTime(),
                     m.getNightTime(),
                     m.getFrequencyPerDay(),
-                    m.getReminderEnabled());
+                    m.getReminderEnabled(),
+                    m.getConsultation() != null ? m.getConsultation().getId() : null);
         }
     }
 }

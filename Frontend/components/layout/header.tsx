@@ -22,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 
-export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
+export function Header({ onMenuClick, hideSearch }: { onMenuClick?: () => void; hideSearch?: boolean }) {
   const { state } = useMedical()
   const { state: authState, logout } = useAuth()
   const isMobile = useIsMobile()
@@ -59,7 +59,7 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
         </div>
 
         <div className="flex-1 flex items-center justify-center px-2 sm:px-4 md:px-6">
-          {authState.user?.role !== "doctor" && (
+          {!hideSearch && authState.user?.role !== "doctor" && (
             <div className={cn(
               "w-full relative group",
               isMobile ? 'max-w-[180px] sm:max-w-xs' : 'max-w-md'

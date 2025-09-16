@@ -29,6 +29,7 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
   const [isClient, setIsClient] = useState(false)
   const localVideoRef = useRef<HTMLDivElement>(null)
   const remoteVideoRef = useRef<HTMLDivElement>(null)
+  const localOverlayRef = useRef<HTMLDivElement>(null)
   const localTracksRef = useRef<{ mic?: IMicrophoneAudioTrack; cam?: ICameraVideoTrack }>({})
   const remoteTrackRef = useRef<{ video?: IRemoteVideoTrack; audio?: IRemoteAudioTrack }>({})
   const desiredMuteRef = useRef<boolean>(false)
@@ -231,9 +232,16 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
   }))
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <div ref={localVideoRef} className="bg-black rounded-md aspect-video" />
-      <div ref={remoteVideoRef} className="bg-black rounded-md aspect-video" />
+    <div className="relative w-full aspect-video rounded-xl overflow-hidden">
+      <div className="absolute inset-0 bg-black">
+        <div ref={remoteVideoRef} className="w-full h-full" />
+      </div>
+      <div
+        ref={localOverlayRef}
+        className="absolute bottom-3 right-3 w-40 sm:w-52 aspect-video rounded-lg overflow-hidden shadow-lg ring-1 ring-white/20 bg-black/60 backdrop-blur-[1px]"
+      >
+        <div ref={localVideoRef} className="w-full h-full" />
+      </div>
     </div>
   )
 })

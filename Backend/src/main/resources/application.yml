@@ -136,6 +136,12 @@ uthsorgo:
       require-uppercase: true
     allow-unverified-jwt: ${ALLOW_UNVERIFIED_JWT:true}
 
+# File upload configuration
+file:
+  upload-dir: ${FILE_UPLOAD_DIR:./uploads}
+  max-file-size: 10MB
+  max-request-size: 10MB
+
 ---
 spring:
   config:

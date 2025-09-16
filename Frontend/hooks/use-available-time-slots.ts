@@ -6,8 +6,14 @@ interface UseAvailableTimeSlotsProps {
   selectedDate: Date | null
 }
 
+export interface AvailableSlot {
+  startTime: string
+  endTime: string
+  durationMinutes: number
+}
+
 interface UseAvailableTimeSlotsReturn {
-  timeSlots: string[]
+  timeSlots: AvailableSlot[]
   loading: boolean
   error: string | null
   refetch: () => void
@@ -17,7 +23,7 @@ export function useAvailableTimeSlots({
   providerId, 
   selectedDate 
 }: UseAvailableTimeSlotsProps): UseAvailableTimeSlotsReturn {
-  const [timeSlots, setTimeSlots] = useState<string[]>([])
+  const [timeSlots, setTimeSlots] = useState<AvailableSlot[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,9 +40,9 @@ export function useAvailableTimeSlots({
       // Build YYYY-MM-DD using local date parts to avoid timezone shifting
       const dateString = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`
       
-      // Use the real availability endpoint
-      const slots = await apiGet<string[]>(`/appointments/provider/${providerId}/availability/${dateString}`)
-      setTimeSlots(slots || [])
+      // Use the real availability endpoint (now returns objects with duration)
+      const slots = await apiGet<AvailableSlot[]>(`/appointments/provider/${providerId}/availability/${dateString}`)
+      setTimeSlots(Array.isArray(slots) ? slots : [])
     } catch (err: any) {
       setError(err?.message || 'Failed to fetch available time slots')
       setTimeSlots([])

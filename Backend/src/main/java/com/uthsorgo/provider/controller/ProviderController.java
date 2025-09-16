@@ -44,7 +44,7 @@ public class ProviderController {
     private final ProviderWeeklyScheduleMapper scheduleMapper;
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Get provider by ID")
     public ResponseEntity<ProviderResponse> getById(@PathVariable UUID id) {
         return providerRepo.findById(id)

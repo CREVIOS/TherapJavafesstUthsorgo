@@ -5,6 +5,7 @@ import com.uthsorgo.appointment.controller.AppointmentController;
 import com.uthsorgo.appointment.dto.AppointmentRequest;
 import com.uthsorgo.appointment.dto.AppointmentSlot;
 import com.uthsorgo.appointment.dto.AppointmentWithPatientResponse;
+import com.uthsorgo.appointment.dto.AvailableSlot;
 import com.uthsorgo.appointment.mapper.AppointmentMapper;
 import com.uthsorgo.entity.Appointment;
 import com.uthsorgo.entity.enums.ConsultationType;
@@ -238,12 +239,24 @@ class AppointmentControllerTest {
                 UUID providerId = UUID.randomUUID();
                 String date = LocalDate.now().toString();
                 Mockito.when(appointmentService.getAvailableTimeSlots(eq(providerId), eq(date)))
-                                .thenReturn(List.of("09:00", "09:30"));
+                                .thenReturn(List.of(
+                                        AvailableSlot.builder()
+                                                .startTime(LocalTime.of(9,0))
+                                                .endTime(LocalTime.of(9,30))
+                                                .durationMinutes(30)
+                                                .build(),
+                                        AvailableSlot.builder()
+                                                .startTime(LocalTime.of(9,30))
+                                                .endTime(LocalTime.of(10,0))
+                                                .durationMinutes(30)
+                                                .build()
+                                ));
 
                 mockMvc.perform(get("/appointments/provider/" + providerId + "/availability/" + date))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$", hasSize(2)))
-                                .andExpect(jsonPath("$[0]").value("09:00"));
+                                .andExpect(jsonPath("$[0].start_time").exists())
+                                .andExpect(jsonPath("$[0].duration_minutes").value(30));
         }
 
         @Test

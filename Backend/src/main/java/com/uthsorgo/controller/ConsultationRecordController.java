@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -137,26 +138,39 @@ public class ConsultationRecordController {
     @GetMapping("/by-patient/{patientId}")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get consultations by patient ID")
-    public ResponseEntity<java.util.List<ConsultationRecord>> getByPatient(@PathVariable UUID patientId) {
-        return ResponseEntity.ok(consultationService.getPatientConsultations(patientId));
+    @Transactional(readOnly = true)
+    public ResponseEntity<java.util.List<ConsultationDTO>> getByPatient(@PathVariable UUID patientId) {
+        java.util.List<ConsultationDTO> result = consultationService
+                .getPatientConsultations(patientId)
+                .stream()
+                .map(ConsultationDTO::from)
+                .toList();
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/by-provider/{providerId}")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get consultations by provider ID")
-    public ResponseEntity<java.util.List<ConsultationRecord>> getByProvider(@PathVariable UUID providerId) {
-        return ResponseEntity.ok(consultationService.getProviderConsultations(providerId));
+    @Transactional(readOnly = true)
+    public ResponseEntity<java.util.List<ConsultationDTO>> getByProvider(@PathVariable UUID providerId) {
+        java.util.List<ConsultationDTO> result = consultationService
+                .getProviderConsultations(providerId)
+                .stream()
+                .map(ConsultationDTO::from)
+                .toList();
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/history/patient/{patientId}")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get patient consultation history within last N days")
-    public ResponseEntity<java.util.List<ConsultationRecord>> getPatientHistory(@PathVariable UUID patientId,
+    @Transactional(readOnly = true)
+    public ResponseEntity<java.util.List<ConsultationDTO>> getPatientHistory(@PathVariable UUID patientId,
             @RequestParam(name = "days", required = false, defaultValue = "30") int days) {
         Instant since = Instant.now().minus(days, ChronoUnit.DAYS);
-        java.util.List<ConsultationRecord> all = consultationService.getPatientConsultations(patientId);
-        java.util.List<ConsultationRecord> filtered = all.stream()
+        java.util.List<ConsultationDTO> filtered = consultationService.getPatientConsultations(patientId).stream()
                 .filter(c -> c.getCreatedAt() != null && !c.getCreatedAt().isBefore(since))
+                .map(ConsultationDTO::from)
                 .toList();
         return ResponseEntity.ok(filtered);
     }
@@ -164,12 +178,13 @@ public class ConsultationRecordController {
     @GetMapping("/history/provider/{providerId}")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get provider consultation history within last N days")
-    public ResponseEntity<java.util.List<ConsultationRecord>> getProviderHistory(@PathVariable UUID providerId,
+    @Transactional(readOnly = true)
+    public ResponseEntity<java.util.List<ConsultationDTO>> getProviderHistory(@PathVariable UUID providerId,
             @RequestParam(name = "days", required = false, defaultValue = "30") int days) {
         Instant since = Instant.now().minus(days, ChronoUnit.DAYS);
-        java.util.List<ConsultationRecord> all = consultationService.getProviderConsultations(providerId);
-        java.util.List<ConsultationRecord> filtered = all.stream()
+        java.util.List<ConsultationDTO> filtered = consultationService.getProviderConsultations(providerId).stream()
                 .filter(c -> c.getCreatedAt() != null && !c.getCreatedAt().isBefore(since))
+                .map(ConsultationDTO::from)
                 .toList();
         return ResponseEntity.ok(filtered);
     }

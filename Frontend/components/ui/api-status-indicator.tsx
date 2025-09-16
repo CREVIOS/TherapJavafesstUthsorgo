@@ -43,9 +43,24 @@ export function ApiStatusIndicator({ apiUrl }: ApiStatusIndicatorProps) {
     }
     
     checkApiConnection()
-    // Check every minute
-    const interval = setInterval(checkApiConnection, 60000)
-    return () => clearInterval(interval)
+    // Check every minute when tab is visible; pause when hidden to reduce polling
+    const maybeSchedule = (): ReturnType<typeof setInterval> | undefined => {
+      if (document.visibilityState === 'visible') {
+        return setInterval(checkApiConnection, 300000)
+      }
+      return undefined
+    }
+    let interval: ReturnType<typeof setInterval> | undefined = maybeSchedule()
+
+    const onVisibility = () => {
+      if (interval) clearInterval(interval)
+      interval = maybeSchedule()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      if (interval) clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [url])
   
   return (
