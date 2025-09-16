@@ -66,6 +66,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
        List<Object[]> findAppointmentSlotsByProviderAndDate(@Param("providerId") UUID providerId,
                      @Param("targetDate") java.time.LocalDate targetDate);
 
+       @Query("SELECT a FROM Appointment a WHERE a.patient.id = :patientId " +
+                     "ORDER BY a.appointmentDate DESC, a.startTime DESC")
+       List<Appointment> findAllAppointmentsByPatient(@Param("patientId") UUID patientId);
+
        @Modifying
        @Transactional
        @Query(value = "INSERT INTO appointments " +
@@ -87,4 +91,13 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
                      @Param("notes") String notes,
                      @Param("videoRoom") String videoRoom,
                      @Param("createdAt") LocalDateTime createdAt);
+
+       /**
+        * Call the RPC function get_available_slots to get available time slots for a provider on a specific date.
+        * This uses the database function that handles all the complex logic for checking schedules, 
+        * unavailabilities, and existing appointments.
+        */
+       @Query(value = "SELECT * FROM get_available_slots(:providerId, :targetDate)", nativeQuery = true)
+       List<Object[]> getAvailableSlotsRPC(@Param("providerId") UUID providerId, 
+                                          @Param("targetDate") LocalDate targetDate);
 }

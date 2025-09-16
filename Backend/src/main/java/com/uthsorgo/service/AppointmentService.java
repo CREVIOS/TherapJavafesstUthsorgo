@@ -1,6 +1,7 @@
 package com.uthsorgo.service;
 
 import com.uthsorgo.appointment.dto.AppointmentSlot;
+import com.uthsorgo.appointment.dto.AvailableSlot;
 import com.uthsorgo.entity.*;
 import com.uthsorgo.entity.enums.AppointmentStatus;
 import com.uthsorgo.repository.AppointmentRepository;
@@ -97,6 +98,11 @@ public class AppointmentService {
 
     public List<Appointment> getUpcomingPatientAppointments(UUID patientId) {
         return appointmentRepository.findUpcomingAppointmentsByPatient(patientId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Appointment> getAllAppointmentsByPatient(UUID patientId) {
+        return appointmentRepository.findAllAppointmentsByPatient(patientId);
     }
 
     public List<Appointment> getUpcomingProviderAppointments(UUID providerId) {
@@ -240,38 +246,58 @@ public class AppointmentService {
 
     /**
      * Get available time slots for a provider on a specific date.
-     * This method generates time slots based on the provider's weekly schedule
-     * and excludes already booked slots and unavailability periods.
-     * Uses optimized queries to fetch minimal data for better performance.
+     * This method uses the RPC function get_available_slots which handles all the complex logic
+     * for checking schedules, unavailabilities, and existing appointments at the database level.
+     * This is much more efficient than the previous Java-based calculation.
      */
-    public List<String> getAvailableTimeSlots(UUID providerId, String dateString) {
+    public List<AvailableSlot> getAvailableTimeSlots(UUID providerId, String dateString) {
         try {
-            ProviderUser provider = providerRepo.findById(providerId)
+            // Verify provider exists
+            providerRepo.findById(providerId)
                     .orElseThrow(() -> new IllegalArgumentException("Provider not found"));
 
             LocalDate targetDate = LocalDate.parse(dateString);
-            DayOfWeek dayOfWeek = targetDate.getDayOfWeek();
 
-            // Step 1: Get provider's weekly availability for this day
-            List<ProviderWeeklySchedule> schedules = scheduleRepository
-                    .findByProviderAndDayOfWeekAndIsActiveTrue(provider, dayOfWeek.getValue());
+            // Call the RPC function that handles all the complex logic
+            List<Object[]> rpcResults = appointmentRepository.getAvailableSlotsRPC(providerId, targetDate);
+            
+            // Convert the RPC results to structured slots with duration
+            return rpcResults.stream()
+                    .map(row -> {
+                        // The RPC function returns: slot_time, slot_end, duration_minutes
+                        Object startObj = row[0];
+                        Object endObj = row[1];
+                        Object durObj = row[2];
 
-            if (schedules.isEmpty()) {
-                return List.of(); // No schedule for this day
-            }
+                        LocalTime startTime;
+                        if (startObj instanceof java.sql.Time) {
+                            startTime = ((java.sql.Time) startObj).toLocalTime();
+                        } else if (startObj instanceof LocalTime) {
+                            startTime = (LocalTime) startObj;
+                        } else {
+                            startTime = LocalTime.parse(startObj.toString());
+                        }
 
-            // Step 2: Get existing appointments for this date (optimized - only start_time,
-            // duration)
-            List<AppointmentSlot> existingSlots = getAppointmentSlots(providerId, targetDate);
+                        LocalTime endTime;
+                        if (endObj instanceof java.sql.Time) {
+                            endTime = ((java.sql.Time) endObj).toLocalTime();
+                        } else if (endObj instanceof LocalTime) {
+                            endTime = (LocalTime) endObj;
+                        } else {
+                            endTime = LocalTime.parse(endObj.toString());
+                        }
 
-            // Step 3: Get unavailability periods for this date
-            List<ProviderUnavailable> unavailabilities = unavailableRepository
-                    .findByProvider(provider).stream()
-                    .filter(unav -> unav.getUnavailableDate().equals(targetDate))
+                        Integer duration = (durObj instanceof Integer)
+                                ? (Integer) durObj
+                                : Integer.parseInt(durObj.toString());
+
+                        return AvailableSlot.builder()
+                                .startTime(startTime)
+                                .endTime(endTime)
+                                .durationMinutes(duration)
+                                .build();
+                    })
                     .collect(Collectors.toList());
-
-            // Step 4: Calculate available slots
-            return calculateAvailableSlots(schedules, existingSlots, unavailabilities);
 
         } catch (Exception e) {
             // Log the error for debugging
@@ -291,53 +317,19 @@ public class AppointmentService {
         List<Object[]> results = appointmentRepository.findAppointmentSlotsByProviderAndDate(providerId, targetDate);
 
         return results.stream()
-                .map(row -> new AppointmentSlot((LocalTime) row[0], (Integer) row[1]))
+                .map(row -> {
+                    Object startObj = row[0];
+                    LocalTime startTime;
+                    if (startObj instanceof java.sql.Time) {
+                        startTime = ((java.sql.Time) startObj).toLocalTime();
+                    } else if (startObj instanceof LocalTime) {
+                        startTime = (LocalTime) startObj;
+                    } else {
+                        startTime = LocalTime.parse(startObj.toString());
+                    }
+                    return new AppointmentSlot(startTime, (Integer) row[1]);
+                })
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * Calculate available slots based on weekly schedules, existing appointments,
-     * and unavailabilities.
-     */
-    private List<String> calculateAvailableSlots(List<ProviderWeeklySchedule> schedules,
-            List<AppointmentSlot> existingSlots,
-            List<ProviderUnavailable> unavailabilities) {
-        List<String> availableSlots = new ArrayList<>();
-
-        // Generate time slots for each schedule period
-        for (ProviderWeeklySchedule schedule : schedules) {
-            LocalTime currentTime = schedule.getStartTime();
-            LocalTime endTime = schedule.getEndTime();
-            Integer slotDuration = schedule.getSlotDurationMinutes() != null ? schedule.getSlotDurationMinutes() : 30; // Default
-                                                                                                                       // 30
-                                                                                                                       // minutes
-
-            while (currentTime.plusMinutes(slotDuration).isBefore(endTime) ||
-                    currentTime.plusMinutes(slotDuration).equals(endTime)) {
-
-                final LocalTime slotStartTime = currentTime;
-                final LocalTime slotEndTime = currentTime.plusMinutes(slotDuration);
-
-                // Check if this slot conflicts with existing appointments
-                boolean hasConflict = existingSlots.stream()
-                        .anyMatch(slot -> isTimeSlotConflicting(
-                                slotStartTime, slotEndTime,
-                                slot.getStartTime(), slot.getStartTime().plusMinutes(slot.getDurationMinutes())));
-
-                // Check if this slot conflicts with unavailability periods
-                boolean isUnavailable = unavailabilities.stream()
-                        .anyMatch(unav -> unav.isUnavailableDuring(slotStartTime, slotEndTime));
-
-                // If no conflicts, add this slot
-                if (!hasConflict && !isUnavailable) {
-                    availableSlots.add(slotStartTime.toString());
-                }
-
-                currentTime = currentTime.plusMinutes(slotDuration);
-            }
-        }
-
-        return availableSlots;
     }
 
     /**

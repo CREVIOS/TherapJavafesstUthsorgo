@@ -4,6 +4,8 @@ import com.uthsorgo.appointment.dto.AppointmentRequest;
 import com.uthsorgo.appointment.dto.AppointmentResponse;
 import com.uthsorgo.appointment.dto.AppointmentSlot;
 import com.uthsorgo.appointment.dto.AppointmentWithPatientResponse;
+import com.uthsorgo.appointment.dto.AvailableSlot;
+import com.uthsorgo.appointment.dto.AppointmentWithProviderResponse;
 import com.uthsorgo.appointment.mapper.AppointmentMapper;
 import com.uthsorgo.entity.Appointment;
 import com.uthsorgo.service.AppointmentService;
@@ -74,6 +76,15 @@ public class AppointmentController {
                 return ResponseEntity.ok(list);
         }
 
+        @GetMapping("/patient/{patientId}/all")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "List all appointments for a patient with provider names")
+        public ResponseEntity<List<AppointmentWithProviderResponse>> allForPatient(@PathVariable UUID patientId) {
+                List<AppointmentWithProviderResponse> list = appointmentService.getAllAppointmentsByPatient(patientId)
+                                .stream().map(appointmentMapper::toResponseWithProvider).collect(Collectors.toList());
+                return ResponseEntity.ok(list);
+        }
+
         @GetMapping("/provider/{providerId}/upcoming")
         @PreAuthorize("permitAll()")
         @Operation(summary = "List upcoming appointments for a provider")
@@ -123,10 +134,10 @@ public class AppointmentController {
         @GetMapping("/provider/{providerId}/availability/{date}")
         @PreAuthorize("permitAll()")
         @Operation(summary = "Get available time slots for a provider on a specific date")
-        public ResponseEntity<List<String>> getAvailableTimeSlots(
+        public ResponseEntity<List<AvailableSlot>> getAvailableTimeSlots(
                         @PathVariable UUID providerId,
                         @PathVariable String date) {
-                List<String> timeSlots = appointmentService.getAvailableTimeSlots(providerId, date);
+                List<AvailableSlot> timeSlots = appointmentService.getAvailableTimeSlots(providerId, date);
                 return ResponseEntity.ok(timeSlots);
         }
 

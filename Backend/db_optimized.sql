@@ -1,297 +1,507 @@
--- Healthcare Platform Database Schema for Supabase
--- Streamlined and optimized for real-world usage
+-- Updated Healthcare Platform Schema (based on attached ER diagram)
+-- For Supabase / PostgreSQL
 
+-- -----------------------------
 -- Enable extensions
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- -----------------------------
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";  -- enables uuid_generate_v4() for default UUID values
 
--- Essential enums only
-CREATE TYPE user_role AS ENUM ('PATIENT', 'PROVIDER', 'ADMIN');
-CREATE TYPE urgency_level AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'EMERGENCY');
-CREATE TYPE gender AS ENUM ('MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY');
-CREATE TYPE blood_type AS ENUM ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-');
-CREATE TYPE appointment_status AS ENUM ('SCHEDULED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW');
-CREATE TYPE input_type AS ENUM ('TEXT', 'IMAGE', 'VOICE');
-CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'MEDICATION_REMINDER', 'EMERGENCY_ALERT', 'HEALTH_UPDATE', 'SYSTEM_NOTIFICATION');
-CREATE TYPE consultation_type AS ENUM ('VIDEO', 'AUDIO', 'CHAT', 'EMERGENCY');
-CREATE TYPE alert_status AS ENUM ('ACTIVE', 'NOTIFIED', 'RESOLVED');
+-- -----------------------------
+-- ENUMS / TYPES
+-- -----------------------------
+CREATE TYPE user_role AS ENUM ('PATIENT', 'PROVIDER', 'ADMIN');                       -- role for all users
+CREATE TYPE urgency_level AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'EMERGENCY'); -- urgency flag for alerts/metrics
+CREATE TYPE gender AS ENUM ('MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY');          -- patient gender
+CREATE TYPE blood_type AS ENUM ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-');    -- blood group
+CREATE TYPE appointment_status AS ENUM (
+    'SCHEDULED','CONFIRMED','IN_PROGRESS','COMPLETED','CANCELLED','NO_SHOW'
+); -- appointment lifecycle
+CREATE TYPE input_type AS ENUM ('TEXT', 'IMAGE', 'VOICE');                            -- diagnostic input medium
+CREATE TYPE notification_type AS ENUM (
+    'APPOINTMENT_REMINDER','MEDICATION_REMINDER','EMERGENCY_ALERT',
+    'HEALTH_UPDATE','SYSTEM_NOTIFICATION'
+); -- notification categories
+CREATE TYPE consultation_type AS ENUM ('VIDEO','AUDIO','CHAT','EMERGENCY');           -- telemedicine type
+CREATE TYPE alert_status AS ENUM ('ACTIVE','NOTIFIED','RESOLVED');                    -- emergency alert workflow
 
--- ========================================
+-- Keep only essential states and kinds
+CREATE TYPE test_status AS ENUM ('ORDERED','COMPLETED','CANCELLED');
+CREATE TYPE result_status AS ENUM ('PRELIMINARY','FINAL');
+CREATE TYPE report_type AS ENUM ('LAB','DOCUMENT');
+
+-- -----------------------------
+-- Flyway history (diagram shows this meta table)
+-- -----------------------------
+CREATE TABLE IF NOT EXISTS flyway_schema_history (
+    installed_rank INTEGER,                     -- sequential rank of migration
+    version VARCHAR,                            -- migration version
+    description VARCHAR,                        -- migration description
+    type VARCHAR,                               -- type of migration (sql/java)
+    script VARCHAR,                             -- script name
+    checksum INTEGER,                           -- checksum for integrity
+    installed_by VARCHAR,                       -- user who installed
+    installed_on TIMESTAMP WITH TIME ZONE,      -- install timestamp
+    execution_time INTEGER,                     -- time (ms)
+    success BOOLEAN                             -- success flag
+);
+
+-- -----------------------------
 -- CORE USER MANAGEMENT
--- ========================================
-
--- Base users table (integrates with Supabase auth)
-CREATE TABLE users (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE, -- Links to Supabase auth system
-    email VARCHAR(255) UNIQUE NOT NULL, -- User's email address for login
-    name VARCHAR(255) NOT NULL, -- Full display name
-    role user_role NOT NULL, -- System role determining permissions
-    phone VARCHAR(20), -- Contact phone number
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(), -- Account creation timestamp
-    is_active BOOLEAN DEFAULT TRUE, -- Account status flag
-    profile_url VARCHAR(255) -- User's profile picture
+-- -----------------------------
+CREATE TABLE users (                                     -- base user table, integrates with Supabase auth
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE, -- same ID as auth.users
+    email VARCHAR(255) UNIQUE NOT NULL,                  -- login email
+    name VARCHAR(255) NOT NULL,                          -- full name
+    role user_role NOT NULL,                             -- PATIENT/PROVIDER/ADMIN
+    phone VARCHAR(20),                                   -- optional phone
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),   -- creation time
+    is_active BOOLEAN DEFAULT TRUE,                      -- active status
+    profile_url VARCHAR(255),                            -- profile picture url
+    fcm_token TEXT,                                      -- push token for mobile -- newly added
+    push_notifications_enabled BOOLEAN DEFAULT TRUE,     -- allow push -- newly added
+    email_notifications_enabled BOOLEAN DEFAULT TRUE,    -- allow email -- newly added
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()    -- last update
 );
 
--- Patient profiles
-CREATE TABLE patient_users (
-    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, -- Links to base user record
-    date_of_birth DATE, -- Patient's birth date for age calculations
-    gender gender, -- Patient's gender identity
-    blood_type blood_type, -- Blood type for emergency situations
-    height INTEGER, -- Patient's height
-    weight INTEGER, -- Patient's weight
-    occupation VARCHAR(255), -- Patient's occupation
-    marital_status VARCHAR(255), -- Patient's marital status
-    address VARCHAR(255), -- Patient's address
-    allergies TEXT[], -- Array of known allergies
-    emergency_contact JSONB, -- Emergency contact person name, email and phone number
-    medical_history JSONB -- Patient's medical history
+CREATE TABLE admin_users (                               -- extra data for admins
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, -- FK to users
+    access_level VARCHAR(50) NOT NULL,                   -- e.g. super, limited
+    department VARCHAR(100),                             -- dept if any
+    permissions JSONB                                    -- arbitrary rights
 );
 
--- Healthcare provider profiles  
-CREATE TABLE provider_users (
-    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, -- Links to base user record
-    specialization VARCHAR(255) NOT NULL, -- Medical specialty (e.g., Cardiology, Pediatrics)
-    license_number VARCHAR(100) UNIQUE NOT NULL, -- Professional medical license number
-    location VARCHAR(255), -- Practice location or clinic address
-    experience_years INTEGER, -- Years of medical practice experience
-    is_verified BOOLEAN DEFAULT FALSE, -- Professional credentials verification status
-    bio TEXT, -- Provider's bio,
-    qualification TEXT -- Provider's qualification
+CREATE TABLE patient_users (                             -- patient profile
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, -- same ID as users
+    date_of_birth DATE,                                  -- dob
+    gender gender,                                       -- gender enum
+    blood_type blood_type,                               -- blood group
+    height INTEGER,                                      -- height (cm)
+    weight INTEGER,                                      -- weight (kg)
+    occupation VARCHAR(255),                             -- job
+    marital_status VARCHAR(255),                         -- status
+    address VARCHAR(255),                                -- home address
+    allergies TEXT[],                                    -- list of allergies
+    emergency_contact JSONB,                             -- emergency contact info -- newly added
+    emergency_phone VARCHAR(50),                         -- alt phone -- newly added
+    medical_history JSONB,                               -- past history
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),   -- when created
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()    -- when updated
 );
 
--- System administrators
-CREATE TABLE admin_users (
-    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, -- Links to base user record
-    access_level VARCHAR(50) NOT NULL, -- Admin privilege level (e.g., SUPER_ADMIN, MODERATOR)
-    department VARCHAR(100) -- Administrative department (e.g., IT, Medical Affairs)
+CREATE TABLE provider_users (                            -- provider profile
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    specialization VARCHAR(255) NOT NULL,                -- e.g., cardiology
+    license_number VARCHAR(100) UNIQUE NOT NULL,         -- license id
+    location VARCHAR(255),                               -- clinic/hospital
+    experience_years INTEGER,                            -- yrs of exp
+    is_verified BOOLEAN DEFAULT FALSE,                   -- if license verified
+    availability JSONB,                                  -- availability schedule -- newly added
+    qualifications TEXT,                                 -- qualifications
+    bio TEXT,                                            -- about doctor
+    is_active BOOLEAN DEFAULT TRUE                       -- currently active
 );
 
--- ========================================
+
+-- -----------------------------
 -- SCHEDULING SYSTEM
--- ========================================
-
--- Doctor's regular weekly schedule
-CREATE TABLE provider_weekly_schedule (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique schedule entry identifier
-    provider_id UUID NOT NULL REFERENCES provider_users(user_id) ON DELETE CASCADE, -- Which provider this schedule belongs to
-    day_of_week INTEGER NOT NULL CHECK (day_of_week BETWEEN 1 AND 7), -- Day (1=Monday, 7=Sunday)
-    start_time TIME NOT NULL, -- Daily availability start time
-    end_time TIME NOT NULL, -- Daily availability end time
-    slot_duration_minutes INTEGER DEFAULT 30, -- Length of each appointment slot
-    is_active BOOLEAN DEFAULT TRUE, -- Whether this schedule is currently active
-    UNIQUE(provider_id, day_of_week, start_time, end_time)
+-- -----------------------------
+CREATE TABLE provider_weekly_schedule (                 -- recurring weekly slots for a provider
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),     -- unique row id
+    provider_id UUID NOT NULL REFERENCES provider_users(user_id) ON DELETE CASCADE, -- FK to provider
+    day_of_week INTEGER NOT NULL CHECK (day_of_week BETWEEN 1 AND 7), -- 1=Mon ... 7=Sun
+    start_time TIME NOT NULL,                           -- slot start
+    end_time TIME NOT NULL,                             -- slot end
+    slot_duration_minutes INTEGER DEFAULT 30,           -- step size
+    is_active BOOLEAN DEFAULT TRUE,                     -- is this slot active
+    UNIQUE(provider_id, day_of_week, start_time, end_time) -- avoid duplicates
 );
 
--- When doctors are unavailable
-CREATE TABLE provider_unavailable (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique unavailability record identifier
-    provider_id UUID NOT NULL REFERENCES provider_users(user_id) ON DELETE CASCADE, -- Which provider is unavailable
-    unavailable_date DATE NOT NULL, -- Date of unavailability
-    start_time TIME, -- Unavailable from this time (NULL = all day)
-    end_time TIME, -- Unavailable until this time (NULL = all day)
-    reason VARCHAR(100) -- Reason for unavailability (vacation, conference, etc.)
+CREATE TABLE provider_unavailable (                     -- one-off unavailability
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    provider_id UUID NOT NULL REFERENCES provider_users(user_id) ON DELETE CASCADE,
+    unavailable_date DATE NOT NULL,                     -- date blocked
+    start_time TIME,                                    -- NULL = full day
+    end_time TIME,                                      -- NULL = full day
+    reason VARCHAR(255)                                 -- optional reason
 );
 
--- ========================================
+-- -----------------------------
 -- HEALTH MANAGEMENT
--- ========================================
-
--- Personalized health plans (simplified)
-CREATE TABLE health_plans (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique health plan identifier
-    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE, -- Which patient this plan belongs to
-    plan_name VARCHAR(100) NOT NULL, -- Descriptive name for the health plan
-    dietary_plan JSONB, -- Nutritional guidelines and restrictions
-    exercise_plan JSONB, -- Physical activity recommendations
-    monitoring_schedule JSONB, -- Required health metric monitoring frequency
-    created_by UUID REFERENCES provider_users(user_id), -- Provider who created this plan
-    is_active BOOLEAN DEFAULT TRUE, -- Whether this plan is currently active
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(), -- Plan creation timestamp
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() -- Last modification timestamp
+-- -----------------------------
+CREATE TABLE health_plans (                             -- diet/exercise plan for a patient
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    plan_name VARCHAR(150) NOT NULL,                    -- plan label
+    dietary_plan JSONB,                                 -- diet details
+    exercise_plan JSONB,                                -- exercise details
+    monitoring_schedule JSONB,                          -- schedule for vitals
+    created_by UUID REFERENCES provider_users(user_id), -- who created
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Health metrics for real-time monitoring
-CREATE TABLE health_metrics (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique metric entry identifier
-    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE, -- Which patient recorded this metric
-    metric_type VARCHAR(50) NOT NULL, -- Type of measurement (blood_pressure, heart_rate, weight, etc.)
-    value DECIMAL NOT NULL, -- Numeric value of the measurement
-    unit VARCHAR(20), -- Unit of measurement (mmHg, bpm, kg, etc.)
-    timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(), -- When measurement was taken
-    urgency_level urgency_level DEFAULT 'LOW' -- Alert level based on value ranges
+CREATE TABLE health_metrics (                           -- records of vitals
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    metric_type VARCHAR(100) NOT NULL,                  -- e.g., BP, glucose
+    value NUMERIC NOT NULL,                             -- measurement
+    unit VARCHAR(20),                                   -- unit (mmHg, mg/dL)
+    timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(),   -- taken at
+    urgency_level urgency_level DEFAULT 'LOW'           -- flagged urgency
 );
 
--- ========================================
--- AI DIAGNOSTIC SYSTEM
--- ========================================
-
--- AI-powered diagnostic assessments
-CREATE TABLE diagnostic_assessments (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique assessment identifier
-    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE, -- Which patient was assessed
-    input_type input_type NOT NULL, -- How symptoms were input (text, image, voice)
-    input_data JSONB, -- Original symptom data provided by patient
-    ai_diagnosis JSONB, -- AI-generated diagnostic suggestions and probabilities
-    confidence_score DECIMAL(5,4), -- AI confidence level (0.0000 to 1.0000)
-    urgency_level urgency_level, -- Recommended urgency level for medical attention
-    requires_immediate_attention BOOLEAN DEFAULT FALSE, -- Flag for emergency situations
-    assessment_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(), -- When assessment was performed
-    reviewed_by UUID REFERENCES provider_users(user_id) -- Provider who reviewed AI assessment
+-- -----------------------------
+-- DIAGNOSTIC / AI SYSTEM
+-- -----------------------------
+CREATE TABLE diagnostic_assessments (                   -- AI diagnostic results
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    input_type input_type NOT NULL,                     -- TEXT / IMAGE / VOICE
+    input_data JSONB,                                   -- raw input data
+    ai_diagnosis JSONB,                                 -- AI output
+    confidence_score DECIMAL(5,4),                      -- 0–1.0000
+    urgency_level urgency_level,                        -- flagged urgency
+    requires_immediate_attention BOOLEAN DEFAULT FALSE, -- highlight for staff -- newly added
+    assessment_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    reviewed_by UUID REFERENCES provider_users(user_id) -- optional reviewer
 );
 
--- ========================================
+-- -----------------------------
 -- MEDICATION MANAGEMENT
--- ========================================
+-- -----------------------------
+CREATE TABLE patient_medications (                      -- medications for a patient
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    medication_name VARCHAR(255) NOT NULL,
+    dosage VARCHAR(100),
+    frequency VARCHAR(100),
+    prescribed_by UUID REFERENCES provider_users(user_id),
+    start_date DATE,
+    end_date DATE,
+    is_active BOOLEAN DEFAULT TRUE,
+    health_plan_id UUID REFERENCES health_plans(id),    -- link to plan
+    ai_safety_check JSONB,                              -- AI drug-safety output -- newly added
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 
--- Patient medications (simplified)
-CREATE TABLE patient_medications (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique medication record identifier
-    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE, -- Which patient is taking this medication
-    medication_name VARCHAR(255) NOT NULL, -- Brand or generic name of medication
-    dosage VARCHAR(100) NOT NULL, -- Amount per dose (e.g., "10mg", "2 tablets")
-    frequency VARCHAR(100) NOT NULL, -- How often to take (e.g., "twice daily", "as needed")
-    prescribed_by UUID NOT NULL REFERENCES provider_users(user_id), -- Prescribing provider
-    start_date DATE, -- When patient should start taking medication
-    end_date DATE, -- When to stop medication (NULL for ongoing)
-    is_active BOOLEAN DEFAULT TRUE, -- Whether patient is currently taking this
-    health_plan_id UUID REFERENCES health_plans(id), -- Associated health plan if any
-    ai_safety_check JSONB, -- AI-generated drug interaction warnings
-    notes TEXT, -- Additional instructions or notes
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() -- When prescription was added
+    -- Reminder details (from diagram)
+    morning_time TIME,                                  -- optional morning dose -- newly added
+    afternoon_time TIME,                                -- afternoon dose -- newly added
+    night_time TIME,                                    -- night dose -- newly added
+    time_of_day VARCHAR(50),                            -- free-form e.g., "before meals"
+    frequency_per_day INTEGER,                          -- number of doses/day
+    reminder_enabled BOOLEAN DEFAULT FALSE,             -- enable reminders
+    consultation_id UUID REFERENCES consultation_records(id) -- tie to consult -- newly added
 );
 
--- ========================================
+CREATE TABLE medication_reminders (                     -- one reminder per med/time
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    medication_id UUID NOT NULL REFERENCES patient_medications(id) ON DELETE CASCADE,
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    scheduled_time TIME,                                -- time to remind
+    time_of_day VARCHAR(50),                            -- e.g., morning
+    reminder_active BOOLEAN DEFAULT TRUE,               -- is active
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- -----------------------------
 -- APPOINTMENTS & TELEMEDICINE
--- ========================================
-
--- Appointment system (simplified)
-CREATE TABLE appointments (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique appointment identifier
-    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE, -- Which patient has appointment
-    provider_id UUID NOT NULL REFERENCES provider_users(user_id) ON DELETE CASCADE, -- Which provider patient is seeing
-    appointment_date DATE NOT NULL, -- Date of appointment
-    start_time TIME NOT NULL, -- Appointment start time
-    duration_minutes INTEGER DEFAULT 30, -- Length of appointment in minutes
-    consultation_type consultation_type DEFAULT 'VIDEO', -- How consultation will be conducted
-    status appointment_status DEFAULT 'SCHEDULED', -- Current appointment status
-    urgency_level urgency_level DEFAULT 'LOW', -- Priority level of appointment
-    notes TEXT, -- Additional notes about appointment purpose
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() -- When appointment was booked
+-- -----------------------------
+CREATE TABLE appointments (                             -- bookings
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    provider_id UUID NOT NULL REFERENCES provider_users(user_id) ON DELETE CASCADE,
+    appointment_date DATE NOT NULL,                     -- date
+    start_time TIME NOT NULL,                           -- start
+    duration_minutes INTEGER DEFAULT 30,                -- planned duration
+    end_time TIME,                                      -- explicit end -- newly added
+    consultation_type consultation_type DEFAULT 'VIDEO',
+    status appointment_status DEFAULT 'SCHEDULED',
+    urgency_level urgency_level DEFAULT 'LOW',
+    notes TEXT,
+    video_room TEXT,                                    -- room link
+    reminder_sent BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Telemedicine consultation records (simplified)
-CREATE TABLE consultation_records (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique consultation record identifier
-    appointment_id UUID NOT NULL REFERENCES appointments(id) ON DELETE CASCADE, -- Which appointment this records
-    consultation_start TIMESTAMP WITH TIME ZONE, -- Actual start time of consultation
-    consultation_end TIMESTAMP WITH TIME ZONE, -- Actual end time of consultation
-    transcript JSONB, -- Conversation transcript or summary
-    provider_notes TEXT, -- Provider's notes from consultation
-    follow_up_required BOOLEAN DEFAULT FALSE, -- Whether follow-up appointment is needed
-    next_appointment_recommended DATE -- Suggested date for next appointment
+CREATE UNIQUE INDEX idx_appointments_provider_slot
+    ON appointments(provider_id, appointment_date, start_time)
+    WHERE status NOT IN ('CANCELLED','NO_SHOW');        -- avoid double booking
+
+CREATE TABLE consultation_records (                     -- full consultation notes
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    appointment_id UUID REFERENCES appointments(id) ON DELETE CASCADE,
+    consultation_start TIMESTAMP WITH TIME ZONE,
+    consultation_end TIMESTAMP WITH TIME ZONE,
+    transcript JSONB,                                   -- speech->text
+    provider_notes TEXT,
+    follow_up_required BOOLEAN DEFAULT FALSE,
+    next_appointment_recommended DATE,
+    assessment TEXT,
+    chief_complaint TEXT,
+    consultation_notes TEXT,
+    diagnostic_results JSONB,
+    duration_minutes INTEGER,
+    follow_up_instructions TEXT,
+    history_present_illness TEXT,
+    physical_examination TEXT,
+    plan TEXT,
+    prescription TEXT,
+    vital_signs JSONB,                                  -- HR/BP etc -- newly added
+    consultation_type consultation_type,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    patient_id UUID REFERENCES patient_users(user_id),
+    provider_id UUID REFERENCES provider_users(user_id)
 );
 
--- ========================================
--- EMERGENCY & NOTIFICATION SYSTEM
--- ========================================
+-- -----------------------------
+-- LAB TESTS & REPORTS (Simplified)
+-- -----------------------------
+-- Test Categories Table
+CREATE TABLE test_categories (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  name character varying(100) NOT NULL,
+  test_code character varying(50) NULL,
+  sample_type character varying(50) NULL,
+  description text NULL,
+  is_active boolean NULL DEFAULT true,
+  created_at timestamp with time zone NULL DEFAULT now(),
+  updated_at timestamp with time zone NULL DEFAULT now(),
+  CONSTRAINT test_categories_pkey PRIMARY KEY (id),
+  CONSTRAINT test_categories_name_key UNIQUE (name)
+) TABLESPACE pg_default;
 
--- Emergency alerts (simplified)
-CREATE TABLE emergency_alerts (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique alert identifier
-    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE, -- Which patient triggered alert
-    alert_type VARCHAR(50) NOT NULL, -- Type of emergency (vital_signs, fall_detection, etc.)
-    severity urgency_level NOT NULL, -- How severe the emergency is
-    trigger_data JSONB, -- Data that triggered the alert (sensor readings, etc.)
-    status alert_status DEFAULT 'ACTIVE', -- Current status of alert response
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(), -- When alert was triggered
-    resolved_at TIMESTAMP WITH TIME ZONE -- When alert was resolved (NULL if still active)
+CREATE INDEX IF NOT EXISTS idx_test_categories_active 
+ON public.test_categories USING btree (name) TABLESPACE pg_default
+WHERE (is_active = true);
+
+CREATE TRIGGER update_test_categories_updated_at BEFORE UPDATE
+ON test_categories FOR EACH ROW
+EXECUTE FUNCTION update_updated_at_column();
+
+-- Patient Tests Table
+CREATE TABLE patient_tests (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  patient_id uuid NOT NULL,
+  provider_id uuid NULL,
+  appointment_id uuid NULL,
+  consultation_id uuid NULL,
+  test_category_id uuid NULL,
+  result_summary text NULL,
+  abnormal_flags jsonb NULL,
+  created_at timestamp with time zone NULL DEFAULT now(),
+  updated_at timestamp with time zone NULL DEFAULT now(),
+  CONSTRAINT patient_tests_pkey PRIMARY KEY (id),
+  CONSTRAINT patient_tests_test_category_id_fkey FOREIGN KEY (test_category_id) 
+    REFERENCES test_categories (id) ON DELETE SET NULL
+) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS idx_patient_tests_by_patient 
+ON public.patient_tests USING btree (patient_id, created_at DESC) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS idx_patient_tests_by_consultation 
+ON public.patient_tests USING btree (consultation_id) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS idx_patient_tests_by_category 
+ON public.patient_tests USING btree (test_category_id) TABLESPACE pg_default;
+
+CREATE TRIGGER update_patient_tests_updated_at BEFORE UPDATE
+ON patient_tests FOR EACH ROW
+EXECUTE FUNCTION update_updated_at_column();
+
+-- Patient Reports Table
+CREATE TABLE patient_reports (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  patient_id uuid NOT NULL,
+  uploaded_by uuid NULL,
+  related_test_id uuid NULL,
+  related_consultation_id uuid NULL,
+  report_type public.report_type NULL DEFAULT 'DOCUMENT'::report_type,
+  title character varying(255) NULL,
+  file_url text NOT NULL,
+  file_name character varying(255) NULL,
+  file_type character varying(100) NULL,
+  file_size_bytes bigint NULL,
+  checksum_sha256 character(64) NULL,
+  tags text[] NULL,
+  created_at timestamp with time zone NULL DEFAULT now(),
+  updated_at timestamp with time zone NULL DEFAULT now(),
+  CONSTRAINT patient_reports_pkey PRIMARY KEY (id),
+  CONSTRAINT patient_reports_related_test_id_fkey FOREIGN KEY (related_test_id) 
+    REFERENCES patient_tests (id) ON DELETE SET NULL,
+  CONSTRAINT patient_reports_file_size_bytes_check CHECK ((file_size_bytes >= 0))
+) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS idx_patient_reports_by_patient 
+ON public.patient_reports USING btree (patient_id, created_at DESC, report_type) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS idx_patient_reports_by_test 
+ON public.patient_reports USING btree (related_test_id) TABLESPACE pg_default;
+
+CREATE TRIGGER update_patient_reports_updated_at BEFORE UPDATE
+ON patient_reports FOR EACH ROW
+EXECUTE FUNCTION update_updated_at_column();
+
+-- Create the report_type enum if it doesn't exist
+DO $$ BEGIN
+    CREATE TYPE public.report_type AS ENUM ('DOCUMENT', 'LAB_RESULT', 'IMAGING', 'PRESCRIPTION');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+-- -----------------------------
+-- EMERGENCY & NOTIFICATIONS
+-- -----------------------------
+CREATE TABLE emergency_alerts (                         -- SOS alerts
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    alert_type VARCHAR(100) NOT NULL,                   -- fall, seizure...
+    severity urgency_level NOT NULL,                    -- urgency enum
+    trigger_data JSONB,                                 -- raw trigger info
+    status alert_status DEFAULT 'ACTIVE',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    resolved_at TIMESTAMP WITH TIME ZONE,
+    resolved_by UUID REFERENCES provider_users(user_id),
+    alert_data JSONB,
+    severity_level INTEGER                              -- numeric scale -- newly added
 );
 
--- Unified notification system (simplified)
-CREATE TABLE notifications (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), -- Unique notification identifier
-    recipient_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, -- Who should receive this notification
-    message TEXT NOT NULL, -- Notification content/message
-    notification_type notification_type, -- Category of notification
-    urgency_level urgency_level DEFAULT 'LOW', -- Priority level for delivery
-    is_read BOOLEAN DEFAULT FALSE, -- Whether recipient has read notification
-    sent_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(), -- When notification was sent
-    related_alert_id UUID REFERENCES emergency_alerts(id), -- Link to emergency alert if applicable
-    related_appointment_id UUID REFERENCES appointments(id) -- Link to appointment if applicable
+CREATE TABLE notifications (                            -- messages to users
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    recipient_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    notification_type notification_type,
+    urgency_level urgency_level DEFAULT 'LOW',
+    is_read BOOLEAN DEFAULT FALSE,
+    sent_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    delivered_at TIMESTAMP WITH TIME ZONE,
+    related_alert_id UUID REFERENCES emergency_alerts(id),
+    related_appointment_id UUID REFERENCES appointments(id),
+    channel VARCHAR(100),                               -- SMS/email/push -- newly added
+    metadata JSONB,                                     -- extra data -- newly added
+    read_at TIMESTAMP WITH TIME ZONE,
+    reference_id UUID,
+    reference_type VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- ========================================
--- ESSENTIAL INDEXES ONLY
--- ========================================
+CREATE TABLE notifications_delivery_log (               -- audit of delivery
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES users(id),
+    notification_id UUID REFERENCES notifications(id),
+    type VARCHAR(100),                                  -- push, sms...
+    title VARCHAR(255),
+    message TEXT,
+    delivery_method VARCHAR(100),
+    delivery_status VARCHAR(100),
+    provider_response JSONB,
+    reference_id UUID,
+    reference_type VARCHAR(100),
+    retry_count INTEGER DEFAULT 0,
+    sent_at TIMESTAMP WITH TIME ZONE,
+    delivered_at TIMESTAMP WITH TIME ZONE,
+    failed_reason TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
 
--- Core user lookups
+-- -----------------------------
+-- INDEXES
+-- -----------------------------
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_role ON users(role) WHERE is_active = TRUE;
+CREATE INDEX idx_provider_specialization
+    ON provider_users(specialization) WHERE is_verified = TRUE;
+CREATE INDEX idx_provider_schedule_active
+    ON provider_weekly_schedule(provider_id, day_of_week)
+    WHERE is_active = TRUE;
+CREATE INDEX idx_provider_unavailable_date
+    ON provider_unavailable(provider_id, unavailable_date);
+CREATE INDEX idx_appointments_patient_recent
+    ON appointments(patient_id, appointment_date DESC, status);
+CREATE INDEX idx_health_metrics_patient_recent
+    ON health_metrics(patient_id, timestamp DESC);
+CREATE INDEX idx_diagnostic_patient_date
+    ON diagnostic_assessments(patient_id, assessment_date DESC);
+CREATE INDEX idx_medications_patient_active
+    ON patient_medications(patient_id) WHERE is_active = TRUE;
+CREATE INDEX idx_emergency_active
+    ON emergency_alerts(patient_id, severity, created_at DESC)
+    WHERE status != 'RESOLVED';
+CREATE INDEX idx_notifications_unread
+    ON notifications(recipient_id, sent_at DESC) WHERE is_read = FALSE;
+CREATE INDEX idx_notifications_recipient
+    ON notifications(recipient_id);
+CREATE INDEX idx_consultations_by_appointment
+    ON consultation_records(appointment_id);
 
--- Provider lookups (most important)
-CREATE INDEX idx_provider_specialization ON provider_users(specialization) WHERE is_verified = TRUE;
+-- Simplified Lab & Reports indexes
+CREATE INDEX idx_test_categories_active
+    ON test_categories(name) WHERE is_active = TRUE;
+CREATE INDEX idx_patient_tests_recent
+    ON patient_tests(patient_id, ordered_at DESC, status);
+CREATE INDEX idx_patient_tests_by_consultation
+    ON patient_tests(consultation_id);
+CREATE INDEX idx_patient_reports_recent
+    ON patient_reports(patient_id, created_at DESC, report_type);
+CREATE INDEX idx_patient_reports_related
+    ON patient_reports(related_test_id, related_consultation_id);
 
--- Scheduling indexes (critical for performance)
-CREATE INDEX idx_provider_schedule_active ON provider_weekly_schedule(provider_id, day_of_week) WHERE is_active = TRUE;
-CREATE INDEX idx_provider_unavailable_date ON provider_unavailable(provider_id, unavailable_date);
-
--- Appointment indexes (prevent conflicts)
-CREATE UNIQUE INDEX idx_appointments_provider_slot ON appointments(provider_id, appointment_date, start_time) 
-WHERE status NOT IN ('CANCELLED', 'NO_SHOW');
-
-CREATE INDEX idx_appointments_patient_recent ON appointments(patient_id, appointment_date DESC, status);
-
--- Health monitoring (time-series, most recent first)
-CREATE INDEX idx_health_metrics_patient_recent ON health_metrics(patient_id, timestamp DESC);
-
--- AI diagnostics (urgent cases)
-CREATE INDEX idx_diagnostic_patient_date ON diagnostic_assessments(patient_id, assessment_date DESC);
-
--- Active medications (frequently queried)
-CREATE INDEX idx_medications_patient_active ON patient_medications(patient_id) WHERE is_active = TRUE;
-
--- Emergency alerts (unresolved)
-CREATE INDEX idx_emergency_active ON emergency_alerts(patient_id, severity, created_at DESC) WHERE status != 'RESOLVED';
-
--- Unread notifications
-CREATE INDEX idx_notifications_unread ON notifications(recipient_id, sent_at DESC) WHERE is_read = FALSE;
-
--- ========================================
--- ESSENTIAL TRIGGERS & FUNCTIONS
--- ========================================
-
--- Update timestamp trigger (only for health plans that change frequently)
-CREATE OR REPLACE FUNCTION update_updated_at_column() 
-RETURNS TRIGGER AS $$
-BEGIN 
-    NEW.updated_at = NOW(); 
-    RETURN NEW; 
-END; 
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER update_health_plans_updated_at 
-    BEFORE UPDATE ON health_plans 
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
--- Prevent appointment conflicts (essential)
-CREATE OR REPLACE FUNCTION prevent_appointment_conflicts()
+-- -----------------------------
+-- TRIGGERS & FUNCTIONS
+-- -----------------------------
+-- Maintains updated_at for health_plans
+CREATE OR REPLACE FUNCTION update_updated_at_column()   -- updates timestamp before update
 RETURNS TRIGGER AS $$
 BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER update_health_plans_updated_at
+    BEFORE UPDATE ON health_plans
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Keep updated_at fresh for simplified lab tables
+CREATE TRIGGER update_test_categories_updated_at
+    BEFORE UPDATE ON test_categories
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_patient_tests_updated_at
+    BEFORE UPDATE ON patient_tests
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_patient_reports_updated_at
+    BEFORE UPDATE ON patient_reports
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Prevents overlapping appointments
+CREATE OR REPLACE FUNCTION prevent_appointment_conflicts()
+RETURNS TRIGGER AS $$
+DECLARE
+    new_start TIME := NEW.start_time;
+    new_end TIME := COALESCE(
+        NEW.end_time,
+        NEW.start_time + (NEW.duration_minutes || ' minutes')::interval
+    )::time;
+BEGIN
     IF EXISTS (
-        SELECT 1 FROM appointments 
-        WHERE provider_id = NEW.provider_id 
-        AND appointment_date = NEW.appointment_date
-        AND status NOT IN ('CANCELLED', 'NO_SHOW')
-        AND id != COALESCE(NEW.id, '00000000-0000-0000-0000-000000000000'::UUID)
-        AND (
-            (NEW.start_time, NEW.start_time + NEW.duration_minutes * INTERVAL '1 minute')
-            OVERLAPS
-            (start_time, start_time + duration_minutes * INTERVAL '1 minute')
-        )
+        SELECT 1 FROM appointments a
+        WHERE a.provider_id = NEW.provider_id
+          AND a.appointment_date = NEW.appointment_date
+          AND a.status NOT IN ('CANCELLED','NO_SHOW')
+          AND a.id != COALESCE(NEW.id,a.id)
+          AND (
+             (new_start,new_end)
+             OVERLAPS
+             (COALESCE(a.start_time,a.start_time),
+              COALESCE(a.end_time,
+                       (a.start_time + (a.duration_minutes || ' minutes')::interval)::time))
+          )
     ) THEN
         RAISE EXCEPTION 'Appointment slot conflicts with existing booking';
     END IF;
-    
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -300,77 +510,69 @@ CREATE TRIGGER trg_prevent_appointment_conflicts
     BEFORE INSERT OR UPDATE ON appointments
     FOR EACH ROW EXECUTE FUNCTION prevent_appointment_conflicts();
 
--- ========================================
--- ESSENTIAL UTILITY FUNCTIONS
--- ========================================
-
--- Generate available time slots for a provider on a specific date
+-- Generates free slots for provider/date
 CREATE OR REPLACE FUNCTION get_available_slots(
-    provider_uuid UUID, 
+    provider_uuid UUID,
     target_date DATE
-) RETURNS TABLE(
-    slot_time TIME,
-    slot_end TIME,
-    duration_minutes INTEGER
-) AS $$
+) RETURNS TABLE(slot_time TIME, slot_end TIME, duration_minutes INTEGER)
+AS $$
 DECLARE
     day_num INTEGER;
     schedule_row RECORD;
     current_slot TIME;
+    candidate_end TIME;
 BEGIN
-    -- Get day of week (1=Monday, 7=Sunday)
     day_num := EXTRACT(ISODOW FROM target_date);
-    
-    -- Get provider's schedule for this day
-    FOR schedule_row IN 
-        SELECT start_time, end_time, slot_duration_minutes
-        FROM provider_weekly_schedule 
-        WHERE provider_id = provider_uuid 
-        AND day_of_week = day_num 
-        AND is_active = TRUE
+    FOR schedule_row IN
+        SELECT start_time,end_time,slot_duration_minutes
+        FROM provider_weekly_schedule
+        WHERE provider_id = provider_uuid
+          AND day_of_week = day_num
+          AND is_active = TRUE
     LOOP
-        -- Generate time slots
         current_slot := schedule_row.start_time;
-        
-        WHILE current_slot + (schedule_row.slot_duration_minutes * INTERVAL '1 minute') <= schedule_row.end_time LOOP
-            -- Check if slot is available
+        WHILE current_slot + (schedule_row.slot_duration_minutes * INTERVAL '1 minute')
+              <= schedule_row.end_time LOOP
+
+            candidate_end := (current_slot + (schedule_row.slot_duration_minutes * INTERVAL '1 minute'))::time;
+
+            -- skip if provider is unavailable
             IF NOT EXISTS (
-                -- Check unavailable periods
-                SELECT 1 FROM provider_unavailable 
-                WHERE provider_id = provider_uuid 
-                AND unavailable_date = target_date
-                AND (
-                    (start_time IS NULL) -- All day unavailable
-                    OR (
-                        current_slot >= COALESCE(start_time, '00:00'::TIME) 
-                        AND current_slot < COALESCE(end_time, '23:59'::TIME)
-                    )
-                )
-            ) AND NOT EXISTS (
-                -- Check existing appointments
-                SELECT 1 FROM appointments 
-                WHERE provider_id = provider_uuid 
-                AND appointment_date = target_date
-                AND status NOT IN ('CANCELLED', 'NO_SHOW')
-                AND start_time = current_slot
+                SELECT 1 FROM provider_unavailable pu
+                WHERE pu.provider_id = provider_uuid
+                  AND pu.unavailable_date = target_date
+                  AND (
+                      (pu.start_time IS NULL AND pu.end_time IS NULL) OR
+                      ((current_slot, candidate_end)
+                       OVERLAPS
+                       (COALESCE(pu.start_time,'00:00'::time), COALESCE(pu.end_time,'23:59'::time)))
+                  )
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM appointments a
+                WHERE a.provider_id = provider_uuid
+                  AND a.appointment_date = target_date
+                  AND a.status NOT IN ('CANCELLED','NO_SHOW')
+                  AND ((current_slot, candidate_end)
+                       OVERLAPS
+                       (a.start_time,
+                        COALESCE(a.end_time,
+                                 (a.start_time + (a.duration_minutes || ' minutes')::interval)::time)))
             ) THEN
-                -- Return available slot
                 slot_time := current_slot;
-                slot_end := current_slot + (schedule_row.slot_duration_minutes * INTERVAL '1 minute');
+                slot_end := candidate_end;
                 duration_minutes := schedule_row.slot_duration_minutes;
                 RETURN NEXT;
             END IF;
-            
-            -- Move to next slot
+
             current_slot := current_slot + (schedule_row.slot_duration_minutes * INTERVAL '1 minute');
         END LOOP;
     END LOOP;
-    
     RETURN;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Get patient emergency info (simplified)
+-- Returns emergency profile for patient
 CREATE OR REPLACE FUNCTION get_patient_emergency_info(patient_uuid UUID)
 RETURNS JSONB AS $$
 DECLARE
@@ -384,20 +586,60 @@ BEGIN
         'blood_type', pu.blood_type,
         'allergies', pu.allergies,
         'active_medications', (
-            SELECT COALESCE(jsonb_agg(
-                jsonb_build_object(
-                    'name', medication_name, 
-                    'dosage', dosage
-                )
-            ), '[]'::jsonb)
-            FROM patient_medications 
-            WHERE patient_id = patient_uuid AND is_active = true
+            SELECT COALESCE(
+                jsonb_agg(jsonb_build_object('name',medication_name,'dosage',dosage)),
+                '[]'::jsonb)
+            FROM patient_medications pm
+            WHERE pm.patient_id = patient_uuid AND pm.is_active = true
         )
-    ) INTO emergency_info
+    )
+    INTO emergency_info
     FROM users u
     JOIN patient_users pu ON u.id = pu.user_id
     WHERE u.id = patient_uuid;
-    
+
     RETURN emergency_info;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+
+
+-- Returns test info per consultation for a patient
+CREATE OR REPLACE FUNCTION get_patient_consultation_tests(patient_uuid UUID)
+RETURNS TABLE(
+    consultation_id UUID,
+    test_id UUID,
+    test_name VARCHAR(100),
+    test_code VARCHAR(50),
+    test_description TEXT,
+    result_summary TEXT,
+    abnormal_flags JSONB
+)
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        pt.consultation_id,
+        pt.id AS test_id,
+        tc.name AS test_name,
+        tc.test_code AS test_code,
+        tc.description AS test_description,
+        pt.result_summary,
+        pt.abnormal_flags
+    FROM patient_tests pt
+    LEFT JOIN test_categories tc ON tc.id = pt.test_category_id
+    WHERE pt.patient_id = patient_uuid
+      AND pt.consultation_id IS NOT NULL
+    ORDER BY pt.consultation_id, pt.created_at DESC;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+
+
+
+-- -----------------------------
+-- Misc consistency / constraints
+-- -----------------------------
+ALTER TABLE patient_medications
+    ADD CONSTRAINT patient_medication_dates
+        CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date);
