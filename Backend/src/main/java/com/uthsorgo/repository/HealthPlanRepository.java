@@ -12,7 +12,8 @@ import java.util.UUID;
 @Repository
 public interface HealthPlanRepository extends JpaRepository<HealthPlan, UUID> {
 
-    List<HealthPlan> findByPatientIdOrderByCreatedAtDesc(UUID patientId);
+    // Spring Data derived query for relation id must use property path 'patient_Id'
+    List<HealthPlan> findByPatient_IdOrderByCreatedAtDesc(UUID patientId);
 
     @Query("SELECT h FROM HealthPlan h WHERE h.patient.id = :patientId AND h.isActive = true ORDER BY h.createdAt DESC")
     List<HealthPlan> findActiveByPatient(@Param("patientId") UUID patientId);

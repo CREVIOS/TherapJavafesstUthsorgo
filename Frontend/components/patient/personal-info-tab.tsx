@@ -1,6 +1,4 @@
 "use client"
-
-import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -42,7 +40,7 @@ const bloodTypeOptions = ["A_POSITIVE", "A_NEGATIVE", "B_POSITIVE", "B_NEGATIVE"
 interface PersonalInfoTabProps {
   profileData: PatientProfile;
   isEditing: boolean;
-  handleInputChange: (field: string, value: any) => void;
+  handleInputChange: (field: keyof PatientProfile, value: PatientProfile[keyof PatientProfile]) => void;
   handleAllergyAdd: (allergy: string) => void;
   handleAllergyRemove: (allergy: string) => void;
 }
@@ -218,7 +216,7 @@ export function PersonalInfoTab({
       </Card>
       
       {/* Key Medical Info Card */}
-      {/* <Card className="shadow-lg border-0">
+      <Card className="shadow-lg border-0">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Droplets className="w-5 h-5 text-red-600" />
@@ -307,7 +305,7 @@ export function PersonalInfoTab({
             </div>
           </div>
         </CardContent>
-      </Card> */}
+      </Card>
     </div>
   );
 }

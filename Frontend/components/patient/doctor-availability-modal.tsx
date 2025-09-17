@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Card, CardContent } from "@/components/ui/card"
-import { CalendarCheck, Clock, Loader2, X } from "lucide-react"
+import { CalendarCheck, Clock, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { getProviderSchedulesPublic, type WeeklySchedule } from "@/lib/api"
 
@@ -43,14 +43,7 @@ export function DoctorAvailabilityModal({
   const [schedules, setSchedules] = useState<WeeklySchedule[]>([])
   const [loading, setLoading] = useState(false)
 
-  // Fetch doctor's schedule when modal opens
-  useEffect(() => {
-    if (isOpen && doctorId) {
-      fetchDoctorSchedule()
-    }
-  }, [isOpen, doctorId])
-
-  const fetchDoctorSchedule = async () => {
+  const fetchDoctorSchedule = useCallback(async () => {
     setLoading(true)
     try {
       const doctorSchedules = await getProviderSchedulesPublic(doctorId)
@@ -61,7 +54,14 @@ export function DoctorAvailabilityModal({
     } finally {
       setLoading(false)
     }
-  }
+  }, [doctorId])
+
+  // Fetch doctor's schedule when modal opens
+  useEffect(() => {
+    if (isOpen && doctorId) {
+      fetchDoctorSchedule()
+    }
+  }, [fetchDoctorSchedule, isOpen, doctorId])
 
   // Group schedules by day of week for better display
   const groupedSchedules = schedules.reduce((acc, schedule) => {
@@ -88,7 +88,7 @@ export function DoctorAvailabilityModal({
             <div className="p-2 rounded-md bg-blue-100 text-blue-600">
               <CalendarCheck className="w-5 h-5" />
             </div>
-            Dr. {doctorName}'s Availability
+            Dr. {doctorName}&apos;s Availability
           </DialogTitle>
           <DialogDescription className="text-slate-600">
             {doctorSpecialization} • Weekly Schedule
@@ -106,7 +106,7 @@ export function DoctorAvailabilityModal({
               <CalendarCheck className="h-12 w-12 text-gray-300 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-700 mb-2">No Schedule Available</h3>
               <p className="text-gray-500">
-                This doctor hasn't set up their weekly availability yet.
+                This doctor hasn&apos;t set up their weekly availability yet.
               </p>
             </div>
           ) : (
@@ -139,7 +139,7 @@ export function DoctorAvailabilityModal({
                               </p>
                               {daySchedules.length > 0 ? (
                                 <div className="space-y-1">
-                                  {daySchedules.map((schedule, index) => (
+                                  {daySchedules.map((schedule) => (
                                     <div key={schedule.id} className="flex items-center gap-2 text-sm text-slate-600">
                                       <Clock className="h-3 w-3" />
                                       <span>

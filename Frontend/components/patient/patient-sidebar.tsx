@@ -1,6 +1,4 @@
 "use client"
-
-import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
@@ -8,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Card } from "@/components/ui/card"
 import {
   Home,
   Calendar,
@@ -17,7 +14,6 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
-  User,
 } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -38,7 +34,7 @@ interface PatientSidebarProps {
 
 export function PatientSidebar({ collapsed = false, onCollapsedChange }: PatientSidebarProps) {
   const pathname = usePathname()
-  const { state, logout } = useAuth()
+  const { state } = useAuth()
   const isMobile = useIsMobile()
 
   // Handle collapse toggle

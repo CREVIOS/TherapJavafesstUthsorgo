@@ -1,10 +1,7 @@
 "use client";
-
-import { useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { cn } from "@/lib/utils";
-import { CalendarIcon } from "lucide-react";
 
 interface DisabledDaysCalendarProps {
   selectedDate: Date | null;
@@ -86,7 +83,6 @@ export function DisabledDaysCalendar({
         calendarClassName="shadow-xl border border-gray-200 rounded-lg z-[9999] bg-white"
         popperClassName="z-[9999]"
         dayClassName={(date) => {
-          const day = date.getDay();
           const isDisabled = isDayDisabled(date);
           return cn(
             "hover:bg-blue-50 transition-colors",

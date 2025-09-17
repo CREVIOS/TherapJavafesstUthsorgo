@@ -4,7 +4,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Progress } from "@/components/ui/progress"
 import {
   Calendar,
   Clock,
@@ -17,21 +16,29 @@ import {
   CheckCircle,
   Video,
   Phone,
-  MapPin,
   Plus,
-  Bell,
   MessageSquare,
   AlertTriangle,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { apiGet } from "@/lib/api"
 
-type AppointmentVM = { id: string; doctor: string; specialty?: string; date: string; time: string; type: "video"|"phone"|"chat"|"emergency"; avatar?: string }
-const upcomingAppointments: AppointmentVM[] = []
+type AppointmentType = "video" | "phone" | "chat" | "emergency" | "in-person" | "audio" | "person"
+
+type AppointmentVM = {
+  id: string
+  doctor: string
+  specialty?: string
+  date: string
+  time: string
+  type: AppointmentType
+  avatar?: string
+}
 
 type Medication = { name: string; dosage: string; nextDose?: string; adherence?: number }
-const currentMedicationsMock = [
+const currentMedicationsMock: Medication[] = [
   {
     name: "Lisinopril",
     dosage: "10mg",
@@ -46,8 +53,16 @@ const currentMedicationsMock = [
   },
 ]
 
-type HealthMetric = { name: string; value: string; unit: string; status: string; trend: "stable"|"increasing"|"decreasing"; icon: any }
-const healthMetricsMock = [
+type HealthMetric = {
+  name: string
+  value: string
+  unit: string
+  status: string
+  trend: "stable" | "increasing" | "decreasing"
+  icon: LucideIcon
+}
+
+const healthMetricsMock: HealthMetric[] = [
   {
     name: "Blood Pressure",
     value: "120/80",
@@ -95,50 +110,110 @@ const recentTestsMock = [
   },
 ]
 
+type MedicationApiResponse = {
+  medication_name?: string
+  medicationName?: string
+  dosage?: string
+  frequency?: string
+}
+
+type MetricApiResponse = {
+  metric_type?: string
+  metricType?: string
+  value?: number | string
+  unit?: string
+  urgency_level?: string
+  urgencyLevel?: string
+}
+
+type AppointmentApiResponse = {
+  id: string | number
+  provider_name?: string
+  provider?: { name?: string; specialization?: string; avatar?: string }
+  provider_specialization?: string
+  appointment_date?: string
+  appointmentDate?: string
+  start_time?: string
+  startTime?: string
+  consultation_type?: string
+  consultationType?: string
+  status?: string
+}
+
+const normalizeConsultationType = (value?: string | null): AppointmentType => {
+  const raw = (value ?? "").toString().toUpperCase()
+  switch (raw) {
+    case "VIDEO":
+      return "video"
+    case "AUDIO":
+      return "phone"
+    case "CHAT":
+      return "chat"
+    case "EMERGENCY":
+      return "emergency"
+    case "PERSON":
+    case "IN_PERSON":
+    case "IN-PERSON":
+      return "in-person"
+    default:
+      return "video"
+  }
+}
+
 export function PatientDashboard() {
   const { state } = useAuth()
   const [medications, setMedications] = useState<Medication[]>(currentMedicationsMock)
-  const [metrics, setMetrics] = useState<HealthMetric[]>(healthMetricsMock as HealthMetric[])
-  const [loading, setLoading] = useState(false)
+  const [metrics, setMetrics] = useState<HealthMetric[]>(healthMetricsMock)
   const [error, setError] = useState<string | null>(null)
   const [appointments, setAppointments] = useState<AppointmentVM[]>([])
 
   useEffect(() => {
     const load = async () => {
       if (!state.user?.id) return
-      setLoading(true)
       setError(null)
       try {
-        const meds = await apiGet<any[]>(`/patients/${state.user.id}/medications/active`)
-        const mappedMeds: Medication[] = meds.map((m) => ({ name: m.medication_name || m.medicationName || "Medication", dosage: m.dosage }))
+        const meds = await apiGet<MedicationApiResponse[]>(
+          `/patients/${state.user.id}/medications/active`
+        )
+        const mappedMeds: Medication[] = (meds ?? []).map((med) => ({
+          name: med.medication_name ?? med.medicationName ?? "Medication",
+          dosage: med.dosage ?? "",
+          frequency: med.frequency,
+        }))
         setMedications(mappedMeds)
 
-        const rawMetrics = await apiGet<any[]>(`/patients/${state.user.id}/metrics/recent?hours=72`)
-        const mappedMetrics: HealthMetric[] = rawMetrics.slice(0, 3).map((it): HealthMetric => ({
-          name: it.metric_type || it.metricType,
-          value: String(it.value),
-          unit: it.unit || "",
-          status: (it.urgency_level || it.urgencyLevel || "LOW").toString().toLowerCase() === "low" ? "normal" : "alert",
-          trend: "stable" as const,
+        const rawMetrics = await apiGet<MetricApiResponse[]>(
+          `/patients/${state.user.id}/metrics/recent?hours=72`
+        )
+        const mappedMetrics: HealthMetric[] = (rawMetrics ?? []).slice(0, 3).map((metric): HealthMetric => ({
+          name: metric.metric_type ?? metric.metricType ?? "Health Metric",
+          value: String(metric.value ?? "-"),
+          unit: metric.unit || "",
+          status:
+            (metric.urgency_level ?? metric.urgencyLevel ?? "LOW").toString().toLowerCase() === "low"
+              ? "normal"
+              : "alert",
+          trend: "stable",
           icon: Activity,
         }))
         if (mappedMetrics.length) setMetrics(mappedMetrics)
 
-        const appts = await apiGet<any[]>(`/appointments/patient/${state.user.id}/upcoming`)
-        const mappedAppts: AppointmentVM[] = appts.map((a) => ({
-          id: a.id,
-          doctor: a.provider_name || a.provider?.name || "Provider",
-          specialty: a.provider_specialization || a.provider?.specialization,
-          date: a.appointment_date || a.appointmentDate,
-          time: a.start_time || a.startTime,
-          type: (a.consultation_type || a.consultationType || "VIDEO").toString().toLowerCase(),
+        const appts = await apiGet<AppointmentApiResponse[]>(
+          `/appointments/patient/${state.user.id}/upcoming`
+        )
+        const mappedAppts: AppointmentVM[] = (appts ?? []).map((appointment) => ({
+          id: String(appointment.id),
+          doctor: appointment.provider_name || appointment.provider?.name || "Provider",
+          specialty: appointment.provider_specialization || appointment.provider?.specialization,
+          date: appointment.appointment_date || appointment.appointmentDate || "",
+          time: appointment.start_time || appointment.startTime || "",
+          type: normalizeConsultationType(appointment.consultation_type ?? appointment.consultationType),
+          avatar: appointment.provider?.avatar,
         }))
         setAppointments(mappedAppts)
-      } catch (e: any) {
-        console.error(e)
-        setError(e?.message || "Failed to load dashboard data")
-      } finally {
-        setLoading(false)
+      } catch (error: unknown) {
+        console.error(error)
+        setError(error instanceof Error ? error.message : "Failed to load dashboard data")
       }
     }
     load()
@@ -413,7 +488,7 @@ export function PatientDashboard() {
                   </div>
                   <div>
                     <CardTitle className="text-lg text-green-900">Current Medications</CardTitle>
-                    <CardDescription className="text-green-600">Today's medication schedule</CardDescription>
+                    <CardDescription className="text-green-600">Today&apos;s medication schedule</CardDescription>
                   </div>
                 </div>
               </div>

@@ -7,9 +7,7 @@ import {
   Users, 
   Calendar, 
   Brain, 
-  Pill, 
   AlertTriangle, 
-  CheckCircle,
   Activity,
   Clock
 } from "lucide-react"

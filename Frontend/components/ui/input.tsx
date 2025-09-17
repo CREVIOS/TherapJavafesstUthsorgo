@@ -7,8 +7,8 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ref
 ) => {
   const isControlled = Object.prototype.hasOwnProperty.call(props, "value")
-  const normalizedProps = isControlled
-    ? { ...props, value: (props as any).value ?? "" }
+  const normalizedProps = isControlled && "value" in props
+    ? { ...props, value: props.value ?? "" }
     : props
 
   return (

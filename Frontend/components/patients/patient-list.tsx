@@ -24,20 +24,84 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MoreHorizontal, Search, User, Phone, Mail, Calendar, FileText, Pill, Users } from "lucide-react"
+import { MoreHorizontal, Search, User, Phone, Mail, Calendar, FileText, Users } from "lucide-react"
+
+type PatientSummaryApi = {
+  id: string
+  name: string
+  email: string
+  phone?: string | null
+  date_of_birth?: string | null
+  dateOfBirth?: string | null
+  gender?: string | null
+  is_active?: boolean
+  isActive?: boolean
+  conditions?: string[] | null
+  medications?: string[] | null
+  allergies?: string[] | null
+  emergency_contact?: string | null
+  emergencyContact?: string | null
+}
+
+type PaginatedResponse<T> = {
+  content?: T[]
+}
+
+type PatientListItem = {
+  id: string
+  name: string
+  email: string
+  phone: string
+  dateOfBirth: string
+  gender: string
+  lastVisit: string
+  status: string
+  conditions: string[]
+  medications: string[]
+  allergies: string[]
+  emergencyContact: string
+}
+
+const normalizeStringArray = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is string => typeof item === "string")
+}
 
 export function PatientList() {
   const [searchTerm, setSearchTerm] = useState("")
-  const [patients, setPatients] = useState<any[]>([])
+  const [patients, setPatients] = useState<PatientListItem[]>([])
   const { state } = useAuth()
   const { user } = state
 
   useEffect(() => {
     const load = async () => {
+      const mapPatient = (entry: PatientSummaryApi, fallback?: Partial<PatientListItem>): PatientListItem => {
+        const phone = entry.phone ?? fallback?.phone ?? ""
+        const name = entry.name || fallback?.name || "Unknown Patient"
+        const email = entry.email || fallback?.email || ""
+        const dateOfBirth = entry.dateOfBirth ?? entry.date_of_birth ?? ""
+        const statusFlag = entry.is_active ?? entry.isActive ?? false
+        const emergencyRaw = entry.emergency_contact ?? entry.emergencyContact
+
+        return {
+          id: String(entry.id ?? fallback?.id ?? ""),
+          name,
+          email,
+          phone: phone ?? "",
+          dateOfBirth,
+          gender: entry.gender ?? "",
+          lastVisit: fallback?.lastVisit ?? "",
+          status: statusFlag ? "active" : "inactive",
+          conditions: normalizeStringArray(entry.conditions),
+          medications: normalizeStringArray(entry.medications),
+          allergies: normalizeStringArray(entry.allergies),
+          emergencyContact: typeof emergencyRaw === "string" ? emergencyRaw : "",
+        }
+      }
+
       try {
-        // Use different endpoints based on user role
         let endpoint = ""
-        
+
         if (user?.role === "admin") {
           endpoint = "/users?sortBy=createdAt&sortDir=desc&size=50"
         } else if (user?.role === "doctor") {
@@ -48,48 +112,23 @@ export function PatientList() {
           console.warn("Unknown user role or not authenticated")
           return
         }
-        
-        const response = await apiGet<any>(endpoint)
-        let items = []
-        
+
         if (user?.role === "patient") {
-          // Single patient response format
-          items = [{
-            id: response.id || user.id,
-            name: response.name || user.name,
-            email: response.email || user.email,
-            phone: response.phone || user.phone || "",
-            dateOfBirth: response.date_of_birth || response.dateOfBirth || "",
-            gender: response.gender || "",
-            lastVisit: "",
-            status: response.is_active ? "active" : "inactive",
-            conditions: response.conditions || [],
-            medications: response.medications || [],
-            allergies: response.allergies || [],
-            emergencyContact: response.emergency_contact || "",
-          }]
+          const response = await apiGet<PatientSummaryApi>(endpoint)
+          const item = mapPatient(response, {
+            id: user.id,
+            name: user.name ?? "",
+            email: user.email ?? "",
+            phone: user.phone ?? "",
+          })
+          setPatients([item])
         } else {
-          // List response format
-          items = (response?.content || []).map((u: any) => ({
-            id: u.id,
-            name: u.name,
-            email: u.email,
-            phone: u.phone || "",
-            dateOfBirth: u.date_of_birth || u.dateOfBirth || "",
-            gender: u.gender || "",
-            lastVisit: "",
-            status: u.is_active ? "active" : "inactive",
-            conditions: u.conditions || [],
-            medications: u.medications || [],
-            allergies: u.allergies || [],
-            emergencyContact: u.emergency_contact || "",
-          }))
+          const response = await apiGet<PaginatedResponse<PatientSummaryApi>>(endpoint)
+          const content = response?.content ?? []
+          setPatients(content.map((entry) => mapPatient(entry)))
         }
-        
-        setPatients(items)
-      } catch (e) {
-        console.error("Error fetching patient data:", e)
-        // Handle error - set empty data
+      } catch (error: unknown) {
+        console.error("Error fetching patient data:", error)
         setPatients([])
       }
     }
@@ -119,15 +158,17 @@ export function PatientList() {
     }
   }
 
-  const calculateAge = (dateOfBirth: string) => {
-    const today = new Date()
+  const calculateAge = (dateOfBirth?: string | null) => {
+    if (!dateOfBirth) return null
     const birthDate = new Date(dateOfBirth)
-    let age = today.getFullYear() - birthDate.getFullYear()
+    if (isNaN(birthDate.getTime())) return null
+    const today = new Date()
+    let years = today.getFullYear() - birthDate.getFullYear()
     const monthDiff = today.getMonth() - birthDate.getMonth()
     if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-      age--
+      years--
     }
-    return age
+    return years >= 0 ? years : null
   }
 
   return (
@@ -185,19 +226,24 @@ export function PatientList() {
                     </TableCell>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{calculateAge(patient.dateOfBirth)} years</div>
-                        <div className="text-xs text-muted-foreground">{patient.gender}</div>
+                        <div className="font-medium">
+                          {(() => {
+                            const age = calculateAge(patient.dateOfBirth)
+                            return age !== null ? `${age} years` : "—"
+                          })()}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{patient.gender || "—"}</div>
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1.5">
                         <div className="text-sm flex items-center gap-1.5">
                           <Phone className="w-3.5 h-3.5 text-slate-500" />
-                          {patient.phone}
+                          {patient.phone || "—"}
                         </div>
                         <div className="text-sm flex items-center gap-1.5">
                           <Mail className="w-3.5 h-3.5 text-slate-500" />
-                          {patient.email}
+                          {patient.email || "—"}
                         </div>
                       </div>
                     </TableCell>
@@ -210,15 +256,21 @@ export function PatientList() {
                     <TableCell>{getStatusBadge(patient.status)}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1.5">
-                        {patient.conditions.slice(0, 2).map((condition: string) => (
-                          <Badge key={condition} variant="outline" className="text-xs shadow-sm">
-                            {condition}
-                          </Badge>
-                        ))}
-                        {patient.conditions.length > 2 && (
-                          <Badge variant="outline" className="text-xs shadow-sm">
-                            +{patient.conditions.length - 2}
-                          </Badge>
+                        {Array.isArray(patient.conditions) && patient.conditions.length > 0 ? (
+                          <>
+                            {patient.conditions.slice(0, 2).map((condition: string) => (
+                              <Badge key={condition} variant="outline" className="text-xs shadow-sm">
+                                {condition}
+                              </Badge>
+                            ))}
+                            {patient.conditions.length > 2 && (
+                              <Badge variant="outline" className="text-xs shadow-sm">
+                                +{patient.conditions.length - 2}
+                              </Badge>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
                         )}
                       </div>
                     </TableCell>
@@ -263,7 +315,10 @@ export function PatientList() {
                                     <div className="p-4 border border-slate-200 rounded-lg bg-slate-50/50">
                                       <label className="text-sm font-medium text-slate-700">Date of Birth</label>
                                       <p className="text-sm text-slate-800 mt-1.5">
-                                        {patient.dateOfBirth} <span className="text-blue-600 font-medium">({calculateAge(patient.dateOfBirth)} years old)</span>
+                                        {patient.dateOfBirth || "—"} {(() => {
+                                          const age = calculateAge(patient.dateOfBirth)
+                                          return age !== null ? <span className="text-blue-600 font-medium">({`${age} years`} old)</span> : null
+                                        })()}
                                       </p>
                                     </div>
                                     <div className="p-4 border border-slate-200 rounded-lg bg-slate-50/50">
@@ -311,10 +366,7 @@ export function PatientList() {
                               </Tabs>
                             </DialogContent>
                           </Dialog>
-                          <DropdownMenuItem className="flex items-center cursor-pointer">
-                            <Calendar className="w-4 h-4 mr-2.5 text-indigo-600" />
-                            <span>Schedule Appointment</span>
-                          </DropdownMenuItem>
+                          {/** Schedule Appointment option removed per requirements **/}
                           <DropdownMenuItem className="flex items-center cursor-pointer">
                             <FileText className="w-4 h-4 mr-2.5 text-emerald-600" />
                             <span>Edit Patient</span>

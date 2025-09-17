@@ -7,7 +7,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { CalendarIcon, Filter, X, SlidersHorizontal } from "lucide-react"
+import { CalendarIcon, X, SlidersHorizontal } from "lucide-react"
 import { format } from "date-fns"
 import { useState } from "react"
 

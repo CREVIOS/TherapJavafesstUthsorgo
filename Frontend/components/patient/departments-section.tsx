@@ -14,7 +14,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
@@ -29,7 +28,6 @@ import {
   Mail,
   Phone,
   MapPin,
-  Users,
   Star,
   Calendar,
   Clock,

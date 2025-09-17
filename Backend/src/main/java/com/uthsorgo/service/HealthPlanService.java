@@ -26,7 +26,7 @@ public class HealthPlanService {
     }
 
     public List<HealthPlan> listByPatient(UUID patientId) {
-        return repository.findByPatientIdOrderByCreatedAtDesc(patientId);
+        return repository.findByPatient_IdOrderByCreatedAtDesc(patientId);
     }
 
     public List<HealthPlan> listActiveByPatient(UUID patientId) {

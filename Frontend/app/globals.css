@@ -177,3 +177,13 @@
   background-size: 200% 200%;
   animation: gradient-x 3s ease infinite;
 }
+
+@layer utilities {
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+  
+  .backface-hidden {
+    backface-visibility: hidden;
+  }
+}

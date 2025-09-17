@@ -1,7 +1,6 @@
 import { supabase } from "./supabaseClient"
 
-// IMPORTANT: DO NOT include "/api/v1" in path parameters
-// The backend server already adds the context path automatically
+
 const DEFAULT_BASE_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8081/api/v1") as string
 
 function findSupabaseAccessTokenFallback(): string | null {

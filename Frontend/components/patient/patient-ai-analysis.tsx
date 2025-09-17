@@ -74,10 +74,28 @@ const healthMetrics = [
   { name: "Blood Sugar", value: "95", unit: "mg/dL", status: "normal", trend: "stable" },
 ]
 
+type RiskLevel = "low" | "medium" | "high"
+
+type PossibleCause = {
+  condition: string
+  probability: number
+}
+
+type AnalysisResult = {
+  confidence: number
+  primaryCondition: string
+  riskLevel: RiskLevel
+  recommendations: string[]
+  redFlags: string[]
+  followUpNeeded: boolean
+  doctorRecommendation: string
+  possibleCauses: PossibleCause[]
+}
+
 export function PatientAIAnalysis() {
   const [symptoms, setSymptoms] = useState("")
   const [isAnalyzing, setIsAnalyzing] = useState(false)
-  const [analysisResult, setAnalysisResult] = useState<any>(null)
+  const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null)
   const [selectedImage, setSelectedImage] = useState<File | null>(null)
   const [isRecording, setIsRecording] = useState(false)
 
@@ -88,7 +106,7 @@ export function PatientAIAnalysis() {
     // Simulate AI analysis
     await new Promise((resolve) => setTimeout(resolve, 3000))
 
-    const mockResult = {
+    const mockResult: AnalysisResult = {
       confidence: 88,
       primaryCondition: "Tension headache with mild anxiety",
       riskLevel: "low",
@@ -125,7 +143,7 @@ export function PatientAIAnalysis() {
     // Implement voice recording logic
   }
 
-  const getRiskColor = (risk: string) => {
+  const getRiskColor = (risk: RiskLevel) => {
     switch (risk) {
       case "low":
         return "text-green-600 bg-green-50 border-green-200"
@@ -306,7 +324,7 @@ export function PatientAIAnalysis() {
                 <div>
                   <h3 className="font-semibold mb-3">Possible Causes</h3>
                   <div className="space-y-2">
-                    {analysisResult.possibleCauses.map((cause: any, index: number) => (
+                    {analysisResult.possibleCauses.map((cause, index) => (
                       <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                         <span className="text-sm">{cause.condition}</span>
                         <div className="flex items-center gap-2">

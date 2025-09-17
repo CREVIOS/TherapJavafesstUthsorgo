@@ -4,7 +4,6 @@ import { useState, useEffect, useRef, Suspense } from "react"
 import { PatientInfoPanel } from "./patient-info-panel"
 import { AIAssistantSidebar } from "./ai-assistant-sidebar"
 import { ConsultationNotes } from "./consultation-notes"
-import { PrescriptionPanel } from "./prescription-panel"
 import { TestLabManagement } from "./test-lab-management"
 import { TreatmentPlanBuilder } from "./treatment-plan-builder"
 import HealthPlanModal from "@/components/patient/health-plan-modal"
@@ -22,10 +21,9 @@ import { SymptomInputPanel } from "@/components/diagnostics/symptom-input-panel"
 import { EnhancedBodyDiagram } from "@/components/diagnostics/enhanced-body-diagram"
 import { PrescriptionPrintButton } from "./prescription-pdf"
 import { transformConsultationToPrescription, validatePrescriptionData } from "@/lib/prescription-helpers"
-import { useState as useStateDynamic } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-// Using direct import of AgoraCall (this component is client-only already)
 
 export function ConsultationInterface() {
   const [language, setLanguage] = useState<"en" | "bn">("en")
@@ -255,7 +253,6 @@ export function ConsultationInterface() {
         return
       }
 
-      // Set prescription data and open dialog
       setPrescriptionData(prescriptionData)
       setPrescriptionDialogOpen(true)
 
@@ -455,189 +452,209 @@ export function ConsultationInterface() {
       {/* Patient Information Panel */}
       <PatientInfoPanel language={language} />
 
-      {/* Main Consultation Layout */}
-      <div className="grid grid-cols-12 gap-4 min-h-[800px]">
-        {/* AI Assistant Sidebar */}
-        <div className="col-span-3">
-          <div className="sticky top-24 space-y-4">
-            <AIAssistantSidebar language={language} analysisResult={analysisResult} analyzing={analyzing} />
+      {/* Video Panel (only when channel present) */}
+      {channel ? (
+        <div className="space-y-3">
+          <div className="rounded-xl overflow-hidden bg-black aspect-video">
+            <Suspense fallback={<div className="h-full w-full grid place-items-center text-white">Loading video…</div> }>
+              <AgoraCall
+                ref={(ref: any) => {
+                  (callRef as any).current = ref
+                  setCallReady(!!ref)
+                  if (ref) setJoined(ref.isJoined())
+                }}
+                channel={channel}
+                uid={state.user?.id || "user"}
+              />
+            </Suspense>
+          </div>
+          <div className="flex items-center justify-center gap-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  disabled={!callReady}
+                  onClick={async () => { const next = !muted; setMuted(next); await (callRef as any).current?.setMuted(next) }}
+                  className="h-9 w-9"
+                >
+                  {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{muted ? "Unmute" : "Mute"}</p>
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  disabled={!callReady}
+                  onClick={async () => { const next = !cameraOff; setCameraOff(next); await (callRef as any).current?.setCameraOff(next) }}
+                  className="h-9 w-9"
+                >
+                  {cameraOff ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{cameraOff ? "Turn Camera On" : "Turn Camera Off"}</p>
+              </TooltipContent>
+            </Tooltip>
+            {!joined ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon"
+                    disabled={!callReady}
+                    onClick={async () => { try { await (callRef as any).current?.join(); setJoined(true) } catch {} }}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    <Video className="w-4 h-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Join Call</p>
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="destructive"
+                    size="icon"
+                    onClick={async () => { try { await (callRef as any).current?.leave(); setJoined(false) } catch {} }}
+                  >
+                    <PhoneOff className="w-4 h-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Leave Call</p>
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
         </div>
+      ) : null}
 
-        {/* Consultation Notes Center */}
-        <div className="col-span-6 space-y-4">
-          {/* Video Panel (only when channel present) */}
-          {channel ? (
-            <div className="space-y-3">
-              <div className="rounded-xl overflow-hidden bg-black aspect-video">
-                <Suspense fallback={<div className="h-full w-full grid place-items-center text-white">Loading video…</div> }>
-                  <AgoraCall
-                    ref={(ref: any) => {
-                      (callRef as any).current = ref
-                      setCallReady(!!ref)
-                      if (ref) setJoined(ref.isJoined())
-                    }}
-                    channel={channel}
-                    uid={state.user?.id || "user"}
-                  />
-                </Suspense>
-              </div>
-              <div className="flex items-center justify-center gap-2">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      disabled={!callReady}
-                      onClick={async () => { const next = !muted; setMuted(next); await (callRef as any).current?.setMuted(next) }}
-                      className="h-9 w-9"
-                    >
-                      {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{muted ? "Unmute" : "Mute"}</p>
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      disabled={!callReady}
-                      onClick={async () => { const next = !cameraOff; setCameraOff(next); await (callRef as any).current?.setCameraOff(next) }}
-                      className="h-9 w-9"
-                    >
-                      {cameraOff ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{cameraOff ? "Turn Camera On" : "Turn Camera Off"}</p>
-                  </TooltipContent>
-                </Tooltip>
-                {!joined ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        size="icon"
-                        disabled={!callReady}
-                        onClick={async () => { try { await (callRef as any).current?.join(); setJoined(true) } catch {} }}
-                        className="bg-green-600 hover:bg-green-700"
-                      >
-                        <Video className="w-4 h-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Join Call</p>
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="destructive"
-                        size="icon"
-                        onClick={async () => { try { await (callRef as any).current?.leave(); setJoined(false) } catch {} }}
-                      >
-                        <PhoneOff className="w-4 h-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Leave Call</p>
-                    </TooltipContent>
-                  </Tooltip>
-                )}
+      {/* Tabbed Consultation Workspace */}
+      <Tabs defaultValue="symptoms" className="w-full">
+        <TabsList className="grid grid-cols-6 gap-2">
+          <TabsTrigger value="symptoms">{language === "bn" ? "উপসর্গ + AI" : "Symptoms + AI"}</TabsTrigger>
+          <TabsTrigger value="body">{language === "bn" ? "বডি ডায়াগ্রাম" : "Body Diagram"}</TabsTrigger>
+          <TabsTrigger value="meds">{language === "bn" ? "ওষুধ" : "Medications"}</TabsTrigger>
+          <TabsTrigger value="notes">{language === "bn" ? "নোটস" : "Notes"}</TabsTrigger>
+          <TabsTrigger value="treatment">{language === "bn" ? "চিকিৎসা পরিকল্পনা" : "Treatment Plan"}</TabsTrigger>
+          <TabsTrigger value="tests">{language === "bn" ? "টেস্টস" : "Tests"}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="symptoms" className="mt-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2">
+              <SymptomInputPanel
+                symptoms={symptoms}
+                onSymptomsChange={setSymptoms}
+                onStartAnalysis={() => {}}
+                canStartAnalysis={Boolean(patientId || symptoms.trim())}
+                selectedPatient={patientId ? { id: patientId } as any : undefined}
+                onAttachAndAnalyze={async (files, text) => {
+                  setAnalyzing(true)
+                  try {
+                    const form = new FormData()
+                    form.append("text", text || "")
+                    for (const f of files) form.append("files", f)
+                    const res = await fetch("https://uthsorgo-ai.onrender.com/multimodal/analyze", { method: "POST", body: form })
+                    if (!res.ok) throw new Error(`Analysis failed: ${res.status}`)
+                    const data = await res.json()
+                    setAnalysisResult(data)
+                    if (data.findings) setAssessment(prev => prev || data.findings)
+                    if (Array.isArray(data.recommendations) && data.recommendations.length) {
+                      const joined = data.recommendations.join("\n- ")
+                      setPlan(prev => prev ? prev + "\n\nRecommendations:\n- " + joined : "Recommendations:\n- " + joined)
+                    }
+                  } finally {
+                    setAnalyzing(false)
+                  }
+                }}
+              />
+            </div>
+            <div>
+              <div className="sticky top-24">
+                <AIAssistantSidebar language={language} analysisResult={analysisResult} analyzing={analyzing} />
               </div>
             </div>
-          ) : null}
+          </div>
+        </TabsContent>
 
-          {/* Diagnostics-style inputs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <SymptomInputPanel
-              symptoms={symptoms}
-              onSymptomsChange={setSymptoms}
-              onStartAnalysis={() => {}}
-              canStartAnalysis={Boolean(patientId || symptoms.trim())}
-              selectedPatient={patientId ? { id: patientId } as any : undefined}
-              onAttachAndAnalyze={async (files, text) => {
-                setAnalyzing(true)
-                try {
-                  const form = new FormData()
-                  form.append("text", text || "")
-                  for (const f of files) form.append("files", f)
-                  const res = await fetch("https://uthsorgo-ai.onrender.com/multimodal/analyze", { method: "POST", body: form })
-                  if (!res.ok) throw new Error(`Analysis failed: ${res.status}`)
-                  const data = await res.json()
-                  setAnalysisResult(data)
-                  // Map findings into assessment/plan suggestions
-                  if (data.findings) setAssessment(prev => prev || data.findings)
-                  if (Array.isArray(data.recommendations) && data.recommendations.length) {
-                    const joined = data.recommendations.join("\n- ")
-                    setPlan(prev => prev ? prev + "\n\nRecommendations:\n- " + joined : "Recommendations:\n- " + joined)
-                  }
-                } finally {
-                  setAnalyzing(false)
-                }
-              }}
-            />
+        <TabsContent value="body" className="mt-4">
+          <div className="space-y-4">
             <EnhancedBodyDiagram
               selectedAreas={selectedAreas}
               onAreaSelect={setSelectedAreas}
               selectedPatient={patientId ? { id: patientId } as any : undefined}
               onAreaDetailsChange={setAreaDetails}
             />
-          </div>
-          <ConsultationNotes language={language} value={hpi} onChange={setHpi} />
-        </div>
-
-        {/* Right Sidebar: Doctor Medications + Rx */}
-        <div className="col-span-3">
-          <div className="sticky top-24 space-y-4">
-            <DoctorMedicationsPanel consultationId={recordId} />
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TestLabManagement language={language} />
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Treatment Plan & Goals</h2>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setPlanModalOpen(true)}>Open Plans</Button>
-            </div>
-          </div>
-
-          {/* Active plan preview */}
-          <div className="rounded-lg border p-3">
-            {loadingPlan ? (
-              <div className="text-sm text-gray-500">Loading plan…</div>
-            ) : activePlan ? (
-              <div className="space-y-1 text-sm">
-                <div className="font-medium">{activePlan.plan_name}</div>
-                <div className="text-gray-600">Status: {activePlan.is_active ? 'Active' : 'Inactive'}</div>
-                {/* Heuristically surface likely goal entries if present */}
-                {Array.isArray(activePlan?.exercise_plan?.goals) && activePlan.exercise_plan.goals.length > 0 && (
-                  <div className="mt-2">
-                    <div className="text-xs font-medium text-gray-700">Goals</div>
-                    <ul className="list-disc pl-5 text-xs text-gray-700">
-                      {activePlan.exercise_plan.goals.slice(0, 5).map((g: any, i: number) => (
-                        <li key={i}>{String(g)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+            {selectedAreas.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedAreas.map((area) => (
+                  <span key={area} className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded">
+                    {area.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                    {areaDetails.painIntensity?.[area] && (
+                      <span className="ml-1 font-semibold">({areaDetails.painIntensity[area]}/10)</span>
+                    )}
+                  </span>
+                ))}
               </div>
-            ) : (
-              <div className="text-sm text-gray-500">No active plan. Create or select one.</div>
             )}
           </div>
+        </TabsContent>
 
-          {/* Builder for quick goal selection during consultation */}
-          <TreatmentPlanBuilder language={language} />
-        </div>
-      </div>
+        <TabsContent value="meds" className="mt-4">
+          <DoctorMedicationsPanel consultationId={recordId} />
+        </TabsContent>
+
+        <TabsContent value="notes" className="mt-4">
+          <ConsultationNotes language={language} value={hpi} onChange={setHpi} />
+        </TabsContent>
+
+        <TabsContent value="treatment" className="mt-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{language === "bn" ? "ট্রিটমেন্ট প্ল্যান ও লক্ষ্য" : "Treatment Plan & Goals"}</h2>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => setPlanModalOpen(true)}>{language === "bn" ? "প্ল্যানস" : "Open Plans"}</Button>
+              </div>
+            </div>
+            <div className="rounded-lg border p-3">
+              {loadingPlan ? (
+                <div className="text-sm text-gray-500">Loading plan…</div>
+              ) : activePlan ? (
+                <div className="space-y-1 text-sm">
+                  <div className="font-medium">{activePlan.plan_name}</div>
+                  <div className="text-gray-600">Status: {activePlan.is_active ? 'Active' : 'Inactive'}</div>
+                  {Array.isArray(activePlan?.exercise_plan?.goals) && activePlan.exercise_plan.goals.length > 0 && (
+                    <div className="mt-2">
+                      <div className="text-xs font-medium text-gray-700">Goals</div>
+                      <ul className="list-disc pl-5 text-xs text-gray-700">
+                        {activePlan.exercise_plan.goals.slice(0, 5).map((g: any, i: number) => (
+                          <li key={i}>{String(g)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-sm text-gray-500">No active plan. Create or select one.</div>
+              )}
+            </div>
+            <TreatmentPlanBuilder language={language} />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="tests" className="mt-4">
+          <TestLabManagement language={language} />
+        </TabsContent>
+      </Tabs>
 
       <HealthPlanModal
         patientId={patientId}

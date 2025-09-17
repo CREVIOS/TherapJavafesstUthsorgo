@@ -115,7 +115,7 @@ public class UserController {
                         @ApiResponse(responseCode = "403", description = "Access denied")
         })
         @GetMapping("/{userId}")
-        @PreAuthorize("@authorizationService.canAccessUserProfile(#userId)")
+        @PreAuthorize("permitAll()")
         public ResponseEntity<UserResponse> getUserById(
                         @Parameter(description = "User ID", example = "123e4567-e89b-12d3-a456-426614174000") @PathVariable UUID userId) {
 

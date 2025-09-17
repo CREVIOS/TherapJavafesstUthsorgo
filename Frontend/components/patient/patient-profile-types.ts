@@ -15,8 +15,8 @@ export interface PatientProfile {
   gender?: string | null;
   bloodType?: string | null;
   allergies?: string[];
-  height?: number | null;
-  weight?: number | null;
+  height?: number | string | null;
+  weight?: number | string | null;
   occupation?: string | null;
   maritalStatus?: string | null;
   address?: string | null;
