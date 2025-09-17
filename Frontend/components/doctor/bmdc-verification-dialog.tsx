@@ -10,7 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { ExternalLink, Loader2, RefreshCcw, Search } from "lucide-react"
+import { ExternalLink, Loader2, RefreshCcw, Search, Copy, Check } from "lucide-react"
+import QRCode from "react-qr-code"
 
 type StartResponse = {
   session_id: string
@@ -39,10 +40,11 @@ type VerifyResponse = {
 
 interface BMDCVerificationDialogProps {
   triggerText?: string
-  apiBase?: string // default http://localhost:8080
+  apiBase?: string // default same-origin /bmdc
+  onVerified?: (payload: { sourceUrl?: string; photoUrl?: string; registrationNo?: string }) => void
 }
 
-export function BMDCVerificationDialog({ triggerText = "Verify BMDC", apiBase = "http://127.0.0.1:8080" }: BMDCVerificationDialogProps) {
+export function BMDCVerificationDialog({ triggerText = "Verify BMDC", apiBase = "/bmdc", onVerified }: BMDCVerificationDialogProps) {
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
 
@@ -56,6 +58,7 @@ export function BMDCVerificationDialog({ triggerText = "Verify BMDC", apiBase = 
 
   const [verifying, setVerifying] = useState(false)
   const [result, setResult] = useState<VerifyResponse | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const imgSrc = useMemo(() => (captchaB64 ? `data:image/jpeg;base64,${captchaB64}` : ""), [captchaB64])
 
@@ -113,6 +116,11 @@ export function BMDCVerificationDialog({ triggerText = "Verify BMDC", apiBase = 
       if (!data.found) {
         toast({ title: "No record found", description: "Try a different Reg. ID or refresh captcha." })
       }
+      if (data.found) {
+        try {
+          onVerified?.({ sourceUrl: data.source_url, photoUrl: data.data?.photo_url, registrationNo: data.data?.registration_no })
+        } catch {}
+      }
     } catch (e: any) {
       toast({ title: "Verification failed", description: e?.message || "" , variant: "destructive" })
     } finally {
@@ -120,12 +128,24 @@ export function BMDCVerificationDialog({ triggerText = "Verify BMDC", apiBase = 
     }
   }, [apiBase, captchaCode, doctorType, regId, sessionId, toast])
 
+  const onCopySource = useCallback(async () => {
+    if (!result?.source_url) return
+    try {
+      await navigator.clipboard.writeText(result.source_url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch (e) {
+      // Fallback: open new tab if copy fails
+      window.open(result.source_url, "_blank", "noopener,noreferrer")
+    }
+  }, [result?.source_url])
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="default">{triggerText}</Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>BMDC Verification</DialogTitle>
         </DialogHeader>
@@ -205,32 +225,54 @@ export function BMDCVerificationDialog({ triggerText = "Verify BMDC", apiBase = 
             </CardHeader>
             <CardContent>
               {result.found && result.data ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
-                  <div className="md:col-span-2 space-y-1 text-sm">
-                    <div><span className="font-medium">Name:</span> {result.data.full_name || "-"}</div>
-                    <div><span className="font-medium">Registration No:</span> {result.data.registration_no || "-"}</div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div><span className="font-medium">Kind:</span> {result.data.kind || "-"}</div>
-                      <div><span className="font-medium">Year:</span> {result.data.reg_year || "-"}</div>
-                      <div><span className="font-medium">Valid Till:</span> {result.data.reg_valid_till || "-"}</div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                  <div className="md:col-span-2 space-y-3 text-sm">
+                    <div className="space-y-1">
+                      <div className="text-xl font-semibold tracking-tight">{result.data.full_name || "-"}</div>
+                      <div className="text-sm text-muted-foreground">Registration No: {result.data.registration_no || "-"}</div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div><span className="font-medium">Blood:</span> {result.data.blood_group || "-"}</div>
-                      <div><span className="font-medium">Card No:</span> {result.data.portable_card_no || "-"}</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="whitespace-normal break-words"><span className="font-medium">Kind:</span> {result.data.kind || "-"}</div>
+                      <div className="whitespace-normal break-words"><span className="font-medium">Year:</span> {result.data.reg_year || "-"}</div>
+                      <div className="whitespace-normal break-words"><span className="font-medium">Valid Till:</span> {result.data.reg_valid_till || "-"}</div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div><span className="font-medium">Father:</span> {result.data.father_name || "-"}</div>
-                      <div><span className="font-medium">Mother:</span> {result.data.mother_name || "-"}</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="whitespace-normal break-words"><span className="font-medium">Blood:</span> {result.data.blood_group || "-"}</div>
+                      <div className="whitespace-normal break-words"><span className="font-medium">Card No:</span> {result.data.portable_card_no || "-"}</div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="whitespace-normal break-words"><span className="font-medium">Father:</span> {result.data.father_name || "-"}</div>
+                      <div className="whitespace-normal break-words"><span className="font-medium">Mother:</span> {result.data.mother_name || "-"}</div>
                     </div>
                     <div><span className="font-medium">Status:</span> {result.data.registration_status || "-"}</div>
                     <div className="text-xs text-muted-foreground">Generated: {result.data.generated_on || "-"}</div>
+
+                    {result.source_url && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <Button variant="outline" asChild>
+                          <a href={result.source_url} target="_blank" rel="noreferrer">
+                            Source <ExternalLink className="w-4 h-4 ml-2" />
+                          </a>
+                        </Button>
+                        <Button type="button" variant="secondary" onClick={onCopySource} className="gap-2">
+                          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                          {copied ? "Copied" : "Copy link"}
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-start justify-center">
-                    {result.data.photo_url ? (
+
+                  <div className="flex flex-col items-center justify-start gap-3">
+                    {/* {result.data.photo_url && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={result.data.photo_url} alt="doctor" className="w-32 h-40 object-cover rounded-md border" />
-                    ) : (
-                      <div className="w-32 h-40 rounded-md border bg-muted" />
+                    )} */}
+
+                    {result.source_url && (
+                      <div className="p-3 rounded-md border bg-white">
+                        <QRCode value={result.source_url} size={112} level="M" />
+                        <div className="text-[10px] text-muted-foreground text-center mt-1">Scan to verify</div>
+                      </div>
                     )}
                   </div>
                 </div>

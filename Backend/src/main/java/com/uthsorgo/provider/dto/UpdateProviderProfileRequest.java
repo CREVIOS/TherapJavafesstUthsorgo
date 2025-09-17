@@ -45,7 +45,10 @@ public class UpdateProviderProfileRequest {
     @Positive(message = "Experience years must be positive")
     @Schema(description = "Years of experience")
     private Integer experienceYears;
-    
+
     @Schema(description = "Professional biography")
     private String bio;
+
+    @Schema(description = "Official verification source URL (e.g., BMDC)")
+    private String sourceUrl;
 }
