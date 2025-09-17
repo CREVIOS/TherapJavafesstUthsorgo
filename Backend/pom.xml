@@ -157,6 +157,13 @@
       <version>${lombok.version}</version>
       <scope>provided</scope>
     </dependency>
+    <!-- AWS SDK v2 for S3 (Supabase S3-compatible uploads) -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <version>2.33.9</version>
+      <scope>compile</scope>
+    </dependency>
   </dependencies>
 
   <dependencyManagement>

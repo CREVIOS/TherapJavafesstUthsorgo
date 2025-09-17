@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -14,6 +14,7 @@ import { format } from "date-fns"
 import { FileUpload } from "@/components/ui/file-upload"
 import { uploadPatientReport, listPatientReports, deletePatientReport, type PatientReport } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
+import { supabase } from "@/lib/supabaseClient"
 
 type ProviderMap = Record<string, { name: string; specialty?: string; avatar?: string; email?: string; location?: string }>
 
@@ -47,6 +48,99 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
   const provider = providerMap[providerId] || { name: 'Consultation' }
   const isCompleted = !!(c.consultationEnd || c.consultation_end)
 
+  // Inline quick uploader state
+  const BACKEND_BASE = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8081/api/v1") as string
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [qIsDragging, setQIsDragging] = useState(false)
+  const [qIsUploading, setQIsUploading] = useState(false)
+  const [qProgress, setQProgress] = useState(0)
+  const [qError, setQError] = useState<string| null>(null)
+  const [qFile, setQFile] = useState<File | null>(null)
+
+  const MAX_SIZE_BYTES = 10 * 1024 * 1024
+  const isAllowedType = (f: File) => f.type.startsWith("image/") || [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ].includes(f.type)
+
+  const resetQuick = () => {
+    setQIsUploading(false)
+    setQProgress(0)
+    setQError(null)
+    setQFile(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  const handleQuickSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    if (f.size > MAX_SIZE_BYTES) { setQError("File too large (max 10MB)"); return }
+    if (!isAllowedType(f)) { setQError("Unsupported file type"); return }
+    setQFile(f)
+    setQError(null)
+    startQuickUpload(f)
+  }
+
+  const handleQuickDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault(); e.stopPropagation(); setQIsDragging(false)
+    const f = e.dataTransfer.files?.[0]
+    if (!f) return
+    if (f.size > MAX_SIZE_BYTES) { setQError("File too large (max 10MB)"); return }
+    if (!isAllowedType(f)) { setQError("Unsupported file type"); return }
+    setQFile(f)
+    setQError(null)
+    startQuickUpload(f)
+  }
+
+  const startQuickUpload = async (f: File) => {
+    try {
+      if (!patientId) throw new Error('Patient ID not available')
+      setQIsUploading(true)
+      setQProgress(0)
+      // Build form data
+      const fd = new FormData()
+      fd.append('file', f)
+      fd.append('consultationId', consultationId)
+      fd.append('title', f.name)
+      // Get token
+      const { data } = await supabase.auth.getSession()
+      const token = data?.session?.access_token
+      // Use XHR for progress
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('POST', `${BACKEND_BASE}/patients/${patientId}/reports`)
+        if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            setQProgress(Math.round((ev.loaded / ev.total) * 100))
+          }
+        }
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const report = JSON.parse(xhr.responseText)
+              setUploadedReports(prev => [report, ...prev])
+            } catch {}
+            resolve()
+          } else {
+            reject(new Error(xhr.responseText || `HTTP ${xhr.status}`))
+          }
+        }
+        xhr.onerror = () => reject(new Error('Network error'))
+        xhr.send(fd)
+      })
+      await loadReports()
+      toast({ title: 'Report uploaded', description: 'Your test report has been uploaded.' })
+    } catch (err: any) {
+      setQError(err?.message || 'Upload failed')
+      toast({ title: 'Upload failed', description: err?.message || 'Please try again.', variant: 'destructive' })
+    } finally {
+      setQIsUploading(false)
+      setTimeout(() => { resetQuick() }, 1000)
+    }
+  }
+
   // Load reports when component mounts
   useEffect(() => {
     if (patientId) {
@@ -72,7 +166,7 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
     }
   }
 
-  const handleFileUpload = async (file: File, title?: string) => {
+  const handleFileUpload = async (file: File, title?: string, testId?: string) => {
     if (!patientId) {
       throw new Error('Patient ID not available')
     }
@@ -81,12 +175,13 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
       const report = await uploadPatientReport(
         patientId,
         file,
-        undefined, // testId - will be set when we have the test ID
+        testId, // testId optional
         consultationId, // consultationId
         title
       )
       
       setUploadedReports(prev => [report, ...prev])
+      try { await loadReports() } catch {}
       
       toast({
         title: "Report uploaded successfully",
@@ -436,6 +531,59 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                 </TabsContent>
 
                 <TabsContent value="reports" className="px-2 space-y-4">
+                  {/* Quick Upload */}
+                  <Card className="p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="text-base font-semibold text-gray-900">Upload a Report</h3>
+                    </div>
+                    <div
+                      className={
+                        "relative border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors " +
+                        (qIsDragging ? "border-blue-400 bg-blue-50/40" : "border-gray-200 hover:border-blue-300")
+                      }
+                      onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(true) }}
+                      onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(true) }}
+                      onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(false) }}
+                      onDrop={handleQuickDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.gif,.bmp,.tiff,.doc,.docx"
+                        className="hidden"
+                        onChange={handleQuickSelect}
+                        disabled={qIsUploading}
+                      />
+                      <div className="flex flex-col items-center gap-2">
+                        <UploadIcon className={qIsDragging ? "w-12 h-12 text-blue-500" : "w-10 h-10 text-gray-400"} />
+                        <div className="text-sm text-gray-700">Drag & Drop to Upload</div>
+                        <div className="text-xs text-gray-500">or click anywhere in this area</div>
+                        <div className="mt-2 flex flex-wrap gap-1 justify-center">
+                          <Badge variant="outline" className="text-xs">PDF</Badge>
+                          <Badge variant="outline" className="text-xs">JPG</Badge>
+                          <Badge variant="outline" className="text-xs">PNG</Badge>
+                          <Badge variant="outline" className="text-xs">GIF</Badge>
+                          <Badge variant="outline" className="text-xs">DOC</Badge>
+                          <Badge variant="outline" className="text-xs">DOCX</Badge>
+                        </div>
+                        {qFile && (
+                          <div className="mt-4 w-full max-w-md text-left">
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                              <div className="text-sm font-medium text-gray-900 break-words">{qFile.name}</div>
+                              <div className="text-xs text-gray-500 mt-0.5">{(qFile.size/1024).toFixed(1)} KB</div>
+                              <div className="mt-2 h-2 w-full bg-gray-200 rounded">
+                                <div className="h-2 bg-blue-600 rounded" style={{ width: `${qProgress}%` }} />
+                              </div>
+                              {qError && <div className="text-xs text-red-600 mt-2 break-words">{qError}</div>}
+                              {qIsUploading && <div className="text-xs text-gray-600 mt-1">Uploading... {qProgress}%</div>}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+
                   {/* Assigned Tests with Upload Functionality */}
                   {((Array.isArray(testsByConsultation[c.id]) && testsByConsultation[c.id].length > 0) || 
                     (Array.isArray(rpcTestsByConsultation[c.id]) && rpcTestsByConsultation[c.id].length > 0)) && (

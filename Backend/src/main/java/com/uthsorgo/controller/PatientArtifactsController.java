@@ -19,12 +19,22 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3Configuration;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import java.net.URI;
 
 /**
  * Patient artifacts controller for tests and reports management.
@@ -38,19 +48,45 @@ public class PatientArtifactsController {
 
     // Simple JDBC access for read-only listing to unblock UI
     private final JdbcTemplate jdbcTemplate;
-    
+
     @Value("${uthsorgo.supabase.url}")
     private String supabaseUrl;
-    
+
     @Value("${file.upload-dir:./uploads}")
     private String uploadDir;
+
+    @Value("${uthsorgo.jwt.secret}")
+    private String signingSecret;
+
+    @Value("${uthsorgo.amazonS3.access-key}")
+    private String s3AccessKey;
+    @Value("${uthsorgo.amazonS3.secret-key}")
+    private String s3SecretKey;
+    @Value("${uthsorgo.amazonS3.region}")
+    private String s3Region;
+    @Value("${uthsorgo.amazonS3.bucket}")
+    private String s3Bucket;
+    @Value("${uthsorgo.amazonS3.endpoint}")
+    private String s3Endpoint;
+
+    private S3Client buildS3Client() {
+        S3Configuration s3conf = S3Configuration.builder()
+                .pathStyleAccessEnabled(true)
+                .build();
+        return S3Client.builder()
+                .credentialsProvider(
+                        StaticCredentialsProvider.create(AwsBasicCredentials.create(s3AccessKey, s3SecretKey)))
+                .endpointOverride(URI.create(s3Endpoint))
+                .region(Region.of(s3Region))
+                .serviceConfiguration(s3conf)
+                .build();
+    }
 
     @GetMapping("/tests")
     @PreAuthorize("permitAll()")
     @Operation(summary = "List tests for a patient")
     public ResponseEntity<List<PatientTestDTO>> listTests(@PathVariable UUID patientId) {
-        String sql =
-                "SELECT t.id, t.patient_id, t.provider_id, t.appointment_id, t.consultation_id, " +
+        String sql = "SELECT t.id, t.patient_id, t.provider_id, t.appointment_id, t.consultation_id, " +
                 "       t.test_category_id, c.name AS test_name, c.test_code, c.sample_type, " +
                 "       t.result_summary, t.abnormal_flags, t.created_at, t.updated_at " +
                 "  FROM patient_tests t " +
@@ -74,8 +110,7 @@ public class PatientArtifactsController {
                         rs.getString("result_summary"),
                         rs.getObject("abnormal_flags"),
                         rs.getTimestamp("created_at") != null ? rs.getTimestamp("created_at").toInstant() : null,
-                        rs.getTimestamp("updated_at") != null ? rs.getTimestamp("updated_at").toInstant() : null
-                );
+                        rs.getTimestamp("updated_at") != null ? rs.getTimestamp("updated_at").toInstant() : null);
             }
         };
 
@@ -87,10 +122,9 @@ public class PatientArtifactsController {
     @PreAuthorize("permitAll()")
     @Operation(summary = "List reports for a patient")
     public ResponseEntity<List<PatientReportDTO>> listReports(@PathVariable UUID patientId) {
-        String sql =
-                "SELECT id, patient_id, uploaded_by, related_test_id, related_consultation_id, " +
+        String sql = "SELECT id, patient_id, related_test_id, related_consultation_id, " +
                 "       report_type::text AS report_type, title, file_url, file_name, file_type, " +
-                "       file_size_bytes, checksum_sha256, tags, created_at, updated_at " +
+                "       file_size_bytes, checksum_sha256, tags, created_at, updated_at, storage_path " +
                 "  FROM patient_reports " +
                 " WHERE patient_id = ? " +
                 " ORDER BY created_at DESC NULLS LAST";
@@ -101,7 +135,6 @@ public class PatientArtifactsController {
                 return new PatientReportDTO(
                         (UUID) rs.getObject("id"),
                         (UUID) rs.getObject("patient_id"),
-                        (UUID) rs.getObject("uploaded_by"),
                         (UUID) rs.getObject("related_test_id"),
                         (UUID) rs.getObject("related_consultation_id"),
                         rs.getString("report_type"),
@@ -113,8 +146,8 @@ public class PatientArtifactsController {
                         rs.getString("checksum_sha256"),
                         rs.getArray("tags") != null ? (String[]) rs.getArray("tags").getArray() : null,
                         rs.getTimestamp("created_at") != null ? rs.getTimestamp("created_at").toInstant() : null,
-                        rs.getTimestamp("updated_at") != null ? rs.getTimestamp("updated_at").toInstant() : null
-                );
+                        rs.getTimestamp("updated_at") != null ? rs.getTimestamp("updated_at").toInstant() : null,
+                        rs.getString("storage_path"));
             }
         };
 
@@ -126,7 +159,8 @@ public class PatientArtifactsController {
     @PreAuthorize("permitAll()")
     @Operation(summary = "List test information per consultation via RPC")
     public ResponseEntity<List<ConsultationTestInfoDTO>> listConsultationTestsViaRpc(@PathVariable UUID patientId) {
-        String sql = "SELECT consultation_id, test_id, test_name, test_code, test_description, result_summary, abnormal_flags " +
+        String sql = "SELECT consultation_id, test_id, test_name, test_code, test_description, result_summary, abnormal_flags "
+                +
                 "FROM get_patient_consultation_tests(?)";
 
         RowMapper<ConsultationTestInfoDTO> mapper = new RowMapper<ConsultationTestInfoDTO>() {
@@ -151,8 +185,7 @@ public class PatientArtifactsController {
                         testCode,
                         testDescription,
                         resultSummary,
-                        abnormalFlags
-                );
+                        abnormalFlags);
             }
         };
 
@@ -169,75 +202,85 @@ public class PatientArtifactsController {
             @RequestParam(value = "testId", required = false) UUID testId,
             @RequestParam(value = "consultationId", required = false) UUID consultationId,
             @RequestParam(value = "title", required = false) String title) {
-        
+
         try {
             // Validate file
             if (file.isEmpty()) {
                 return ResponseEntity.badRequest().build();
             }
-            
+
             // Check file size (max 10MB)
             if (file.getSize() > 10 * 1024 * 1024) {
                 return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
             }
-            
+
             // Validate file type
             String contentType = file.getContentType();
-            if (contentType == null || (!contentType.startsWith("image/") && 
-                !contentType.equals("application/pdf") && 
-                !contentType.equals("application/msword") &&
-                !contentType.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))) {
+            if (contentType == null || (!contentType.startsWith("image/") &&
+                    !contentType.equals("application/pdf") &&
+                    !contentType.equals("application/msword") &&
+                    !contentType.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))) {
                 return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
             }
-            
+
             // Create upload directory if it doesn't exist
             Path uploadPath = Paths.get(uploadDir, "reports", patientId.toString());
             Files.createDirectories(uploadPath);
-            
+
             // Generate unique filename
             String originalFilename = file.getOriginalFilename();
-            String fileExtension = originalFilename != null && originalFilename.contains(".") 
-                ? originalFilename.substring(originalFilename.lastIndexOf(".")) 
-                : "";
+            String fileExtension = originalFilename != null && originalFilename.contains(".")
+                    ? originalFilename.substring(originalFilename.lastIndexOf("."))
+                    : "";
             String filename = UUID.randomUUID().toString() + fileExtension;
             Path filePath = uploadPath.resolve(filename);
-            
+
             // Save file
             Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-            
+
             // Calculate file hash
             String checksum = calculateSHA256(filePath);
-            
-            // Generate public URL (assuming files are served from a static endpoint)
-            String fileUrl = supabaseUrl + "/storage/v1/object/public/reports/" + patientId + "/" + filename;
-            
+
+            // Upload to Supabase S3-compatible storage
+            String storagePath = patientId + "/" + filename;
+            try (var input = file.getInputStream()) {
+                S3Client s3 = buildS3Client();
+                PutObjectRequest put = PutObjectRequest.builder()
+                        .bucket(s3Bucket)
+                        .key(storagePath)
+                        .contentType(file.getContentType())
+                        .build();
+                s3.putObject(put, RequestBody.fromInputStream(input, file.getSize()));
+            }
+            // Public URL to Supabase Storage bucket "reports"
+            String fileUrl = supabaseUrl + "/storage/v1/object/public/" + s3Bucket + "/" + storagePath;
+
             // Save to database
             UUID reportId = UUID.randomUUID();
-            String sql = "INSERT INTO patient_reports (id, patient_id, uploaded_by, related_test_id, related_consultation_id, " +
-                        "report_type, title, file_url, file_name, file_type, file_size_bytes, " +
-                        "checksum_sha256, tags, created_at, updated_at) " +
-                        "VALUES (?, ?, ?, ?, ?, ?::report_type, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())";
-            
-            jdbcTemplate.update(sql, 
-                reportId, patientId, null, testId, consultationId,
-                "DOCUMENT", title != null ? title : originalFilename, fileUrl, originalFilename,
-                file.getContentType(), file.getSize(), checksum, null);
-            
+            String sql = "INSERT INTO patient_reports (id, patient_id, related_test_id, related_consultation_id, " +
+                    "report_type, title, file_url, file_name, file_type, file_size_bytes, " +
+                    "checksum_sha256, tags, created_at, updated_at, storage_path) " +
+                    "VALUES (?, ?, ?, ?, ?::public.report_type, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)";
+
+            jdbcTemplate.update(sql,
+                    reportId, patientId, testId, consultationId,
+                    "DOCUMENT", title != null ? title : originalFilename, fileUrl, originalFilename,
+                    file.getContentType(), file.getSize(), checksum, null, storagePath);
+
             // Return the created report
             PatientReportDTO report = new PatientReportDTO(
-                reportId, patientId, null, testId, consultationId,
-                "DOCUMENT", title != null ? title : originalFilename, fileUrl, originalFilename,
-                file.getContentType(), file.getSize(), checksum, null,
-                Instant.now(), Instant.now()
-            );
-            
+                    reportId, patientId, testId, consultationId,
+                    "DOCUMENT", title != null ? title : originalFilename, fileUrl, originalFilename,
+                    file.getContentType(), file.getSize(), checksum, null,
+                    Instant.now(), Instant.now(), storagePath);
+
             return ResponseEntity.status(HttpStatus.CREATED).body(report);
-            
+
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-    
+
     @DeleteMapping("/reports/{reportId}")
     @PreAuthorize("hasAnyRole('PATIENT', 'PROVIDER', 'ADMIN')")
     @Operation(summary = "Delete a test report")
@@ -246,64 +289,63 @@ public class PatientArtifactsController {
             // Get report details first
             String selectSql = "SELECT file_url FROM patient_reports WHERE id = ? AND patient_id = ?";
             String fileUrl = jdbcTemplate.queryForObject(selectSql, String.class, reportId, patientId);
-            
+
             if (fileUrl == null) {
                 return ResponseEntity.notFound().build();
             }
-            
+
             // Extract filename from URL and delete file
             String filename = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
             Path filePath = Paths.get(uploadDir, "reports", patientId.toString(), filename);
             Files.deleteIfExists(filePath);
-            
+
             // Delete from database
             String deleteSql = "DELETE FROM patient_reports WHERE id = ? AND patient_id = ?";
             int deleted = jdbcTemplate.update(deleteSql, reportId, patientId);
-            
+
             if (deleted > 0) {
                 return ResponseEntity.noContent().build();
             } else {
                 return ResponseEntity.notFound().build();
             }
-            
+
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-    
+
     @GetMapping("/reports/{reportId}")
     @PreAuthorize("hasAnyRole('PATIENT', 'PROVIDER', 'ADMIN')")
     @Operation(summary = "Get a specific report")
     public ResponseEntity<PatientReportDTO> getReport(@PathVariable UUID patientId, @PathVariable UUID reportId) {
-        String sql = "SELECT id, patient_id, uploaded_by, related_test_id, related_consultation_id, " +
-                    "report_type::text AS report_type, title, file_url, file_name, file_type, " +
-                    "file_size_bytes, checksum_sha256, tags, created_at, updated_at " +
-                    "FROM patient_reports " +
-                    "WHERE id = ? AND patient_id = ?";
-        
+        String sql = "SELECT id, patient_id, related_test_id, related_consultation_id, " +
+                "report_type::text AS report_type, title, file_url, file_name, file_type, " +
+                "file_size_bytes, checksum_sha256, tags, created_at, updated_at, storage_path " +
+                "FROM patient_reports " +
+                "WHERE id = ? AND patient_id = ?";
+
         RowMapper<PatientReportDTO> mapper = new RowMapper<PatientReportDTO>() {
             @Override
             public PatientReportDTO mapRow(ResultSet rs, int rowNum) throws SQLException {
                 return new PatientReportDTO(
-                    (UUID) rs.getObject("id"),
-                    (UUID) rs.getObject("patient_id"),
-                    (UUID) rs.getObject("uploaded_by"),
-                    (UUID) rs.getObject("related_test_id"),
-                    (UUID) rs.getObject("related_consultation_id"),
-                    rs.getString("report_type"),
-                    rs.getString("title"),
-                    rs.getString("file_url"),
-                    rs.getString("file_name"),
-                    rs.getString("file_type"),
-                    rs.getObject("file_size_bytes") != null ? rs.getLong("file_size_bytes") : null,
-                    rs.getString("checksum_sha256"),
-                    rs.getArray("tags") != null ? (String[]) rs.getArray("tags").getArray() : null,
-                    rs.getTimestamp("created_at") != null ? rs.getTimestamp("created_at").toInstant() : null,
-                    rs.getTimestamp("updated_at") != null ? rs.getTimestamp("updated_at").toInstant() : null
-                );
+                        (UUID) rs.getObject("id"),
+                        (UUID) rs.getObject("patient_id"),
+                        (UUID) rs.getObject("related_test_id"),
+                        (UUID) rs.getObject("related_consultation_id"),
+                        rs.getString("report_type"),
+                        rs.getString("title"),
+                        rs.getString("file_url"),
+                        rs.getString("file_name"),
+                        rs.getString("file_type"),
+                        rs.getObject("file_size_bytes") != null ? rs.getLong("file_size_bytes") : null,
+                        rs.getString("checksum_sha256"),
+                        rs.getArray("tags") != null ? (String[]) rs.getArray("tags").getArray() : null,
+                        rs.getTimestamp("created_at") != null ? rs.getTimestamp("created_at").toInstant() : null,
+                        rs.getTimestamp("updated_at") != null ? rs.getTimestamp("updated_at").toInstant() : null,
+                        rs.getString("storage_path"));
             }
         };
-        
+
         try {
             PatientReportDTO report = jdbcTemplate.queryForObject(sql, mapper, reportId, patientId);
             return ResponseEntity.ok(report);
@@ -311,13 +353,89 @@ public class PatientArtifactsController {
             return ResponseEntity.notFound().build();
         }
     }
-    
+
+    @GetMapping("/reports/file/{filename}")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Download a report file by filename")
+    public ResponseEntity<?> downloadReportFile(
+            @PathVariable UUID patientId,
+            @PathVariable String filename,
+            @RequestParam(value = "exp", required = false) Long exp,
+            @RequestParam(value = "sig", required = false) String sig) {
+        try {
+            // Require a valid signature for public access
+            if (exp == null || sig == null || !verifySignature(patientId, filename, exp, sig)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access denied");
+            }
+            if (Instant.now().getEpochSecond() > exp) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Link expired");
+            }
+            Path filePath = Paths.get(uploadDir, "reports", patientId.toString(), filename);
+            // For compatibility: if local file exists, serve it; otherwise advise using
+            // storage URL
+            if (!Files.exists(filePath)) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("File not found on server. Use storage URL.");
+            }
+
+            String contentType;
+            try {
+                contentType = Files.probeContentType(filePath);
+            } catch (IOException e) {
+                contentType = "application/octet-stream";
+            }
+
+            // Try to find original title for nicer download name
+            String selectSql = "SELECT file_name FROM patient_reports WHERE file_url LIKE ? AND patient_id = ? LIMIT 1";
+            String originalName;
+            try {
+                originalName = jdbcTemplate.queryForObject(selectSql, String.class, "%" + filename, patientId);
+            } catch (Exception ex) {
+                originalName = filename;
+            }
+
+            return ResponseEntity.ok()
+                    .header("Content-Disposition", "inline; filename=\"" + originalName + "\"")
+                    .header("Content-Type", contentType)
+                    .body(Files.readAllBytes(filePath));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @GetMapping("/reports/{reportId}/signed-url")
+    @PreAuthorize("hasAnyRole('PATIENT', 'PROVIDER', 'ADMIN')")
+    @Operation(summary = "Create a signed URL to download a report by ID")
+    public ResponseEntity<?> createSignedUrl(
+            @PathVariable UUID patientId,
+            @PathVariable UUID reportId) {
+        try {
+            String sql = "SELECT storage_path FROM patient_reports WHERE id = ? AND patient_id = ?";
+            String storagePath;
+            try {
+                storagePath = jdbcTemplate.queryForObject(sql, String.class, reportId, patientId);
+            } catch (Exception ex) {
+                return ResponseEntity.notFound().build();
+            }
+            if (storagePath == null || !storagePath.contains("/")) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Invalid storage path");
+            }
+            String filename = storagePath.substring(storagePath.lastIndexOf('/') + 1);
+            long exp = Instant.now().getEpochSecond() + 300; // 5 minutes
+            String sig = generateSignature(patientId, filename, exp);
+            String urlPath = "/api/v1/patients/" + patientId + "/reports/file/" + filename + "?exp=" + exp + "&sig="
+                    + sig;
+            return ResponseEntity.ok(Collections.singletonMap("urlPath", urlPath));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
     private String calculateSHA256(Path filePath) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] fileBytes = Files.readAllBytes(filePath);
             byte[] hash = digest.digest(fileBytes);
-            
+
             StringBuilder hexString = new StringBuilder();
             for (byte b : hash) {
                 String hex = Integer.toHexString(0xff & b);
@@ -330,6 +448,41 @@ public class PatientArtifactsController {
         } catch (NoSuchAlgorithmException e) {
             throw new IOException("SHA-256 algorithm not available", e);
         }
+    }
+
+    private String generateSignature(UUID patientId, String filename, long exp) throws Exception {
+        String data = patientId.toString() + ":" + filename + ":" + exp;
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(signingSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        byte[] raw = mac.doFinal(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return bytesToHex(raw);
+    }
+
+    private boolean verifySignature(UUID patientId, String filename, long exp, String sig) {
+        try {
+            String expected = generateSignature(patientId, filename, exp);
+            return constantTimeEquals(expected, sig);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean constantTimeEquals(String a, String b) {
+        if (a == null || b == null || a.length() != b.length())
+            return false;
+        int result = 0;
+        for (int i = 0; i < a.length(); i++) {
+            result |= a.charAt(i) ^ b.charAt(i);
+        }
+        return result == 0;
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
     }
 
     public record PatientTestDTO(
@@ -345,13 +498,12 @@ public class PatientArtifactsController {
             String resultSummary,
             Object abnormalFlags,
             Instant createdAt,
-            Instant updatedAt
-    ) {}
+            Instant updatedAt) {
+    }
 
     public record PatientReportDTO(
             UUID id,
             UUID patientId,
-            UUID uploadedBy,
             UUID relatedTestId,
             UUID relatedConsultationId,
             String reportType,
@@ -363,8 +515,9 @@ public class PatientArtifactsController {
             String checksumSha256,
             String[] tags,
             Instant createdAt,
-            Instant updatedAt
-    ) {}
+            Instant updatedAt,
+            String storagePath) {
+    }
 
     public record ConsultationTestInfoDTO(
             UUID consultationId,
@@ -373,6 +526,6 @@ public class PatientArtifactsController {
             String testCode,
             String testDescription,
             String resultSummary,
-            Object abnormalFlags
-    ) {}
+            Object abnormalFlags) {
+    }
 }

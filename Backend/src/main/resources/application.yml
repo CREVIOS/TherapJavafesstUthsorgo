@@ -130,7 +130,13 @@ uthsorgo:
     customer-secret: ${AGORA_CUSTOMER_SECRET:}
     stt-base-url: ${AGORA_STT_BASE_URL:https://api.agora.io}
   
-  
+  amazonS3:
+    access-key: ${AMAZON_S3_ACCESS_KEY:f916a32d832a024d0e4be4bf5e5a6896}
+    secret-key: ${AMAZON_S3_SECRET_KEY:c97bc7785bb6a5392b865b431b72e7bc9dd611db0b335bcfee5d53eba38ea41f}
+    region: ${AMAZON_S3_REGION:ap-south-1}
+    bucket: ${AMAZON_S3_BUCKET:reports}
+    endpoint: ${AMAZON_S3_ENDPOINT:https://hfebwznqmyktkpzmufnn.storage.supabase.co/storage/v1/s3}
+
   api:
     rate-limit:
       enabled: true
@@ -197,3 +203,4 @@ logging:
   level:
     root: WARN
     com.uthsorgo: INFO
+

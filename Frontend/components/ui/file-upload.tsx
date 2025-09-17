@@ -12,7 +12,7 @@ import { Upload, FileText, Image, X, CheckCircle, AlertCircle, File } from "luci
 import { cn } from "@/lib/utils"
 
 interface FileUploadProps {
-  onUpload: (file: File, title?: string) => Promise<void>
+  onUpload: (file: File, title?: string, testId?: string) => Promise<void>
   testName: string
   testId?: string
   disabled?: boolean
@@ -27,15 +27,60 @@ export function FileUpload({ onUpload, testName, testId, disabled = false, class
   const [uploadStatus, setUploadStatus] = useState<"idle" | "success" | "error">("idle")
   const [errorMessage, setErrorMessage] = useState("")
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [isDragging, setIsDragging] = useState(false)
+
+  const MAX_SIZE_BYTES = 10 * 1024 * 1024
+  const ALLOWED_TYPES = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ]
+
+  const isAllowedType = (file: File) => {
+    if (file.type.startsWith("image/")) return true
+    return ALLOWED_TYPES.includes(file.type)
+  }
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0]
     if (selectedFile) {
+      if (selectedFile.size > MAX_SIZE_BYTES) {
+        setErrorMessage("File too large (max 10MB)")
+        setUploadStatus("error")
+        return
+      }
+      if (!isAllowedType(selectedFile)) {
+        setErrorMessage("Unsupported file type. Use image, PDF or Word document.")
+        setUploadStatus("error")
+        return
+      }
       setFile(selectedFile)
-      setTitle(selectedFile.name.replace(/\.[^/.]+$/, "")) // Remove extension for title
+      setTitle(selectedFile.name.replace(/\.[^/.]+$/, ""))
       setUploadStatus("idle")
       setErrorMessage("")
     }
+  }
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDragging(false)
+    const dropped = event.dataTransfer.files?.[0]
+    if (!dropped) return
+    if (dropped.size > MAX_SIZE_BYTES) {
+      setErrorMessage("File too large (max 10MB)")
+      setUploadStatus("error")
+      return
+    }
+    if (!isAllowedType(dropped)) {
+      setErrorMessage("Unsupported file type. Use image, PDF or Word document.")
+      setUploadStatus("error")
+      return
+    }
+    setFile(dropped)
+    setTitle(dropped.name.replace(/\.[^/.]+$/, ""))
+    setUploadStatus("idle")
+    setErrorMessage("")
   }
 
   const handleUpload = async () => {
@@ -46,7 +91,7 @@ export function FileUpload({ onUpload, testName, testId, disabled = false, class
     setErrorMessage("")
 
     try {
-      await onUpload(file, title || file.name)
+      await onUpload(file, title || file.name, testId)
       setUploadStatus("success")
       setTimeout(() => {
         setIsOpen(false)
@@ -138,27 +183,39 @@ export function FileUpload({ onUpload, testName, testId, disabled = false, class
         
         <div className="space-y-6 py-4">
           {/* File Selection Section */}
-          <Card className="border-dashed border-2 border-gray-200 hover:border-blue-300 transition-colors">
-            <CardContent className="p-6">
+          <Card className={cn(
+            "border-dashed border-2 transition-colors",
+            isDragging ? "border-blue-400 bg-blue-50/40" : "border-gray-200 hover:border-blue-300"
+          )}>
+            <CardContent 
+              className="p-6"
+              onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true) }}
+              onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true) }}
+              onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false) }}
+              onDrop={handleDrop}
+            >
               <div className="space-y-4">
                 <div className="text-center">
-                  <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">Select File</h3>
-                  <p className="text-sm text-gray-500 mb-4">
-                    Choose a file to upload for your test report
-                  </p>
+                  <Upload className={cn("mx-auto mb-3", isDragging ? "w-14 h-14 text-blue-500" : "w-12 h-12 text-gray-400")} />
+                  <h3 className="text-lg font-medium text-gray-900 mb-1">Drag & Drop to Upload</h3>
+                  <p className="text-sm text-gray-500 mb-4">or click to browse from your device</p>
                 </div>
                 
                 <div className="space-y-3">
-                  <Input
-                    ref={fileInputRef}
-                    id="file-upload"
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.gif,.bmp,.tiff,.doc,.docx"
-                    onChange={handleFileSelect}
-                    className="file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                    disabled={isUploading}
-                  />
+                  <div
+                    className="relative"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Input
+                      ref={fileInputRef}
+                      id="file-upload"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.gif,.bmp,.tiff,.doc,.docx"
+                      onChange={handleFileSelect}
+                      className="cursor-pointer file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                      disabled={isUploading}
+                    />
+                  </div>
                   
                   <div className="flex flex-wrap gap-2 justify-center">
                     <Badge variant="outline" className="text-xs">PDF</Badge>
