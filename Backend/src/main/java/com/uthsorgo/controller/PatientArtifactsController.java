@@ -193,6 +193,85 @@ public class PatientArtifactsController {
         return ResponseEntity.ok(rows);
     }
 
+    @GetMapping("/consultation-medications")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "List medication information per consultation via RPC")
+    public ResponseEntity<List<ConsultationMedicationInfoDTO>> listConsultationMedicationsViaRpc(@PathVariable UUID patientId) {
+        String sql = "SELECT consultation_id, medication_name, dosage, frequency " +
+                "FROM get_patient_consultation_medications(?)";
+
+        RowMapper<ConsultationMedicationInfoDTO> mapper = new RowMapper<ConsultationMedicationInfoDTO>() {
+            @Override
+            public ConsultationMedicationInfoDTO mapRow(ResultSet rs, int rowNum) throws SQLException {
+                return new ConsultationMedicationInfoDTO(
+                        (UUID) rs.getObject("consultation_id"),
+                        rs.getString("medication_name"),
+                        rs.getString("dosage"),
+                        rs.getString("frequency"));
+            }
+        };
+
+        List<ConsultationMedicationInfoDTO> rows = jdbcTemplate.query(sql, mapper, patientId);
+        return ResponseEntity.ok(rows);
+    }
+
+    @GetMapping("/consultations/{consultationId}/tests")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "List tests for a patient and consultation (direct SQL)")
+    public ResponseEntity<List<ConsultationTestInfoDTO>> listConsultationTestsForPatient(
+            @PathVariable UUID patientId,
+            @PathVariable UUID consultationId) {
+        String sql = "SELECT t.consultation_id, t.id AS test_id, c.name AS test_name, c.test_code, c.description AS test_description, " +
+                "       t.result_summary, t.abnormal_flags " +
+                "  FROM patient_tests t " +
+                "  LEFT JOIN test_categories c ON t.test_category_id = c.id " +
+                " WHERE t.patient_id = ? AND t.consultation_id = ? " +
+                " ORDER BY t.created_at DESC NULLS LAST";
+
+        RowMapper<ConsultationTestInfoDTO> mapper = new RowMapper<ConsultationTestInfoDTO>() {
+            @Override
+            public ConsultationTestInfoDTO mapRow(ResultSet rs, int rowNum) throws SQLException {
+                return new ConsultationTestInfoDTO(
+                        (UUID) rs.getObject("consultation_id"),
+                        (UUID) rs.getObject("test_id"),
+                        rs.getString("test_name"),
+                        rs.getString("test_code"),
+                        rs.getString("test_description"),
+                        rs.getString("result_summary"),
+                        rs.getObject("abnormal_flags"));
+            }
+        };
+
+        List<ConsultationTestInfoDTO> rows = jdbcTemplate.query(sql, mapper, patientId, consultationId);
+        return ResponseEntity.ok(rows);
+    }
+
+    @GetMapping("/consultations/{consultationId}/medications")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "List medications for a patient and consultation (direct SQL)")
+    public ResponseEntity<List<ConsultationMedicationInfoDTO>> listConsultationMedicationsForPatient(
+            @PathVariable UUID patientId,
+            @PathVariable UUID consultationId) {
+        String sql = "SELECT consultation_id, medication_name, dosage, frequency " +
+                "  FROM patient_medications " +
+                " WHERE patient_id = ? AND consultation_id = ? " +
+                " ORDER BY created_at DESC NULLS LAST";
+
+        RowMapper<ConsultationMedicationInfoDTO> mapper = new RowMapper<ConsultationMedicationInfoDTO>() {
+            @Override
+            public ConsultationMedicationInfoDTO mapRow(ResultSet rs, int rowNum) throws SQLException {
+                return new ConsultationMedicationInfoDTO(
+                        (UUID) rs.getObject("consultation_id"),
+                        rs.getString("medication_name"),
+                        rs.getString("dosage"),
+                        rs.getString("frequency"));
+            }
+        };
+
+        List<ConsultationMedicationInfoDTO> rows = jdbcTemplate.query(sql, mapper, patientId, consultationId);
+        return ResponseEntity.ok(rows);
+    }
+
     @PostMapping("/reports")
     @PreAuthorize("hasAnyRole('PATIENT', 'PROVIDER', 'ADMIN')")
     @Operation(summary = "Upload a test report file")
@@ -527,5 +606,12 @@ public class PatientArtifactsController {
             String testDescription,
             String resultSummary,
             Object abnormalFlags) {
+    }
+
+    public record ConsultationMedicationInfoDTO(
+            UUID consultationId,
+            String medicationName,
+            String dosage,
+            String frequency) {
     }
 }

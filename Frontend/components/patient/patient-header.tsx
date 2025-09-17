@@ -1,7 +1,6 @@
 "use client"
 
-import { useState } from "react"
-import { Bell, User, LogOut, FileText, Settings as SettingsIcon, Search } from "lucide-react"
+import { Bell, User, LogOut, FileText, Settings as SettingsIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -18,7 +17,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
-import { Input } from "@/components/ui/input"
+ 
 
 interface PatientHeaderProps {
   children?: React.ReactNode
@@ -27,7 +26,6 @@ interface PatientHeaderProps {
 export function PatientHeader({ children }: PatientHeaderProps) {
   const { state, logout } = useAuth()
   const isMobile = useIsMobile()
-  const [isSearchFocused, setIsSearchFocused] = useState(false)
 
   return (
     <header className={cn(
@@ -40,30 +38,7 @@ export function PatientHeader({ children }: PatientHeaderProps) {
           {children}
         </div>
 
-        <div className="flex-1 flex items-center justify-center px-2 sm:px-4 md:px-6">
-          {state.user?.role !== "doctor" && (
-            <div
-              className={cn(
-                "w-full relative",
-                isMobile ? "max-w-[200px] sm:max-w-xs" : "max-w-md"
-              )}
-            >
-              <Search
-                className={cn(
-                  "absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transition-colors",
-                  isSearchFocused ? "text-blue-500" : "text-slate-400"
-                )}
-              />
-              <Input
-                type="search"
-                placeholder="Search health records"
-                className="pl-9 h-9 bg-white/80 backdrop-blur border-slate-200 focus-visible:ring-blue-500"
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setIsSearchFocused(false)}
-              />
-            </div>
-          )}
-        </div>
+        <div className="flex-1 flex items-center justify-center px-2 sm:px-4 md:px-6"></div>
 
         <div className="flex items-center gap-2 sm:gap-4">
           <TooltipProvider>
