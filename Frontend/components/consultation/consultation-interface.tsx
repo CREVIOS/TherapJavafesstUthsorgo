@@ -14,7 +14,7 @@ import { Globe, AlertTriangle, Mic, MicOff, Camera, CameraOff, PhoneOff, Video, 
 import { useSearchParams } from "next/navigation"
 import { AgoraCall } from "./agora-call"
 import { useAuth } from "@/contexts/auth-context"
-import { apiGet, getConsultationRecordByAppointment, createConsultationRecord, updateConsultationRecord, getCompleteConsultationByAppointment, listHealthPlans } from "@/lib/api"
+import { apiGet, getConsultationRecordByAppointment, createConsultationRecord, updateConsultationRecord, getCompleteConsultationByAppointment, listHealthPlans, setConsultationStart, setConsultationEnd, updateConsultationFollowUp } from "@/lib/api"
 import { DoctorMedicationsPanel } from "./doctor-medications-panel"
 import { useToast } from "@/hooks/use-toast"
 import { SymptomInputPanel } from "@/components/diagnostics/symptom-input-panel"
@@ -23,6 +23,11 @@ import { PrescriptionPrintButton } from "./prescription-pdf"
 import { transformConsultationToPrescription, validatePrescriptionData } from "@/lib/prescription-helpers"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
 
 
 export function ConsultationInterface() {
@@ -50,6 +55,12 @@ export function ConsultationInterface() {
   const [vitals, setVitals] = useState<Record<string, any>>({})
   const [analysisResult, setAnalysisResult] = useState<any | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
+  const [providerNotes, setProviderNotes] = useState("")
+  const [followUpRequired, setFollowUpRequired] = useState(false)
+  const [followUpInstructions, setFollowUpInstructions] = useState("")
+  const [nextAppointmentDate, setNextAppointmentDate] = useState<string>("")
+  const [consultationStart, setConsultationStartState] = useState<string>("")
+  const [consultationEnd, setConsultationEndState] = useState<string>("")
 
   // Health plan modal & active plan preview
   const [planModalOpen, setPlanModalOpen] = useState(false)
@@ -84,6 +95,12 @@ export function ConsultationInterface() {
           setPlan(existing.plan || "")
           setPrescription(existing.prescription || "")
           setVitals(existing.vitalSigns || {})
+          setProviderNotes((existing as any).providerNotes || "")
+          setFollowUpRequired(Boolean((existing as any).followUpRequired))
+          setFollowUpInstructions((existing as any).followUpInstructions || "")
+          setNextAppointmentDate((existing as any).nextAppointmentRecommended || "")
+          setConsultationStartState((existing as any).consultationStart || "")
+          setConsultationEndState((existing as any).consultationEnd || "")
           const dr = (existing.diagnosticResults || {}) as any
           if (dr.selectedAreas) setSelectedAreas(dr.selectedAreas)
           if (dr.areaSymptoms || dr.painIntensity) setAreaDetails({
@@ -287,6 +304,10 @@ export function ConsultationInterface() {
       prescription: prescription || undefined,
       vitalSigns: Object.keys(vitals).length ? vitals : undefined,
       diagnosticResults: selectedAreas.length ? { selectedAreas, areaSymptoms: areaDetails.areaSymptoms, painIntensity: areaDetails.painIntensity } : undefined,
+      providerNotes: providerNotes || undefined,
+      followUpRequired: followUpRequired || undefined,
+      followUpInstructions: followUpInstructions || undefined,
+      nextAppointmentRecommended: nextAppointmentDate || undefined,
     }
 
     try {
@@ -353,6 +374,10 @@ export function ConsultationInterface() {
                   prescription: prescription || undefined,
                   vitalSigns: Object.keys(vitals).length ? vitals : undefined,
                   diagnosticResults: selectedAreas.length ? { selectedAreas, areaSymptoms: areaDetails.areaSymptoms, painIntensity: areaDetails.painIntensity } : undefined,
+                  providerNotes: providerNotes || undefined,
+                  followUpRequired: followUpRequired || undefined,
+                  followUpInstructions: followUpInstructions || undefined,
+                  nextAppointmentRecommended: nextAppointmentDate || undefined,
                 }
                 if (!recordId) {
                   const created = await createConsultationRecord(payload)
@@ -507,7 +532,18 @@ export function ConsultationInterface() {
                   <Button
                     size="icon"
                     disabled={!callReady}
-                    onClick={async () => { try { await (callRef as any).current?.join(); setJoined(true) } catch {} }}
+                    onClick={async () => {
+                      try {
+                        await (callRef as any).current?.join()
+                        setJoined(true)
+                        // If we have a recordId, mark start
+                        if (!recordId) { await saveConsultationRecord() }
+                        const id = recordId || (await getConsultationRecordByAppointment(appointmentId))?.id
+                        if (id) {
+                          try { await setConsultationStart(id, new Date().toISOString()); setConsultationStartState(new Date().toISOString()) } catch {}
+                        }
+                      } catch {}
+                    }}
                     className="bg-green-600 hover:bg-green-700"
                   >
                     <Video className="w-4 h-4" />
@@ -523,7 +559,14 @@ export function ConsultationInterface() {
                   <Button
                     variant="destructive"
                     size="icon"
-                    onClick={async () => { try { await (callRef as any).current?.leave(); setJoined(false) } catch {} }}
+                    onClick={async () => {
+                      try {
+                        await (callRef as any).current?.leave(); setJoined(false)
+                        if (recordId) {
+                          try { await setConsultationEnd(recordId, new Date().toISOString()); setConsultationEndState(new Date().toISOString()) } catch {}
+                        }
+                      } catch {}
+                    }}
                   >
                     <PhoneOff className="w-4 h-4" />
                   </Button>
@@ -539,13 +582,14 @@ export function ConsultationInterface() {
 
       {/* Tabbed Consultation Workspace */}
       <Tabs defaultValue="symptoms" className="w-full">
-        <TabsList className="grid grid-cols-6 gap-2">
+        <TabsList className="grid grid-cols-7 gap-2">
           <TabsTrigger value="symptoms">{language === "bn" ? "উপসর্গ + AI" : "Symptoms + AI"}</TabsTrigger>
           <TabsTrigger value="body">{language === "bn" ? "বডি ডায়াগ্রাম" : "Body Diagram"}</TabsTrigger>
           <TabsTrigger value="meds">{language === "bn" ? "ওষুধ" : "Medications"}</TabsTrigger>
           <TabsTrigger value="notes">{language === "bn" ? "নোটস" : "Notes"}</TabsTrigger>
           <TabsTrigger value="treatment">{language === "bn" ? "চিকিৎসা পরিকল্পনা" : "Treatment Plan"}</TabsTrigger>
           <TabsTrigger value="tests">{language === "bn" ? "টেস্টস" : "Tests"}</TabsTrigger>
+          <TabsTrigger value="followup">{language === "bn" ? "ফলো-আপ" : "Follow-up"}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="symptoms" className="mt-4">
@@ -615,6 +659,10 @@ export function ConsultationInterface() {
 
         <TabsContent value="notes" className="mt-4">
           <ConsultationNotes language={language} value={hpi} onChange={setHpi} />
+          <div className="mt-4 grid grid-cols-1 gap-2">
+            <label className="text-sm font-medium">{language === "bn" ? "প্রোভাইডার নোটস" : "Provider Notes"}</label>
+            <textarea className="w-full border rounded p-2 min-h-[100px]" value={providerNotes} onChange={(e)=>setProviderNotes(e.target.value)} placeholder={language === "bn" ? "এখানে নোটস লিখুন..." : "Write provider notes..."} />
+          </div>
         </TabsContent>
 
         <TabsContent value="treatment" className="mt-4">
@@ -653,6 +701,44 @@ export function ConsultationInterface() {
 
         <TabsContent value="tests" className="mt-4">
           <TestLabManagement language={language} />
+        </TabsContent>
+
+        <TabsContent value="followup" className="mt-4">
+          <div className="grid grid-cols-1 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle>{language === "bn" ? "ফলো-আপ" : "Follow-up"}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Checkbox id="fu-required" checked={followUpRequired} onCheckedChange={(v)=>setFollowUpRequired(Boolean(v))} />
+                  <Label htmlFor="fu-required" className="text-sm">{language === "bn" ? "ফলো-আপ প্রয়োজন" : "Follow-up required"}</Label>
+                </div>
+                <div className="grid gap-2 max-w-xs">
+                  <Label htmlFor="fu-date" className="text-sm font-medium">{language === "bn" ? "পরবর্তী তারিখ" : "Next appointment date"}</Label>
+                  <Input id="fu-date" type="date" value={nextAppointmentDate} onChange={(e)=>setNextAppointmentDate(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="fu-notes" className="text-sm font-medium">{language === "bn" ? "ফলো-আপ নির্দেশনা" : "Follow-up instructions"}</Label>
+                  <Textarea id="fu-notes" className="min-h-[100px]" value={followUpInstructions} onChange={(e)=>setFollowUpInstructions(e.target.value)} />
+                </div>
+                <div>
+                  <Button onClick={async ()=>{
+                    if (!recordId) { await saveConsultationRecord() }
+                    if (!recordId && !appointmentId) return
+                    const id = recordId || (await getConsultationRecordByAppointment(appointmentId))?.id
+                    if (!id) return
+                    await updateConsultationFollowUp(id, {
+                      followUpRequired,
+                      nextAppointmentRecommended: nextAppointmentDate || undefined,
+                      followUpInstructions: followUpInstructions || undefined,
+                    })
+                    toast({ title: language === 'bn' ? 'ফলো-আপ সেভ হয়েছে' : 'Follow-up saved' })
+                  }}>Save Follow-up</Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
 

@@ -34,7 +34,8 @@ public class DepartmentController {
     @GetMapping("/{specialization}/providers")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "List providers by specialization for admin")
-    public ResponseEntity<List<ProviderResponse>> providersByDepartment(@PathVariable("specialization") String specialization) {
+    public ResponseEntity<List<ProviderResponse>> providersByDepartment(
+            @PathVariable("specialization") String specialization) {
         List<ProviderResponse> result = providerRepo
                 .findBySpecializationIgnoreCaseAndIsActiveTrue(specialization)
                 .stream()
@@ -58,5 +59,3 @@ public class DepartmentController {
                 .build();
     }
 }
-
-

@@ -619,6 +619,9 @@ export type ConsultationRecord = {
   durationMinutes?: number
   vitalSigns?: Record<string, any>
   diagnosticResults?: Record<string, any>
+  providerNotes?: string
+  followUpRequired?: boolean
+  nextAppointmentRecommended?: string
 }
 
 export async function getConsultationRecordByAppointment(appointmentId: string): Promise<ConsultationRecord | null> {
@@ -638,6 +641,9 @@ export async function createConsultationRecord(payload: Partial<ConsultationReco
     plan: payload.plan,
     prescription: payload.prescription,
     followUpInstructions: payload.followUpInstructions,
+    providerNotes: payload.providerNotes,
+    followUpRequired: payload.followUpRequired,
+    nextAppointmentRecommended: payload.nextAppointmentRecommended,
     durationMinutes: payload.durationMinutes,
     vitalSigns: payload.vitalSigns,
     diagnosticResults: payload.diagnosticResults,
@@ -646,6 +652,23 @@ export async function createConsultationRecord(payload: Partial<ConsultationReco
 
 export async function updateConsultationRecord(id: string, payload: Partial<ConsultationRecord>): Promise<ConsultationRecord> {
   return apiPatch<ConsultationRecord, any>(`/consultation-records/${id}`, payload)
+}
+
+// Consultation lifecycle helpers
+export async function setConsultationStart(id: string, timestampIso: string): Promise<ConsultationRecord> {
+  return apiPatch<ConsultationRecord, { timestamp: string }>(`/consultation-records/${id}/start`, { timestamp: timestampIso })
+}
+
+export async function setConsultationEnd(id: string, timestampIso: string): Promise<ConsultationRecord> {
+  return apiPatch<ConsultationRecord, { timestamp: string }>(`/consultation-records/${id}/end`, { timestamp: timestampIso })
+}
+
+export async function updateConsultationFollowUp(id: string, payload: {
+  followUpRequired?: boolean
+  nextAppointmentRecommended?: string
+  followUpInstructions?: string
+}): Promise<ConsultationRecord> {
+  return apiPatch<ConsultationRecord, any>(`/consultation-records/${id}/follow-up`, payload)
 }
 
 // Enhanced consultation data for prescription generation

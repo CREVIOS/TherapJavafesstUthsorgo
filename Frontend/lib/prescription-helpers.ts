@@ -78,6 +78,16 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
   // Get current medications for context
   const currentMedications = patient.currentMedications?.filter(med => med.isActive) || []
 
+  // Build medications list: prefer consultation.prescription; fallback to active current medications
+  const parsedFromText = parsePrescriptionText(consultation.prescription)
+  const fallbackFromCurrentMeds = (currentMedications || []).filter(m => m.isActive).map(m => ({
+    name: m.medicationName,
+    dosage: m.dosage,
+    frequency: m.frequency,
+    duration: m.endDate ? `until ${m.endDate}` : 'As prescribed',
+    instructions: m.notes || ''
+  }))
+
   // Transform to prescription format
   const prescriptionData: PrescriptionData = {
     // Doctor Information
@@ -115,7 +125,7 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
     areaSymptoms,
 
     // Prescription Details
-    medications: parsePrescriptionText(consultation.prescription),
+    medications: parsedFromText.length > 0 ? parsedFromText : fallbackFromCurrentMeds,
 
     // Additional Instructions
     followUpInstructions: consultation.followUpInstructions,

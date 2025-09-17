@@ -7,6 +7,7 @@ import com.uthsorgo.service.AppointmentService;
 import com.uthsorgo.service.ConsultationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -69,8 +70,12 @@ public class ConsultationRecordController {
     @PostMapping
     @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
     @Operation(summary = "Create a consultation record")
-    public ResponseEntity<ConsultationRecord> create(@RequestBody CreateRequest req) {
-        Appointment appt = appointmentService.findById(req.appointmentId())
+    public ResponseEntity<ConsultationRecord> create(@Valid @RequestBody CreateRequest req) {
+        UUID apptId = req.appointmentId();
+        if (apptId == null) {
+            throw new IllegalArgumentException("appointmentId is required");
+        }
+        Appointment appt = appointmentService.findById(apptId)
                 .orElseThrow(() -> new IllegalArgumentException("Appointment not found"));
         ConsultationRecord rec = ConsultationRecord.builder()
                 .appointment(appt)
@@ -83,7 +88,8 @@ public class ConsultationRecordController {
                 .physicalExamination(req.physicalExamination())
                 .assessment(req.assessment())
                 .plan(req.plan())
-                .prescription(req.prescription() != null ? writeJson(req.prescription()) : null)
+                .prescription(req.prescription() instanceof String s ? s
+                        : req.prescription() != null ? writeJson(req.prescription()) : null)
                 .followUpInstructions(req.followUpInstructions())
                 .durationMinutes(req.durationMinutes())
                 .vitalSigns(req.vitalSigns())
@@ -117,8 +123,9 @@ public class ConsultationRecordController {
             rec.setAssessment(req.assessment());
         if (req.plan() != null)
             rec.setPlan(req.plan());
-        if (req.prescription() != null)
-            rec.setPrescription(writeJson(req.prescription()));
+        if (req.prescription() != null) {
+            rec.setPrescription(req.prescription() instanceof String s ? s : writeJson(req.prescription()));
+        }
         if (req.followUpInstructions() != null)
             rec.setFollowUpInstructions(req.followUpInstructions());
         if (req.durationMinutes() != null)
