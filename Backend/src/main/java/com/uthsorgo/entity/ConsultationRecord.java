@@ -93,7 +93,8 @@ public class ConsultationRecord {
     private String providerNotes;
 
     @Column(name = "follow_up_required")
-    private Boolean followUpRequired;
+    @Builder.Default
+    private Boolean followUpRequired = Boolean.FALSE;
 
     @Column(name = "next_appointment_recommended")
     private LocalDate nextAppointmentRecommended;
@@ -111,6 +112,16 @@ public class ConsultationRecord {
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @PrePersist
+    void onPrePersist() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+        if (followUpRequired == null) {
+            followUpRequired = Boolean.FALSE;
+        }
+    }
 
     public boolean isTelemedicine() {
         return consultationType == ConsultationType.VIDEO || consultationType == ConsultationType.AUDIO

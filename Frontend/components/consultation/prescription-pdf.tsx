@@ -1,21 +1,12 @@
 "use client"
 
 import React from 'react'
-import { Document, Page, Text, View, StyleSheet, Font, Image, PDFDownloadLink } from '@react-pdf/renderer'
+import { Document, Page, Text, View, StyleSheet, PDFDownloadLink } from '@react-pdf/renderer'
 import { Button } from '@/components/ui/button'
 import { FileText, Download } from 'lucide-react'
 import { format } from 'date-fns'
 
-// Register fonts for better typography
-Font.register({
-  family: 'Roboto',
-  fonts: [
-    { src: 'https://cdnjs.cloudflare.com/ajax/libs/ink/3.1.10/fonts/Roboto/roboto-light-webfont.ttf', fontWeight: 300 },
-    { src: 'https://cdnjs.cloudflare.com/ajax/libs/ink/3.1.10/fonts/Roboto/roboto-regular-webfont.ttf', fontWeight: 400 },
-    { src: 'https://cdnjs.cloudflare.com/ajax/libs/ink/3.1.10/fonts/Roboto/roboto-medium-webfont.ttf', fontWeight: 500 },
-    { src: 'https://cdnjs.cloudflare.com/ajax/libs/ink/3.1.10/fonts/Roboto/roboto-bold-webfont.ttf', fontWeight: 700 },
-  ]
-})
+// Use default PDF fonts to avoid external network dependencies
 
 // Define types for prescription data
 export interface PrescriptionData {
@@ -700,5 +691,3 @@ export const PrescriptionPrintButton: React.FC<PrescriptionPrintButtonProps> = (
   )
 }
 
-// Export types
-export type { PrescriptionData }

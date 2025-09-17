@@ -83,6 +83,9 @@ public class AppointmentService {
     }
 
     public Optional<Appointment> findById(UUID id) {
+        if (id == null) {
+            throw new IllegalArgumentException("Appointment id must not be null");
+        }
         return appointmentRepository.findById(id);
     }
 
@@ -246,8 +249,10 @@ public class AppointmentService {
 
     /**
      * Get available time slots for a provider on a specific date.
-     * This method uses the RPC function get_available_slots which handles all the complex logic
-     * for checking schedules, unavailabilities, and existing appointments at the database level.
+     * This method uses the RPC function get_available_slots which handles all the
+     * complex logic
+     * for checking schedules, unavailabilities, and existing appointments at the
+     * database level.
      * This is much more efficient than the previous Java-based calculation.
      */
     public List<AvailableSlot> getAvailableTimeSlots(UUID providerId, String dateString) {
@@ -260,7 +265,7 @@ public class AppointmentService {
 
             // Call the RPC function that handles all the complex logic
             List<Object[]> rpcResults = appointmentRepository.getAvailableSlotsRPC(providerId, targetDate);
-            
+
             // Convert the RPC results to structured slots with duration
             return rpcResults.stream()
                     .map(row -> {
