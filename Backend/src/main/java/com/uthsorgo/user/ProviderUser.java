@@ -59,9 +59,12 @@ public class ProviderUser extends User {
     @Column(name = "is_verified", nullable = false)
     @Builder.Default
     private Boolean isVerified = false;
-    
+
     @Column(name = "bio", columnDefinition = "TEXT")
     private String bio;
+
+    @Column(name = "source_url", columnDefinition = "TEXT")
+    private String sourceUrl;
 
     /**
      * Constructor for creating a new provider user.

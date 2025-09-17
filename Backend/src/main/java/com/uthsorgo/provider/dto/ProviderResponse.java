@@ -37,7 +37,10 @@ public class ProviderResponse {
 
     @Schema(description = "Verification status")
     Boolean verified;
-    
+
     @Schema(description = "Professional biography")
     String bio;
+
+    @Schema(description = "Official verification source URL (e.g., BMDC)")
+    String sourceUrl;
 }

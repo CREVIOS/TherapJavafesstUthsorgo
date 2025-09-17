@@ -12,9 +12,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { useState, useEffect } from "react"
-import { Briefcase, MapPin, Award, Clock, FileCheck, User, Building } from "lucide-react"
+import { Briefcase, MapPin, Award, Clock, FileCheck, User, Building, QrCode } from "lucide-react"
 import { apiGet, apiPut } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
+import BMDCVerificationDialog from "@/components/doctor/bmdc-verification-dialog"
+import QRCode from "react-qr-code"
 
 // Type definition for provider profile data
 interface ProviderProfile {
@@ -28,6 +30,8 @@ interface ProviderProfile {
   experienceYears: number | null;
   verified: boolean;
   bio: string | null;
+  sourceUrl?: string | null;
+  photoUrl?: string | null;
 }
 
 // Sample years of experience options
@@ -66,7 +70,9 @@ export default function DoctorProfilePage() {
             location: data.location,
             experienceYears: data.experienceYears || data.experience_years,
             verified: data.verified || data.is_verified,
-            bio: data.bio
+            bio: data.bio,
+            sourceUrl: data.sourceUrl || data.source_url || null,
+            photoUrl: (state.user as any)?.avatar || null
           }
           
           console.log("Mapped provider data:", mappedData)
@@ -139,7 +145,9 @@ export default function DoctorProfilePage() {
         location: profileData.location || "",
         experienceYears: profileData.experienceYears || 0, // This is camelCase in our code
         experience_years: profileData.experienceYears || 0, // Also include snake_case
-        bio: profileData.bio || ""
+        bio: profileData.bio || "",
+        sourceUrl: profileData.sourceUrl || undefined,
+        source_url: profileData.sourceUrl || undefined
       }
       
       console.log("Sending profile update data:", requestData)
@@ -163,7 +171,9 @@ export default function DoctorProfilePage() {
         location: response.location,
         experienceYears: response.experienceYears || response.experience_years,
         verified: response.verified || response.is_verified,
-        bio: response.bio
+        bio: response.bio,
+        sourceUrl: response.sourceUrl || response.source_url || null,
+        photoUrl: profileData.photoUrl || null
       }
       
       setProfileData(updatedData)
@@ -309,7 +319,7 @@ export default function DoctorProfilePage() {
               <div className="h-24 bg-gradient-to-r from-blue-600 to-cyan-600"></div>
               <CardContent className="relative pt-0 -mt-12 space-y-6">
                 <Avatar className="h-24 w-24 border-4 border-white shadow-md">
-                  <AvatarImage src={state.user?.avatar} />
+                  <AvatarImage src={profileData.photoUrl || state.user?.avatar || undefined} />
                   <AvatarFallback className="bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 text-2xl font-bold">
                     {userInitials}
                   </AvatarFallback>
@@ -331,11 +341,32 @@ export default function DoctorProfilePage() {
                     <MapPin className="h-4 w-4" />
                     <span className="text-sm">{profileData.location || "No location set"}</span>
                   </div>
+                  {profileData.sourceUrl && (
+                    <div className="pt-2">
+                      <div className="text-xs text-muted-foreground mb-1">Verification (BMDC)</div>
+                      <div className="bg-white border rounded-lg p-3 inline-block">
+                        <QRCode value={profileData.sourceUrl} size={112} />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="pt-2 flex items-center justify-between">
-                  <Button variant="outline" size="sm" className="w-full">
-                    Change Photo
-                  </Button>
+                  <BMDCVerificationDialog 
+                    triggerText={profileData.verified ? "Re-verify BMDC" : "Verify BMDC"}
+                    onVerified={async ({ sourceUrl, photoUrl, registrationNo }) => {
+                      try {
+                        setIsLoading(true)
+                        // update local UI immediately
+                        setProfileData(prev => prev ? ({ ...prev, sourceUrl: sourceUrl || prev.sourceUrl, licenseNumber: registrationNo || prev.licenseNumber, photoUrl: photoUrl || prev.photoUrl, verified: true }) : prev)
+                        await handleSave()
+                        toast({ title: 'Verification saved', description: 'BMDC verification details updated.' })
+                      } catch (e: any) {
+                        toast({ title: 'Save failed', description: e?.message || '', variant: 'destructive' })
+                      } finally {
+                        setIsLoading(false)
+                      }
+                    }}
+                  />
                 </div>
               </CardContent>
             </Card>
@@ -469,37 +500,20 @@ export default function DoctorProfilePage() {
                   <FileCheck className="w-5 h-5 text-blue-600" />
                   <CardTitle>Verification Documents</CardTitle>
                 </div>
-                <CardDescription>Upload and manage your verification documents</CardDescription>
+                <CardDescription>Verify your credentials using BMDC</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="p-4 border rounded-lg space-y-2 flex flex-col items-center justify-center">
-                    <div className="h-20 w-20 bg-blue-50 rounded-full flex items-center justify-center">
-                      <FileCheck className="h-10 w-10 text-blue-500" />
-                    </div>
-                    <p className="font-medium">Medical License</p>
-                    <Badge variant="outline" className={profileData.verified ? "border-green-200 text-green-700" : "border-orange-200 text-orange-700"}>
-                      {profileData.verified ? "Verified" : "Pending"}
-                    </Badge>
-                    <Button variant="outline" size="sm">View Document</Button>
-                  </div>
-                  
-                  <div className="p-4 border rounded-lg space-y-2 flex flex-col items-center justify-center">
-                    <div className="h-20 w-20 bg-blue-50 rounded-full flex items-center justify-center">
-                      <Building className="h-10 w-10 text-blue-500" />
-                    </div>
-                    <p className="font-medium">Medical School Diploma</p>
-                    <Badge variant="outline" className={profileData.verified ? "border-green-200 text-green-700" : "border-orange-200 text-orange-700"}>
-                      {profileData.verified ? "Verified" : "Pending"}
-                    </Badge>
-                    <Button variant="outline" size="sm">View Document</Button>
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <Button variant="outline" className="w-full">
-                    Upload New Document
-                  </Button>
+              <CardContent className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className={profileData.verified ? "border-green-200 text-green-700" : "border-orange-200 text-orange-700"}>
+                    {profileData.verified ? "Verified" : "Pending"}
+                  </Badge>
+                  {profileData.sourceUrl && (
+                    <Button asChild variant="outline" size="sm">
+                      <a href={profileData.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1">
+                        View Source <QrCode className="w-4 h-4" />
+                      </a>
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
