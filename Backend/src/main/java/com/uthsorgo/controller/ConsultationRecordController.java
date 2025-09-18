@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
+import com.fasterxml.jackson.annotation.JsonAlias;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -42,6 +43,7 @@ public class ConsultationRecordController {
     @GetMapping("/{id}/complete")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get complete consultation data by consultation id")
+    @Transactional(readOnly = true)
     public ResponseEntity<CompleteResponse> getCompleteById(@PathVariable UUID id) {
         ConsultationRecord rec = consultationService.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Consultation record not found"));
@@ -55,6 +57,7 @@ public class ConsultationRecordController {
     @GetMapping("/by-appointment/{appointmentId}/complete")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get complete consultation data by appointment id (if exists)")
+    @Transactional(readOnly = true)
     public ResponseEntity<CompleteResponse> getCompleteByAppointment(@PathVariable UUID appointmentId) {
         Optional<ConsultationRecord> found = consultationService.getConsultationByAppointment(appointmentId);
         if (found.isEmpty()) {
@@ -73,6 +76,12 @@ public class ConsultationRecordController {
         UUID apptId = req.appointmentId();
         if (apptId == null) {
             throw new IllegalArgumentException("appointmentId is required");
+        }
+        // Guard: if a consultation already exists for this appointment, return it
+        // instead of creating a duplicate
+        Optional<ConsultationRecord> existing = consultationService.getConsultationByAppointment(apptId);
+        if (existing.isPresent()) {
+            return ResponseEntity.ok(existing.get());
         }
         Appointment appt = appointmentService.findById(apptId)
                 .orElseThrow(() -> new IllegalArgumentException("Appointment not found"));
@@ -104,7 +113,7 @@ public class ConsultationRecordController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PROVIDER','ADMIN')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Update a consultation record")
     public ResponseEntity<ConsultationRecord> update(@PathVariable UUID id, @RequestBody UpdateRequest req) {
         ConsultationRecord rec = consultationService.findById(id)
@@ -244,6 +253,7 @@ public class ConsultationRecordController {
 
     public record CreateRequest(
             @NotNull UUID appointmentId,
+
             String consultationNotes,
             String chiefComplaint,
             String historyPresentIllness,
@@ -279,8 +289,12 @@ public class ConsultationRecordController {
     public record StartEndRequest(Instant timestamp) {
     }
 
-    public record FollowUpRequest(Boolean followUpRequired, LocalDate nextAppointmentRecommended,
-            String followUpInstructions) {
+    public record FollowUpRequest(
+            @JsonAlias( {
+                    "follow_up_required", "followUpRequired" }) Boolean followUpRequired,
+            @JsonAlias({ "next_appointment_recommended",
+                    "nextAppointmentRecommended" }) LocalDate nextAppointmentRecommended,
+            @JsonAlias({ "follow_up_instructions", "followUpInstructions" }) String followUpInstructions){
     }
 
     private String writeJson(Object value) {
@@ -298,7 +312,7 @@ public class ConsultationRecordController {
             ProviderDTO provider) {
 
         public static CompleteResponse from(ConsultationRecord rec, Appointment appt) {
-            ConsultationDTO c = ConsultationDTO.from(rec);
+            ConsultationDTO c = ConsultationDTO.from(rec, appt);
             AppointmentDTO a = appt != null ? AppointmentDTO.from(appt) : null;
             PatientDTO p = appt != null && appt.getPatient() != null ? PatientDTO.from(appt.getPatient()) : null;
             ProviderDTO d = appt != null && appt.getProvider() != null ? ProviderDTO.from(appt.getProvider()) : null;
@@ -335,6 +349,34 @@ public class ConsultationRecordController {
                     rec.getAppointment() != null ? rec.getAppointment().getId() : null,
                     rec.getPatient() != null ? rec.getPatient().getId() : null,
                     rec.getProvider() != null ? rec.getProvider().getId() : null,
+                    rec.getConsultationNotes(),
+                    rec.getChiefComplaint(),
+                    rec.getHistoryPresentIllness(),
+                    rec.getPhysicalExamination(),
+                    rec.getAssessment(),
+                    rec.getPlan(),
+                    rec.getPrescription(),
+                    rec.getFollowUpInstructions(),
+                    rec.getDurationMinutes(),
+                    rec.getVitalSigns(),
+                    rec.getDiagnosticResults(),
+                    rec.getConsultationStart(),
+                    rec.getConsultationEnd(),
+                    rec.getTranscript(),
+                    rec.getProviderNotes(),
+                    rec.getFollowUpRequired(),
+                    rec.getNextAppointmentRecommended(),
+                    rec.getCreatedAt());
+        }
+
+        public static ConsultationDTO from(ConsultationRecord rec, Appointment appt) {
+            return new ConsultationDTO(
+                    rec.getId(),
+                    appt != null ? appt.getId() : (rec.getAppointment() != null ? rec.getAppointment().getId() : null),
+                    appt != null && appt.getPatient() != null ? appt.getPatient().getId()
+                            : (rec.getPatient() != null ? rec.getPatient().getId() : null),
+                    appt != null && appt.getProvider() != null ? appt.getProvider().getId()
+                            : (rec.getProvider() != null ? rec.getProvider().getId() : null),
                     rec.getConsultationNotes(),
                     rec.getChiefComplaint(),
                     rec.getHistoryPresentIllness(),

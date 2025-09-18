@@ -530,7 +530,23 @@ export async function createPatientMedication(patientId: string, payload: {
   frequencyPerDay?: number
   reminderEnabled?: boolean
 }): Promise<MedicationResponse> {
-  return apiPost<MedicationResponse, any>(`/patients/${patientId}/medications`, payload)
+  // Backend expects snake_case due to global SNAKE_CASE configuration
+  const body: any = {
+    medication_name: payload.medicationName,
+    dosage: payload.dosage,
+    frequency: payload.frequency,
+    prescribed_by: payload.prescribedBy,
+    consultation_id: payload.consultationId,
+    start_date: payload.startDate,
+    end_date: payload.endDate,
+    notes: payload.notes,
+    morning_time: payload.morningTime,
+    afternoon_time: payload.afternoonTime,
+    night_time: payload.nightTime,
+    frequency_per_day: payload.frequencyPerDay,
+    reminder_enabled: payload.reminderEnabled,
+  }
+  return apiPost<MedicationResponse, any>(`/patients/${patientId}/medications`, body)
 }
 
 export async function updatePatientMedication(patientId: string, medicationId: string, payload: Partial<{
@@ -547,7 +563,21 @@ export async function updatePatientMedication(patientId: string, medicationId: s
   frequencyPerDay: number
   reminderEnabled: boolean
 }>): Promise<MedicationResponse> {
-  return apiPut<MedicationResponse, any>(`/patients/${patientId}/medications/${medicationId}`, payload)
+  const body: any = {
+    medication_name: payload.medicationName,
+    dosage: payload.dosage,
+    frequency: payload.frequency,
+    start_date: payload.startDate,
+    end_date: payload.endDate,
+    is_active: payload.isActive,
+    notes: payload.notes,
+    morning_time: payload.morningTime,
+    afternoon_time: payload.afternoonTime,
+    night_time: payload.nightTime,
+    frequency_per_day: payload.frequencyPerDay,
+    reminder_enabled: payload.reminderEnabled,
+  }
+  return apiPut<MedicationResponse, any>(`/patients/${patientId}/medications/${medicationId}`, body)
 }
 
 export async function discontinuePatientMedication(patientId: string, medicationId: string): Promise<void> {
@@ -990,6 +1020,40 @@ export async function listPatientTests(patientId: string): Promise<PatientTest[]
     console.warn('listPatientTests fallback (endpoint missing?):', e)
     return []
   }
+}
+
+// Test categories search and patient test creation
+export type TestCategory = {
+  id: string
+  name: string
+  testCode?: string | null
+  sampleType?: string | null
+  description?: string | null
+}
+
+export async function searchTestCategories(q: string, limit: number = 20): Promise<TestCategory[]> {
+  const params = new URLSearchParams({ q, limit: String(limit) })
+  return apiGet<TestCategory[]>(`/patients/00000000-0000-0000-0000-000000000000/test-categories/search?${params.toString()}`)
+}
+
+export async function createPatientTest(patientId: string, payload: {
+  providerId?: string | null
+  appointmentId?: string | null
+  consultationId?: string | null
+  testCategoryId: string
+  resultSummary?: string | null
+  abnormalFlags?: Record<string, any> | null
+}): Promise<any> {
+  // Backend expects snake_case
+  const body: any = {
+    provider_id: payload.providerId || undefined,
+    appointment_id: payload.appointmentId || undefined,
+    consultation_id: payload.consultationId || undefined,
+    test_category_id: payload.testCategoryId,
+    result_summary: payload.resultSummary || undefined,
+    abnormal_flags: payload.abnormalFlags || undefined,
+  }
+  return apiPost<any, any>(`/patients/${patientId}/tests`, body)
 }
 
 // Patient reports response uses snake_case (matches backend schema)

@@ -2,6 +2,7 @@ package com.uthsorgo.entity;
 
 import com.uthsorgo.user.PatientUser;
 import com.uthsorgo.user.ProviderUser;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -37,18 +38,19 @@ public class ConsultationRecord {
     @NotNull(message = "Patient is required")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "patient_id", nullable = false)
+    @JsonIgnore
     private PatientUser patient;
 
     @NotNull(message = "Provider is required")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "provider_id", nullable = false)
+    @JsonIgnore
     private ProviderUser provider;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "appointment_id")
+    @JsonIgnore
     private Appointment appointment;
-
-    // consultation_type removed from schema
 
     @Column(name = "chief_complaint", columnDefinition = "TEXT")
     private String chiefComplaint;
@@ -119,5 +121,4 @@ public class ConsultationRecord {
         }
     }
 
-    // consultation type related helpers removed
 }

@@ -1,5 +1,8 @@
 const isProd = process.env.NODE_ENV === "production"
 
+const trimTrailingSlash = (value = "") => value.replace(/\/+$/u, "")
+const backendServiceUrl = trimTrailingSlash(process.env.BACKEND_SERVICE_URL ?? "http://localhost:8081")
+const bmdcServiceUrl = trimTrailingSlash(process.env.BMDC_SERVICE_URL ?? "http://127.0.0.1:8000")
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -49,11 +52,11 @@ const nextConfig = {
     return [
       {
         source: "/bmdc/:path*",
-        destination: "http://127.0.0.1:8000/:path*",
+        destination: `${bmdcServiceUrl}/:path*`,
       },
       {
         source: "/api/v1/:path*",
-        destination: "http://localhost:8081/api/v1/:path*",
+        destination: `${backendServiceUrl}/api/v1/:path*`,
       },
     ]
   },
