@@ -16,7 +16,6 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
-  LogOut,
   Stethoscope,
   X,
 } from "lucide-react"
@@ -25,6 +24,7 @@ const doctorNavigation = [
   { name: "Dashboard", href: "/doctor", icon: LayoutDashboard },
   { name: "Appointments", href: "/doctor/appointments", icon: Calendar },
   { name: "Patients", href: "/doctor/patients", icon: Users },
+  { name: "Studies", href: "/doctor/study", icon: Brain },
 ]
 
 interface SidebarProps {
