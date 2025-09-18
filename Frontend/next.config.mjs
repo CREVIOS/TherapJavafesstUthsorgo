@@ -1,4 +1,14 @@
 const isProd = process.env.NODE_ENV === "production"
+import { createRequire } from "module"
+const require = createRequire(import.meta.url)
+let nextVersion = "0.0.0"
+try {
+  nextVersion = require("next/package.json").version
+} catch {}
+const includeSwcMinify = (() => {
+  const major = Number((nextVersion.split(".")[0]) || "0")
+  return major > 0 && major < 15
+})()
 
 const trimTrailingSlash = (value = "") => value.replace(/\/+$/u, "")
 const backendServiceUrl = trimTrailingSlash(process.env.BACKEND_SERVICE_URL ?? "http://localhost:8081")
@@ -6,7 +16,7 @@ const bmdcServiceUrl = trimTrailingSlash(process.env.BMDC_SERVICE_URL ?? "http:/
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  swcMinify: true,
+  ...(includeSwcMinify ? { swcMinify: true } : {}),
   compress: true,
   poweredByHeader: false,
   output: "standalone",

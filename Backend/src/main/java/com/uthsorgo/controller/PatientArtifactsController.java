@@ -366,23 +366,18 @@ public class PatientArtifactsController {
                 return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
             }
 
-            // Create upload directory if it doesn't exist
-            Path uploadPath = Paths.get(uploadDir, "reports", patientId.toString());
-            Files.createDirectories(uploadPath);
-
             // Generate unique filename
             String originalFilename = file.getOriginalFilename();
             String fileExtension = originalFilename != null && originalFilename.contains(".")
                     ? originalFilename.substring(originalFilename.lastIndexOf("."))
                     : "";
             String filename = UUID.randomUUID().toString() + fileExtension;
-            Path filePath = uploadPath.resolve(filename);
-
-            // Save file
-            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-
-            // Calculate file hash
-            String checksum = calculateSHA256(filePath);
+            
+            // Calculate file hash from stream without saving locally
+            String checksum;
+            try (var inputForHash = file.getInputStream()) {
+                checksum = calculateSHA256(inputForHash);
+            }
 
             // Upload to Supabase S3-compatible storage
             String storagePath = patientId + "/" + filename;
@@ -437,10 +432,22 @@ public class PatientArtifactsController {
                 return ResponseEntity.notFound().build();
             }
 
-            // Extract filename from URL and delete file
-            String filename = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
-            Path filePath = Paths.get(uploadDir, "reports", patientId.toString(), filename);
-            Files.deleteIfExists(filePath);
+            // Delete object from Supabase S3 storage
+            String storagePath = jdbcTemplate.queryForObject(
+                    "SELECT storage_path FROM patient_reports WHERE id = ? AND patient_id = ?",
+                    String.class, reportId, patientId);
+            if (storagePath != null && !storagePath.isBlank()) {
+                try {
+                    software.amazon.awssdk.services.s3.model.DeleteObjectRequest del =
+                            software.amazon.awssdk.services.s3.model.DeleteObjectRequest.builder()
+                                    .bucket(s3Bucket)
+                                    .key(storagePath)
+                                    .build();
+                    buildS3Client().deleteObject(del);
+                } catch (Exception ignore) {
+                    // proceed with DB delete even if storage delete fails
+                }
+            }
 
             // Delete from database
             String deleteSql = "DELETE FROM patient_reports WHERE id = ? AND patient_id = ?";
@@ -513,33 +520,39 @@ public class PatientArtifactsController {
             if (Instant.now().getEpochSecond() > exp) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Link expired");
             }
-            Path filePath = Paths.get(uploadDir, "reports", patientId.toString(), filename);
-            // For compatibility: if local file exists, serve it; otherwise advise using
-            // storage URL
-            if (!Files.exists(filePath)) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("File not found on server. Use storage URL.");
+            // Stream file from Supabase S3
+            String storagePath = jdbcTemplate.queryForObject(
+                    "SELECT storage_path FROM patient_reports WHERE file_url LIKE ? AND patient_id = ? LIMIT 1",
+                    String.class, "%" + filename, patientId);
+            if (storagePath == null || storagePath.isBlank()) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("File not found in storage.");
             }
 
+            S3Client s3 = buildS3Client();
+            software.amazon.awssdk.services.s3.model.GetObjectRequest get =
+                    software.amazon.awssdk.services.s3.model.GetObjectRequest.builder()
+                            .bucket(s3Bucket)
+                            .key(storagePath)
+                            .build();
+            byte[] bytes = s3.getObjectAsBytes(get).asByteArray();
+
+            // Determine content type and filename
+            String selectSql = "SELECT file_name, file_type FROM patient_reports WHERE file_url LIKE ? AND patient_id = ? LIMIT 1";
+            String originalName;
             String contentType;
             try {
-                contentType = Files.probeContentType(filePath);
-            } catch (IOException e) {
-                contentType = "application/octet-stream";
-            }
-
-            // Try to find original title for nicer download name
-            String selectSql = "SELECT file_name FROM patient_reports WHERE file_url LIKE ? AND patient_id = ? LIMIT 1";
-            String originalName;
-            try {
-                originalName = jdbcTemplate.queryForObject(selectSql, String.class, "%" + filename, patientId);
+                var map = jdbcTemplate.queryForMap(selectSql, "%" + filename, patientId);
+                originalName = (String) map.getOrDefault("file_name", filename);
+                contentType = (String) map.getOrDefault("file_type", "application/octet-stream");
             } catch (Exception ex) {
                 originalName = filename;
+                contentType = "application/octet-stream";
             }
 
             return ResponseEntity.ok()
                     .header("Content-Disposition", "inline; filename=\"" + originalName + "\"")
                     .header("Content-Type", contentType)
-                    .body(Files.readAllBytes(filePath));
+                    .body(bytes);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
@@ -590,6 +603,31 @@ public class PatientArtifactsController {
             return hexString.toString();
         } catch (NoSuchAlgorithmException e) {
             throw new IOException("SHA-256 algorithm not available", e);
+        }
+    }
+
+    private String calculateSHA256(java.io.InputStream inputStream) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = inputStream.read(buffer)) != -1) {
+                digest.update(buffer, 0, bytesRead);
+            }
+            byte[] hash = digest.digest();
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException("SHA-256 algorithm not available", e);
+        } finally {
+            try { inputStream.close(); } catch (IOException ignore) {}
         }
     }
 

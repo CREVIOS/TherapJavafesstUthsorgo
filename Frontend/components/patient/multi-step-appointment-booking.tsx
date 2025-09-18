@@ -88,15 +88,21 @@ const getInitials = (name: string) => {
     .substring(0, 2)
 }
 
+// Generate a unique video room ID
+const generateVideoRoomId = () => {
+  return `room_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`
+}
+
 type Step = 1 | 2 | 3
 
 type MultiStepProps = {
   prefillDepartment?: string | null
   prefillDoctorId?: string | null
+  prefillConsultationId?: string | null
   triageFirstAid?: string | null
 }
 
-export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId, triageFirstAid }: MultiStepProps) {
+export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId, prefillConsultationId, triageFirstAid }: MultiStepProps) {
   const { state } = useAuth()
   const { toast } = useToast()
   const [currentStep, setCurrentStep] = useState<Step>(1)
@@ -111,6 +117,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
   const { timeSlots: availableSlots } = useAvailableTimeSlots({ providerId: selectedDoctor?.id || null, selectedDate })
   const [consultationType, setConsultationType] = useState<string>("VIDEO")
   const [isBooking, setIsBooking] = useState(false)
+  const [relatedConsultationId, setRelatedConsultationId] = useState<string | null>(prefillConsultationId || null)
 
   // Get doctor availability for the selected doctor
   const { availableWeekdays } = useDoctorAvailability(selectedDoctor?.id || null)
@@ -170,6 +177,17 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
 
   // After providers load, optionally preselect doctor and advance to scheduling
   useEffect(() => {
+    // If providerId is provided without department, infer department from provider result set
+    if (!prefillDepartment && prefillDoctorId && providers.length > 0) {
+      const preselected = providers.find(p => p.id === prefillDoctorId)
+      if (preselected) {
+        setSelectedDoctor(preselected)
+        setSelectedDepartment(preselected.specialization)
+        setCurrentStep(3)
+        return
+      }
+    }
+
     if (!prefillDepartment) return
     if (currentStep === 2 && selectedDepartment === prefillDepartment && providers.length > 0) {
       const preselected = prefillDoctorId ? providers.find(p => p.id === prefillDoctorId) : providers[0]
@@ -240,6 +258,9 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
       const selectedSlot = availableSlots.find(s => ((s as any).start_time || s.startTime || (s as any).slot_time) === startTime)
       const duration = (selectedSlot as any)?.duration_minutes ?? selectedSlot?.durationMinutes ?? 30
 
+      // Generate video room ID for the appointment
+      const videoRoomId = generateVideoRoomId()
+
       await apiPost('/appointments', {
         patientId: state.user.id,
         providerId: selectedDoctor.id,
@@ -248,7 +269,11 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
         durationMinutes: duration,
         consultationType: consultationTypeMap[consultationType] || 'VIDEO',
         urgencyLevel: consultationType === 'EMERGENCY' ? 'HIGH' : 'LOW',
-        notes: `Appointment booked through ${selectedDepartment || 'General'} department`
+        notes: relatedConsultationId 
+          ? `Follow-up appointment for consultation ${relatedConsultationId}` 
+          : `Appointment booked through ${selectedDepartment || 'General'} department`,
+        videoRoom: videoRoomId,
+        relatedConsultationId: relatedConsultationId
       })
 
       toast({
@@ -265,6 +290,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
       setSelectedDate(null)
       setSelectedTimeSlot(null)
       setConsultationType("VIDEO")
+      setRelatedConsultationId(null)
     } catch (error: unknown) {
       console.error("Failed to book appointment:", error)
       const description = error instanceof Error ? error.message : "Failed to book appointment. Please try again."

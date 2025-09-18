@@ -19,7 +19,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import AppointmentQR from "@/components/ui/qr-code"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { format } from "date-fns"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 
 const AI_BASE_URL = (process.env.NEXT_PUBLIC_AI_SERVICE_URL || "https://uthsorgo-ai.onrender.com") as string
 
@@ -91,6 +91,7 @@ export function AppointmentBooking() {
   const { state } = useAuth()
   const { toast } = useToast()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [symptoms, setSymptoms] = useState("")
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [previous, setPrevious] = useState<any[]>([])
@@ -141,6 +142,12 @@ export function AppointmentBooking() {
     }
     load()
   }, [state.user?.id])
+
+  // Deep-link handling: prefill department/doctor and advance to step 3
+  useEffect(() => {
+    // We pass these to the child MultiStep component via props,
+    // which will advance steps accordingly.
+  }, [searchParams])
 
   const handleSymptomAnalysis = async () => {
     if (!symptoms.trim()) return
@@ -249,7 +256,12 @@ export function AppointmentBooking() {
           </Card>
           </motion.div>
 
-          <MultiStepAppointmentBooking prefillDepartment={recommendedDept || undefined} triageFirstAid={firstAid || undefined} />
+          <MultiStepAppointmentBooking 
+            prefillDepartment={(searchParams.get('department') || recommendedDept || undefined) as string | undefined}
+            prefillDoctorId={(searchParams.get('providerId') || undefined) as string | undefined}
+            prefillConsultationId={(searchParams.get('consultationId') || undefined) as string | undefined}
+            triageFirstAid={firstAid || undefined}
+          />
         </TabsContent>
 
         <TabsContent value="upcoming" className="space-y-8 focus-visible:outline-none focus-visible:ring-0">
