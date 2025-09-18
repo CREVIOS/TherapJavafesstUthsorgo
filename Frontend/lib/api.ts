@@ -1256,3 +1256,39 @@ export async function getPatientReport(patientId: string, reportId: string): Pro
   return apiGet<PatientReport>(`/patients/${patientId}/reports/${reportId}`)
 }
 
+// AI: Flashcards generation
+export type GeneratedFlashcard = {
+  id: string
+  question: string
+  answer: string
+  category: string
+  difficulty: 'easy' | 'medium' | 'hard'
+  tags: string[]
+}
+
+export async function generateAIFlashcards(params: {
+  prompt: string
+  category?: string
+  difficulty?: 'easy' | 'medium' | 'hard'
+  count?: number
+}): Promise<GeneratedFlashcard[]> {
+  // Proxy via Next.js rewrite to AI service
+  const response = await fetch(`/ai/flashcards/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompt: params.prompt,
+      category: params.category ?? 'General Medicine',
+      difficulty: params.difficulty ?? 'medium',
+      count: params.count ?? 1,
+    }),
+  })
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`AI flashcards failed: ${response.status} ${text}`)
+  }
+  const data = await response.json()
+  const cards = (data?.cards ?? []) as GeneratedFlashcard[]
+  return cards
+}
+

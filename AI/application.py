@@ -12,6 +12,7 @@ from config import settings
 from models import QueryType
 from routes.core import build_core_router
 from routes.multimodal import build_multimodal_router
+from routes.flashcards import build_flashcards_router
 from routes.local_meds import build_local_meds_router
 from routes.deep_research import build_deep_research_router
 from workflow.medical_workflow import MedicalWorkflow
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
     # Routers
     app.include_router(build_core_router(workflow, ai.llm))
     app.include_router(build_multimodal_router(ai.gemini))
+    app.include_router(build_flashcards_router(ai.llm))
     app.include_router(build_local_meds_router(local_db))
     app.include_router(build_deep_research_router())
 

@@ -1,5 +1,4 @@
 "use client"
-
 import { useState, useCallback, useEffect } from "react"
 import { motion, AnimatePresence, PanInfo } from "framer-motion"
 import {
@@ -13,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
-import { Progress } from "@/components/ui/progress"
 import {
   Sparkles,
   BookOpen,
@@ -28,6 +26,9 @@ import {
   RefreshCcw,
 } from "lucide-react"
 import { DoctorLayout } from "@/components/layout/doctor-layout"
+import { generateAIFlashcards } from "@/lib/api"
+import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/contexts/auth-context"
 import {
   Dialog,
   DialogContent,
@@ -299,7 +300,7 @@ const prebuiltDecks: {
       {
         id: "p4",
         question: "Berlin criteria for ARDS?",
-        answer: "• Timing: Within 1 week of insult\n• Imaging: Bilateral opacities\n• Not fully explained by effusions/collapse/nodules\n• Not fully explained by cardiac failure\n• P/F ratio:\n  - Mild: 200-300\n  - Moderate: 100-200\n  - Severe: <100\n(with PEEP ≥5)",
+answer: "• Timing: Within 1 week of insult\n• Imaging: Bilateral opacities\n• Not fully explained by effusions/collapse/nodules\n• Not fully explained by cardiac failure\n• P/F ratio:\n - Mild: 200-300\n - Moderate: 100-200\n - Severe: <100\n(with PEEP ≥5)",
         category: "Pulmonology",
         difficulty: "hard",
         tags: ["ARDS", "criteria"],
@@ -477,7 +478,10 @@ const prebuiltDecks: {
 ]
 
 export default function StudyPage() {
+const { toast } = useToast()
+const { state: auth } = useAuth()
   const [cards, setCards] = useState<Flashcard[]>(() => cloneCards(mockFlashcards))
+const [userCards, setUserCards] = useState<Flashcard[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isFlipped, setIsFlipped] = useState(false)
   const [direction, setDirection] = useState(0)
@@ -491,6 +495,26 @@ export default function StudyPage() {
   const cardCount = cards.length
   const currentCard = cardCount > 0 ? cards[currentIndex % cardCount] : null
   const progress = cardCount > 0 ? ((currentIndex + 1) / cardCount) * 100 : 0
+
+const storageKey = `uthsorgo:study:flashcards:${auth?.user?.id || "guest"}`
+
+const loadUserCards = useCallback(() => {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (!raw) return [] as Flashcard[]
+    const arr = JSON.parse(raw)
+    if (!Array.isArray(arr)) return []
+    return arr.filter(Boolean) as Flashcard[]
+  } catch {
+    return [] as Flashcard[]
+  }
+}, [storageKey])
+
+const saveUserCards = useCallback((arr: Flashcard[]) => {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(arr))
+  } catch {}
+}, [storageKey])
 
   const markCard = useCallback(
     (isMastered: boolean) => {
@@ -549,31 +573,44 @@ export default function StudyPage() {
     setIsFlipped(false)
   }
 
-  const handleGenerateCard = () => {
+const handleGenerateCard = async () => {
     if (!newCardPrompt.trim()) return
     setIsGeneratingCard(true)
-
-    const prompt = newCardPrompt.trim()
-    const generatedCard: Flashcard = {
-      id: crypto.randomUUID(),
-      question: prompt,
-      answer:
-        "Key takeaways:\n• Summarize the concept in three concise bullets.\n• Mention one clinical application.\n• Provide a memorable pearl for recall.",
+try {
+const aiCards = await generateAIFlashcards({
+prompt: newCardPrompt.trim(),
       category: newCardCategory,
       difficulty: newCardDifficulty,
-      tags: [],
+count: 1,
+ })
+const mapped: Flashcard[] = (aiCards || []).map((c) => ({
+id: c.id || crypto.randomUUID(),
+question: c.question,
+answer: c.answer,
+category: c.category || newCardCategory,
+difficulty: (c.difficulty as Flashcard["difficulty"]) || newCardDifficulty,
+tags: Array.isArray(c.tags) ? c.tags : [],
       mastered: false,
-    }
-
-    setTimeout(() => {
-      setCards((prev) => [generatedCard, ...prev])
+ }))
+if (mapped.length === 0) throw new Error("No card generated")
+    // persist per-user
+    setUserCards((prev) => {
+      const next = [mapped[0], ...prev]
+      saveUserCards(next)
+      return next
+    })
+    setCards((prev) => [mapped[0], ...prev])
       setCurrentIndex(0)
       setIsFlipped(false)
       setNewCardPrompt("")
+setActiveDeckId("custom")
+toast({ title: "AI card added", description: "Your flashcard is ready." })
+ } catch (e: any) {
+toast({ title: "Generation failed", description: e?.message || "Please try again.", variant: "destructive" as any })
+ } finally {
       setIsGeneratingCard(false)
       setIsGeneratorOpen(false)
-      setActiveDeckId("custom")
-    }, 500)
+ }
   }
 
   const handleReset = () => {
@@ -582,6 +619,18 @@ export default function StudyPage() {
     setIsFlipped(false)
     setActiveDeckId("core")
   }
+
+// Load persisted user cards when user changes
+useEffect(() => {
+  const arr = loadUserCards()
+  setUserCards(arr)
+  if (activeDeckId === "custom" && arr.length > 0) {
+    setCards(cloneCards(arr))
+    setCurrentIndex(0)
+    setIsFlipped(false)
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [auth?.user?.id])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -597,52 +646,52 @@ export default function StudyPage() {
         handleIncorrect()
       }
     }
-
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [currentCard, handleCorrect, handleIncorrect, handleFlip])
 
   return (
     <DoctorLayout>
-      <div className="relative flex h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900">
-        <div className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-6 py-8 gap-6 overflow-hidden">
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-            <Card className="border-0 shadow-xl bg-gradient-to-br from-blue-50 via-slate-50 to-white dark:from-slate-950 dark:via-slate-900 dark:to-slate-900">
+{/* <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-slate-950 dark:via-blue-950 dark:to-indigo-950"> */}
+{/* Header */}
+<div className="p-6">
+<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+<Card className="backdrop-blur-xl bg-white/40 dark:bg-slate-900/40 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-slate-950 dark:via-blue-950 dark:to-indigo-950 border-2 rounded-3xl">
               <CardHeader className="pb-4">
                 <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                   <div className="space-y-2">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-sm font-medium text-blue-700 dark:bg-slate-800/80 dark:text-blue-200">
+<div className="inline-flex items-center gap-2 rounded-full bg-white/70 dark:bg-slate-800/80 px-3 py-1 text-sm font-medium text-blue-700 dark:text-blue-200 backdrop-blur-sm">
                       <Sparkles className="h-4 w-4" />
                       AI Flashcards
                     </div>
                     <div>
-                      <CardTitle className="text-3xl font-bold text-slate-900 dark:text-slate-100">
+<CardTitle className="text-2xl font-bold text-slate-900 dark:text-slate-100">
                         Study Studio
                       </CardTitle>
-                      <CardDescription className="text-slate-600 dark:text-slate-400 max-w-2xl">
+<CardDescription className="text-slate-600 dark:text-slate-400">
                         Curate high-yield flashcards, flip through elegant study cards.
                       </CardDescription>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Badge variant="outline" className="capitalize">
+<Badge variant="outline" className="capitalize bg-white/50 dark:bg-slate-800/50">
                       {currentCard?.category ?? "Select a deck"}
                     </Badge>
                     <Badge variant="secondary" className="capitalize">
                       {currentCard?.difficulty ?? "—"}
                     </Badge>
-                    <Badge variant="outline">{cardCount} cards</Badge>
+<Badge variant="outline" className="bg-white/50 dark:bg-slate-800/50">{cardCount} cards</Badge>
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-               
                 <div className="flex flex-wrap gap-2">
                   {prebuiltDecks.map((deck) => (
                     <Button
                       key={deck.id}
                       variant={activeDeckId === deck.id ? "default" : "outline"}
                       size="sm"
+className={activeDeckId === deck.id ? "" : "bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm"}
                       onClick={() => {
                         setCards(cloneCards(deck.cards))
                         setCurrentIndex(0)
@@ -653,37 +702,39 @@ export default function StudyPage() {
                       {deck.name}
                     </Button>
                   ))}
-                  <Button variant="ghost" size="sm" onClick={handleReset}>
-                    <RefreshCcw className="h-5 w-5" />
+{userCards.length > 0 && (
+  <Button
+    variant={activeDeckId === "custom" ? "default" : "outline"}
+    size="sm"
+    className={activeDeckId === "custom" ? "" : "bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm"}
+    onClick={() => {
+      setCards(cloneCards(userCards))
+      setCurrentIndex(0)
+      setIsFlipped(false)
+      setActiveDeckId("custom")
+    }}
+  >
+    My Cards ({userCards.length})
+  </Button>
+)}
+<Button variant="ghost" size="sm" onClick={handleReset} className="bg-white/30 dark:bg-slate-800/30 backdrop-blur-sm">
+<RefreshCcw className="h-4 w-4" />
                   </Button>
                 </div>
               </CardContent>
             </Card>
           </motion.div>
-
-          <div className="flex flex-col gap-6 flex-1 overflow-hidden">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Card {cardCount === 0 ? 0 : currentIndex + 1} of {cardCount}
-                </p>
-                <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-                  {currentCard?.category ?? "No cards available"}
-                </h3>
-              </div>
-              <div className="inline-flex gap-2">
-                <Button variant="outline" size="icon" onClick={shuffleCards} disabled={cardCount === 0}>
-                  <Shuffle className="h-5 w-5" />
-                </Button>
-              </div>
             </div>
 
-            <div className="relative flex-1 flex items-center justify-center">
+{/* Removed progress bar section as requested */}
+
+{/* Main Flashcard Area */}
+<div className="flex-1 flex items-center justify-center px-6 pb-32">
               <AnimatePresence initial={false} custom={direction} mode="wait">
                 {currentCard ? (
                   <motion.div
                     key={currentCard.id}
-                    className="w-full max-w-3xl"
+className="w-full max-w-sm mx-auto"
                     custom={direction}
                     variants={cardVariants}
                     initial="enter"
@@ -691,61 +742,127 @@ export default function StudyPage() {
                     exit="exit"
                     transition={{ duration: 0.35, ease: "easeInOut" }}
                   >
-                    <motion.div
-                      className="relative w-full h-[600px] cursor-pointer"
-                      whileTap={{ scale: 0.98 }}
-                      drag="x"
-                      dragConstraints={{ left: 0, right: 0 }}
-                      dragElastic={0.2}
-                      onDragEnd={handleDragEnd}
-                      onClick={handleFlip}
-                    >
-                      <div className="relative h-full [transform-style:preserve-3d]" style={{ transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)", transition: "transform 0.6s ease" }}>
-                        <Card
-                          className="absolute inset-0 overflow-hidden border border-slate-200/70 dark:border-slate-800/70 bg-white/95 dark:bg-slate-900/95 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.35)]"
-                          style={{ backfaceVisibility: "hidden" }}
-                        >
-                          <CardContent className="h-full flex flex-col justify-between p-8">
-                            <div className="space-y-5">
-                              <Badge variant="outline" className="capitalize self-start">
-                                {currentCard.difficulty}
-                              </Badge>
-                              <h2 className="text-2xl font-semibold leading-relaxed text-slate-900 dark:text-slate-100">
+<motion.div
+className="relative w-full h-[500px]"
+whileTap={{ scale: 0.98 }}
+drag="x"
+dragConstraints={{ left: 0, right: 0 }}
+dragElastic={0.2}
+onDragEnd={handleDragEnd}
+style={{ perspective: "1200px" }}
+>
+<div 
+className="relative w-full h-full [transform-style:preserve-3d]" 
+style={{ 
+transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)", 
+transition: "transform 0.6s ease" 
+}}
+>
+{/* Question Side */}
+<div
+className="absolute inset-0 backdrop-blur-xl bg-white/60 dark:bg-slate-900/60 rounded-3xl shadow-2xl border border-white/20 dark:border-slate-700/20 overflow-hidden cursor-pointer"
+style={{ backfaceVisibility: "hidden" }}
+onClick={handleFlip}
+>
+<div className="flex flex-col h-full">
+{/* Header with audio button */}
+<div className="flex justify-between items-center p-6 pb-2">
+<button className="p-2 hover:bg-white/20 dark:hover:bg-slate-800/20 rounded-full transition-colors">
+<ChevronLeft className="w-5 h-5 text-slate-400" />
+</button>
+</div>
+
+{/* Content */}
+<div className="flex-1 flex flex-col justify-center items-center text-center px-8 pb-20">
+<h1 className="text-4xl font-bold text-slate-900 dark:text-white mb-4 leading-tight">
+ Question
+</h1>
+<p className="text-slate-500 dark:text-slate-400 text-sm italic mb-6">
+/{currentCard.category.toLowerCase()}/
+</p>
+<p className="text-slate-600 dark:text-slate-300 text-lg leading-relaxed">
                                 {currentCard.question}
-                              </h2>
+</p>
                             </div>
-                            <div className="flex items-center justify-between text-xs uppercase tracking-wide text-slate-400">
-                              <div className="inline-flex items-center gap-2">
-                                <Brain className="h-4 w-4" />
-                                <span>{currentCard.category}</span>
+
+{/* Action buttons */}
+<div className="grid grid-cols-2 border-t border-white/20 dark:border-slate-700/20">
+<button
+onClick={(e) => {
+e.stopPropagation();
+handleIncorrect();
+ }}
+className="py-6 flex items-center justify-center hover:bg-red-50/50 dark:hover:bg-red-950/20 transition-colors border-r border-white/20 dark:border-slate-700/20"
+>
+<XCircle className="w-10 h-10 text-red-500" />
+</button>
+<button
+onClick={(e) => {
+e.stopPropagation();
+handleCorrect();
+ }}
+className="py-6 flex items-center justify-center hover:bg-green-50/50 dark:hover:bg-green-950/20 transition-colors"
+>
+<CheckCircle className="w-10 h-10 text-green-500" />
+</button>
                               </div>
-                              <span>Click to flip</span>
                             </div>
-                          </CardContent>
-                        </Card>
-                        <Card
-                          className="absolute inset-0 overflow-hidden border border-blue-200/70 dark:border-blue-800/70 bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white shadow-[0_25px_60px_-15px_rgba(37,99,235,0.45)]"
-                          style={{ transform: "rotateY(180deg)", backfaceVisibility: "hidden" }}
-                        >
-                          <CardContent className="h-full flex flex-col justify-between p-8">
-                            <div className="space-y-5">
-                              <Badge variant="secondary" className="uppercase tracking-wide">
+</div>
+
+{/* Answer Side */}
+<div
+className="absolute inset-0 backdrop-blur-xl bg-white/60 dark:bg-slate-900/60 rounded-3xl shadow-2xl border border-white/20 dark:border-slate-700/20 overflow-hidden cursor-pointer"
+style={{ transform: "rotateY(180deg)", backfaceVisibility: "hidden" }}
+onClick={handleFlip}
+>
+<div className="flex flex-col h-full">
+{/* Header */}
+<div className="flex justify-between items-center p-6 pb-2">
+<button className="p-2 hover:bg-white/20 dark:hover:bg-slate-800/20 rounded-full transition-colors">
+<ChevronLeft className="w-5 h-5 text-slate-400" />
+</button>
+</div>
+
+{/* Content */}
+<div className="flex-1 flex flex-col justify-center items-center text-center px-8 pb-20">
+<h1 className="text-4xl font-bold text-slate-900 dark:text-white mb-4">
                                 Answer
-                              </Badge>
-                              <p className="text-lg leading-relaxed whitespace-pre-wrap">
-                                {currentCard.answer}
-                              </p>
-                              <div className="flex flex-wrap gap-2 text-xs opacity-90">
+</h1>
+<div className="flex flex-wrap justify-center gap-2 mb-6">
                                 {currentCard.tags.map((tag) => (
-                                  <Badge key={tag} variant="outline" className="bg-white/10 border-white/30">
-                                    #{tag}
-                                  </Badge>
+<span key={tag} className="text-xs px-3 py-1 bg-blue-100/60 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-full backdrop-blur-sm">
+{tag}
+</span>
                                 ))}
                               </div>
+<p className="text-slate-600 dark:text-slate-300 text-base leading-relaxed whitespace-pre-wrap">
+{currentCard.answer}
+</p>
                             </div>
-                            <p className="text-xs uppercase tracking-[0.2em] text-white/70">Tap to return</p>
-                          </CardContent>
-                        </Card>
+
+{/* Action buttons */}
+<div className="grid grid-cols-2 border-t border-white/20 dark:border-slate-700/20">
+<button
+onClick={(e) => {
+e.stopPropagation();
+handleIncorrect();
+ }}
+className="py-6 flex items-center justify-center hover:bg-red-50/50 dark:hover:bg-red-950/20 transition-colors border-r border-white/20 dark:border-slate-700/20"
+>
+<XCircle className="w-10 h-10 text-red-500" />
+</button>
+<button
+onClick={(e) => {
+e.stopPropagation();
+handleCorrect();
+ }}
+className="py-6 flex items-center justify-center hover:bg-green-50/50 dark:hover:bg-green-950/20 transition-colors"
+>
+<CheckCircle className="w-10 h-10 text-green-500" />
+</button>
+</div>
+</div>
+</div>
                       </div>
                     </motion.div>
                   </motion.div>
@@ -754,10 +871,10 @@ export default function StudyPage() {
                     key="empty"
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="w-full max-w-xl h-[480px] rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center text-center"
+className="w-full max-w-sm h-[500px] rounded-3xl border border-dashed border-white/30 dark:border-slate-600/30 backdrop-blur-xl bg-white/20 dark:bg-slate-900/20 flex flex-col items-center justify-center text-center"
                   >
-                    <BookOpen className="h-12 w-12 text-slate-400" />
-                    <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+<BookOpen className="h-16 w-16 text-slate-400" />
+<p className="mt-6 text-slate-500 dark:text-slate-400">
                       Generate a flashcard to begin your study session.
                     </p>
                   </motion.div>
@@ -765,45 +882,42 @@ export default function StudyPage() {
               </AnimatePresence>
             </div>
 
-            <div className="space-y-3">
-              <Progress value={progress} className="h-2" />
-              <div className="flex flex-wrap gap-3 items-center justify-between">
-                <div className="inline-flex items-center gap-2">
-                  <Button variant="outline" size="icon" onClick={prevCard} disabled={cardCount === 0}>
+{/* Bottom Navigation
+<div className="fixed bottom-0 left-0 right-0 p-6 backdrop-blur-xl bg-white/40 dark:bg-slate-900/40 border-t border-white/20 dark:border-slate-700/20">
+<div className="max-w-lg mx-auto">
+<div className="flex items-center justify-between mb-4">
+<div className="flex gap-2">
+<Button variant="outline" size="icon" onClick={prevCard} disabled={cardCount === 0} className="bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border-white/30 dark:border-slate-700/30">
                     <ChevronLeft className="h-5 w-5" />
                   </Button>
-                  <Button variant="outline" size="icon" onClick={handleFlip} disabled={!currentCard}>
+<Button variant="outline" size="icon" onClick={handleFlip} disabled={!currentCard} className="bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border-white/30 dark:border-slate-700/30">
                     <RotateCcw className="h-5 w-5" />
                   </Button>
-                  <Button variant="outline" size="icon" onClick={nextCard} disabled={cardCount === 0}>
+<Button variant="outline" size="icon" onClick={nextCard} disabled={cardCount === 0} className="bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border-white/30 dark:border-slate-700/30">
                     <ChevronRight className="h-5 w-5" />
                   </Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button className="bg-emerald-500 hover:bg-emerald-600" onClick={handleCorrect} disabled={!currentCard}>
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    I knew this
-                  </Button>
-                  <Button variant="destructive" onClick={handleIncorrect} disabled={!currentCard}>
-                    <XCircle className="mr-2 h-4 w-4" />
-                    Review again
+<Button variant="outline" size="icon" onClick={shuffleCards} disabled={cardCount === 0} className="bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border-white/30 dark:border-slate-700/30">
+<Shuffle className="h-5 w-5" />
                   </Button>
                 </div>
               </div>
-            </div>
-          </div>
+<p className="text-center text-sm text-slate-500 dark:text-slate-400 mb-4">
+ Take the time to sit back and listen and establish a routine for yourself.
+</p>
         </div>
-      </div>
+      </div> */}
 
+{/* AI Generator FAB */}
       <Button
-        className="fixed bottom-8 right-8 z-20 h-14 w-14 rounded-full bg-blue-600 text-white shadow-[0_18px_40px_-12px_rgba(37,99,235,0.6)] hover:bg-blue-700"
+className="fixed bottom-24 right-6 z-50 h-14 w-14 rounded-full bg-blue-600 hover:bg-blue-700 shadow-2xl backdrop-blur-sm"
         onClick={() => setIsGeneratorOpen(true)}
       >
         <Sparkles className="h-6 w-6" />
       </Button>
 
+{/* AI Generator Dialog */}
       <Dialog open={isGeneratorOpen} onOpenChange={setIsGeneratorOpen}>
-        <DialogContent className="max-w-xl">
+<DialogContent className="max-w-xl backdrop-blur-xl bg-white/90 dark:bg-slate-900/90">
           <DialogHeader>
             <DialogTitle>Generate a flashcard with AI</DialogTitle>
             <DialogDescription>
@@ -815,13 +929,14 @@ export default function StudyPage() {
               value={newCardPrompt}
               onChange={(event) => setNewCardPrompt(event.target.value)}
               placeholder="Example: Outline the first-line management of COPD exacerbation, including pharmacologic steps."
-              className="min-h-[140px]"
+className="min-h-[140px] backdrop-blur-sm bg-white/50 dark:bg-slate-800/50"
             />
             <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
               <Input
                 value={newCardCategory}
                 onChange={(event) => setNewCardCategory(event.target.value)}
                 placeholder="Category (e.g., Pulmonology)"
+className="backdrop-blur-sm bg-white/50 dark:bg-slate-800/50"
               />
               <div className="flex items-center justify-end gap-2">
                 {["easy", "medium", "hard"].map((option) => (
@@ -831,14 +946,14 @@ export default function StudyPage() {
                     variant={newCardDifficulty === option ? "default" : "outline"}
                     size="sm"
                     onClick={() => setNewCardDifficulty(option as Flashcard["difficulty"])}
-                    className="capitalize"
+className={newCardDifficulty === option ? "" : "bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm"}
                   >
                     {option}
                   </Button>
                 ))}
               </div>
             </div>
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4 text-sm text-slate-600 dark:text-slate-400 space-y-2">
+<div className="rounded-lg backdrop-blur-sm bg-white/30 dark:bg-slate-900/30 border border-white/20 dark:border-slate-700/20 p-4 text-sm text-slate-600 dark:text-slate-400 space-y-2">
               <p className="font-medium text-slate-700 dark:text-slate-300">Try these prompts</p>
               <ul className="list-disc list-inside space-y-1">
                 <li>Summarize the Ottawa ankle rules for the emergency department.</li>
