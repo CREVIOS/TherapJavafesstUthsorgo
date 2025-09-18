@@ -2,7 +2,7 @@
 "use client"
 
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react"
-import type { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack, IRemoteVideoTrack, IRemoteAudioTrack } from "agora-rtc-sdk-ng"
+import type { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack, IRemoteVideoTrack, IRemoteAudioTrack, ILocalVideoTrack } from "agora-rtc-sdk-ng"
 
 const APP_ID_ENV = process.env.NEXT_PUBLIC_AGORA_APP_ID
 
@@ -16,6 +16,9 @@ export type AgoraCallHandle = {
   setMuted: (muted: boolean) => Promise<void>
   setCameraOff: (off: boolean) => Promise<void>
   isJoined: () => boolean
+  startScreenShare: () => Promise<void>
+  stopScreenShare: () => Promise<void>
+  isScreenSharing: () => boolean
 }
 
 // Make sure the component is exported as default for dynamic import
@@ -26,11 +29,13 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
   const [client, setClient] = useState<IAgoraRTCClient | null>(null)
   const [agora, setAgora] = useState<any>(null)
   const [joined, setJoined] = useState(false)
+  const [screenSharing, setScreenSharing] = useState(false)
   const [isClient, setIsClient] = useState(false)
   const localVideoRef = useRef<HTMLDivElement>(null)
   const remoteVideoRef = useRef<HTMLDivElement>(null)
   const localOverlayRef = useRef<HTMLDivElement>(null)
   const localTracksRef = useRef<{ mic?: IMicrophoneAudioTrack; cam?: ICameraVideoTrack }>({})
+  const screenTrackRef = useRef<ILocalVideoTrack | undefined>(undefined)
   const remoteTrackRef = useRef<{ video?: IRemoteVideoTrack; audio?: IRemoteAudioTrack }>({})
   const desiredMuteRef = useRef<boolean>(false)
   const desiredCameraOffRef = useRef<boolean>(false)
@@ -201,11 +206,17 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
       await client?.unpublish()
       localTracksRef.current.cam?.close()
       localTracksRef.current.mic?.close()
+      if (screenTrackRef.current) {
+        try { await client?.unpublish(screenTrackRef.current) } catch {}
+        try { screenTrackRef.current.close() } catch {}
+      }
       remoteTrackRef.current.video?.stop()
       await client?.leave()
     } finally {
       setJoined(false)
       localTracksRef.current = {}
+      setScreenSharing(false)
+      screenTrackRef.current = undefined
     }
   }
 
@@ -223,12 +234,42 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
     }
   }
 
+  const startScreenShare = async () => {
+    if (!client || !agora || screenTrackRef.current) return
+    try {
+      // createScreenVideoTrack supports different capture sources; 'auto' lets browser choose
+      const screen = await agora.createScreenVideoTrack({}, "auto")
+      screenTrackRef.current = screen
+      await client.publish(screen)
+      // Stop automatically when user ends sharing from browser UI
+      ;(screen as any).on?.("track-ended", async () => {
+        await stopScreenShare()
+      })
+      setScreenSharing(true)
+    } catch (e) {
+      console.error("Failed to start screen sharing", e)
+    }
+  }
+
+  const stopScreenShare = async () => {
+    if (!client || !screenTrackRef.current) { setScreenSharing(false); return }
+    try {
+      await client.unpublish(screenTrackRef.current)
+    } catch {}
+    try { screenTrackRef.current.close() } catch {}
+    screenTrackRef.current = undefined
+    setScreenSharing(false)
+  }
+
   useImperativeHandle(ref, () => ({
     join,
     leave,
     setMuted,
     setCameraOff,
     isJoined: () => joined,
+    startScreenShare,
+    stopScreenShare,
+    isScreenSharing: () => screenSharing,
   }))
 
   return (

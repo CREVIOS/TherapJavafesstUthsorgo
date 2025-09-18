@@ -2,18 +2,18 @@
 
 import { AppointmentCalendar } from "./appointment-calendar"
 //import { AppointmentStats } from "./appointment-stats"
-import { NewAppointmentDialog } from "./new-appointment-dialog"
+// import { NewAppointmentDialog } from "./new-appointment-dialog"
 import { ScheduleManagementDialog } from "./schedule-management-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Plus, Calendar, CalendarClock } from "lucide-react"
+import {  Calendar, CalendarClock } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export function AppointmentManagement() {
   return (
     <div className="space-y-8">
       {/* Header with Gradient */}
-      <div className="relative rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 p-6 mb-10 overflow-hidden shadow-lg">
+      <div className="relative rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 p-6 mb-10 overflow-hidden">
         <div className="absolute inset-0 bg-white/40 backdrop-blur-md" />
         <div className="absolute right-0 bottom-0 w-80 h-80 bg-gradient-to-bl from-blue-100/40 to-indigo-200/40 rounded-full -mr-20 -mb-20 blur-3xl" />
         <div className="absolute left-0 top-0 w-40 h-40 bg-gradient-to-tr from-purple-100/20 to-indigo-200/20 rounded-full -ml-10 -mt-10 blur-2xl" />
@@ -50,7 +50,7 @@ export function AppointmentManagement() {
             <div className="p-2 rounded-md bg-blue-100 text-blue-700 shadow-sm">
               <Calendar className="w-5 h-5" />
             </div>
-            Calendar View
+            Schedule
           </CardTitle>
         </CardHeader>
         <CardContent className="p-6">
