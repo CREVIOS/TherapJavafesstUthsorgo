@@ -20,7 +20,7 @@ import { Calendar, Clock, Download, Eye, MapPin, Phone, Pill, Plus, Star, TestTu
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/auth-context"
 import { Skeleton } from "@/components/ui/skeleton"
-import { apiGet, listPatientConsultations, listPatientTests, listPatientReports, type PatientConsultationLite, type PatientTest, type PatientReport, listPatientMedications, listPatientConsultationTests, type ConsultationTestInfo } from "@/lib/api"
+import { apiGet, listPatientConsultations, type PatientConsultationLite } from "@/lib/api"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Link from "next/link"
@@ -50,10 +50,7 @@ export function PatientConsultations() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [consultations, setConsultations] = useState<PatientConsultationLite[]>([])
-  const [tests, setTests] = useState<PatientTest[]>([])
-  const [reports, setReports] = useState<PatientReport[]>([])
-  const [medicationsByConsultation, setMedicationsByConsultation] = useState<Record<string, any[]>>({})
-  const [rpcTestsByConsultation, setRpcTestsByConsultation] = useState<Record<string, ConsultationTestInfo[]>>({})
+  
   const [query, setQuery] = useState("")
   const [tab, setTab] = useState<"all" | "in-progress" | "completed">("all")
 
@@ -120,30 +117,9 @@ export function PatientConsultations() {
       setError(null)
       try {
         console.log('[Consultations] Loading data for patient', state.user.id)
-        const [cons, pts, reps, meds, rpcTests] = await Promise.all([
-          listPatientConsultations(state.user.id),
-          listPatientTests(state.user.id),
-          listPatientReports(state.user.id),
-          listPatientMedications(state.user.id),
-          listPatientConsultationTests(state.user.id)
-        ])
+        const cons = await listPatientConsultations(state.user.id)
         console.log('[Consultations] consultations:', cons)
-        console.log('[Consultations] tests (legacy):', pts)
-        console.log('[Consultations] reports:', reps)
-        console.log('[Consultations] medications:', meds)
-        console.log('[Consultations] rpcTests via backend:', rpcTests)
         setConsultations(cons)
-        setTests(pts)
-        setReports(reps)
-        // Map RPC tests by consultation_id
-        const rpcMap: Record<string, ConsultationTestInfo[]> = {}
-        ;(rpcTests || []).forEach((t) => {
-          const cid = String((t as any).consultation_id)
-          if (!rpcMap[cid]) rpcMap[cid] = []
-          rpcMap[cid].push(t)
-        })
-        console.log('[Consultations] rpcTestsByConsultation map:', rpcMap)
-        setRpcTestsByConsultation(rpcMap)
         // Ensure provider metadata for consultations
         try {
           const consProviderIds = Array.from(new Set(cons.map(c => c.providerId).filter(Boolean)))
@@ -162,15 +138,6 @@ export function PatientConsultations() {
             setProviderMap(updated)
           }
         } catch {}
-        // Map medications to consultation if consultationId exists
-        const map: Record<string, any[]> = {}
-        ;(meds as any[]).forEach((m: any) => {
-          const cid = m.consultationId || m.consultation_id
-          if (!cid) return
-          if (!map[cid]) map[cid] = []
-          map[cid].push(m)
-        })
-        setMedicationsByConsultation(map)
       } catch (e: any) {
         console.error('[Consultations] Load error:', e)
         setError(e?.message || 'Failed to load consultations')
@@ -181,27 +148,7 @@ export function PatientConsultations() {
     load()
   }, [state.user?.id])
 
-  const testsByConsultation = useMemo(() => {
-    const map: Record<string, PatientTest[]> = {}
-    tests.forEach(t => {
-      const cid = (t as any).consultation_id
-      if (!cid) return
-      if (!map[cid]) map[cid] = []
-      map[cid].push(t)
-    })
-    return map
-  }, [tests])
-
-  const reportsByConsultation = useMemo(() => {
-    const map: Record<string, PatientReport[]> = {}
-    reports.forEach(r => {
-      const cid = (r as any).related_consultation_id
-      if (!cid) return
-      if (!map[cid]) map[cid] = []
-      map[cid].push(r)
-    })
-    return map
-  }, [reports])
+  
 
   const safeDate = (v?: string | null) => {
     try { return v ? format(new Date(v), "MMM dd, yyyy HH:mm") : '-' } catch { return '-' }
@@ -337,10 +284,6 @@ export function PatientConsultations() {
                       trigger={<Button variant="ghost" size="sm" className="hover:bg-slate-100">Details</Button>}
                       consultation={c}
                       providerMap={providerMap}
-                      testsByConsultation={testsByConsultation}
-                      rpcTestsByConsultation={rpcTestsByConsultation as any}
-                      reportsByConsultation={reportsByConsultation}
-                      medicationsByConsultation={medicationsByConsultation}
                     />
                   </div>
                 </div>

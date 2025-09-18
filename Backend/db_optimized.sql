@@ -637,6 +637,30 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 
 
+-- Returns medications info per consultation for a patient
+CREATE OR REPLACE FUNCTION get_patient_consultation_medications(patient_uuid UUID)
+RETURNS TABLE(
+    consultation_id UUID,
+    medication_name VARCHAR(255),
+    dosage VARCHAR(100),
+    frequency VARCHAR(100)
+)
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        pm.consultation_id,
+        pm.medication_name,
+        pm.dosage,
+        pm.frequency
+    FROM patient_medications pm
+    WHERE pm.patient_id = patient_uuid
+      AND pm.consultation_id IS NOT NULL
+    ORDER BY pm.consultation_id, pm.created_at DESC;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+
 -- -----------------------------
 -- Misc consistency / constraints
 -- -----------------------------
