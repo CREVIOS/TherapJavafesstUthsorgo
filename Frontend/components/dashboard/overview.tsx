@@ -11,6 +11,7 @@ import { useEffect, useState } from "react"
 import { apiGet } from "@/lib/api"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
+import type { Route } from "next"
 
 export function DashboardOverview() {
   const { state } = useMedical()
@@ -68,13 +69,9 @@ export function DashboardOverview() {
 
   return (
     <div className="space-y-6">
-      {/* Header with Gradient */}
-      <div className="relative rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 p-6 mb-10 overflow-hidden shadow-lg">
-        <div className="absolute inset-0 bg-white/40 backdrop-blur-md" />
-        <div className="absolute right-0 bottom-0 w-80 h-80 bg-gradient-to-bl from-blue-100/40 to-indigo-200/40 rounded-full -mr-20 -mb-20 blur-3xl" />
-        <div className="absolute left-0 top-0 w-40 h-40 bg-gradient-to-tr from-purple-100/20 to-indigo-200/20 rounded-full -ml-10 -mt-10 blur-2xl" />
-        
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+      {/* Header - clean, bordered, no shadow */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 mb-10">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="animate-fade-in">
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-gray-900 mb-3 tracking-tight">
               Good morning, Dr. {auth.user?.name?.split(' ')[0]}
@@ -92,15 +89,15 @@ export function DashboardOverview() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3 w-full md:w-auto mt-4 md:mt-0">
-            <Button asChild className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/20 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-300 w-full sm:w-auto">
-              <Link href="/doctor/diagnostics" className="flex items-center px-1 py-0.5">
+            <Button asChild className="bg-blue-600 hover:bg-blue-700 shadow-none transition-colors duration-200 w-full sm:w-auto">
+              <Link href={"/doctor/diagnostics" as Route} className="flex items-center px-1 py-0.5">
                 <span className="p-1 bg-blue-500/20 rounded-full mr-2 backdrop-blur-md">
                   <Brain className="w-4 h-4" />
                 </span>
                 New Diagnosis
               </Link>
             </Button>
-            <Button variant="outline" asChild className="border-blue-200 text-blue-700 hover:text-blue-800 hover:bg-blue-50 shadow-sm hover:shadow-md transition-all duration-300 w-full sm:w-auto">
+            <Button variant="outline" asChild className="border-blue-200 text-blue-700 hover:text-blue-800 hover:bg-blue-50 shadow-none transition-colors duration-200 w-full sm:w-auto">
               <Link href="/doctor/appointments" className="flex items-center px-1 py-0.5">
                 <span className="p-1 bg-blue-500/10 rounded-full mr-2">
                   <Plus className="w-4 h-4" />
@@ -114,62 +111,58 @@ export function DashboardOverview() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card className="overflow-hidden group border border-slate-200 hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="absolute h-1.5 w-full top-0 left-0 bg-gradient-to-r from-blue-500 to-blue-600 opacity-80"></div>
+        <Card className="overflow-hidden group border border-slate-200 bg-white">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-6">
-            <CardTitle className="text-sm font-medium group-hover:text-blue-700 transition-colors duration-200">Active Patients</CardTitle>
-            <div className="p-2.5 rounded-full bg-blue-50 group-hover:bg-blue-100 transition-all duration-300 shadow-sm group-hover:shadow">
+            <CardTitle className="text-sm font-medium">Active Patients</CardTitle>
+            <div className="p-2.5 rounded-full bg-blue-50">
               <Users className="h-4 w-4 text-blue-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-slate-800 flex items-center group-hover:scale-105 origin-left transition-transform duration-300">247</div>
+            <div className="text-3xl font-bold text-slate-800 flex items-center">247</div>
             <p className="text-xs text-muted-foreground flex items-center gap-1 mt-2">
               <span className="inline-flex items-center text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md text-xs font-medium shadow-sm">+12%</span> from last month
             </p>
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden group border border-slate-200 hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="absolute h-1.5 w-full top-0 left-0 bg-gradient-to-r from-indigo-500 to-indigo-600 opacity-80"></div>
+        <Card className="overflow-hidden group border border-slate-200 bg-white">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-6">
-            <CardTitle className="text-sm font-medium group-hover:text-indigo-700 transition-colors duration-200">Active Medications</CardTitle>
-            <div className="p-2.5 rounded-full bg-indigo-50 group-hover:bg-indigo-100 transition-all duration-300 shadow-sm group-hover:shadow">
+            <CardTitle className="text-sm font-medium">Active Medications</CardTitle>
+            <div className="p-2.5 rounded-full bg-indigo-50">
               <Pill className="h-4 w-4 text-indigo-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-slate-800 flex items-center group-hover:scale-105 origin-left transition-transform duration-300">{activeMedications}</div>
+            <div className="text-3xl font-bold text-slate-800 flex items-center">{activeMedications}</div>
             <p className="text-xs text-muted-foreground mt-2">Across all patients</p>
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden group border border-slate-200 hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="absolute h-1.5 w-full top-0 left-0 bg-gradient-to-r from-violet-500 to-violet-600 opacity-80"></div>
+        <Card className="overflow-hidden group border border-slate-200 bg-white">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-6">
-            <CardTitle className="text-sm font-medium group-hover:text-violet-700 transition-colors duration-200">AI Diagnostics</CardTitle>
-            <div className="p-2.5 rounded-full bg-violet-50 group-hover:bg-violet-100 transition-all duration-300 shadow-sm group-hover:shadow">
+            <CardTitle className="text-sm font-medium">AI Diagnostics</CardTitle>
+            <div className="p-2.5 rounded-full bg-violet-50">
               <Brain className="h-4 w-4 text-violet-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-slate-800 flex items-center group-hover:scale-105 origin-left transition-transform duration-300">156</div>
+            <div className="text-3xl font-bold text-slate-800 flex items-center">156</div>
             <p className="text-xs text-muted-foreground flex items-center gap-1 mt-2">
               <span className="inline-flex items-center text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md text-xs font-medium shadow-sm">+8%</span> this week
             </p>
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden group border border-slate-200 hover:border-slate-300 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="absolute h-1.5 w-full top-0 left-0 bg-gradient-to-r from-amber-500 to-amber-600 opacity-80"></div>
+        <Card className="overflow-hidden group border border-slate-200 bg-white">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-6">
-            <CardTitle className="text-sm font-medium group-hover:text-amber-700 transition-colors duration-200">Alerts</CardTitle>
-            <div className="p-2.5 rounded-full bg-amber-50 group-hover:bg-amber-100 transition-all duration-300 shadow-sm group-hover:shadow">
+            <CardTitle className="text-sm font-medium">Alerts</CardTitle>
+            <div className="p-2.5 rounded-full bg-amber-50">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-slate-800 flex items-center group-hover:scale-105 origin-left transition-transform duration-300">{criticalAlerts + warningAlerts}</div>
+            <div className="text-3xl font-bold text-slate-800 flex items-center">{criticalAlerts + warningAlerts}</div>
             <p className="text-xs text-muted-foreground mt-2">
               <span className="font-medium text-red-500">{criticalAlerts}</span> critical, <span className="font-medium text-amber-500">{warningAlerts}</span> warnings
             </p>
@@ -180,11 +173,10 @@ export function DashboardOverview() {
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recent Diagnostics */}
-        <Card className="lg:col-span-2 border border-slate-200 shadow-lg overflow-hidden group hover:border-slate-300 transition-all duration-300">
-          <div className="absolute h-1.5 w-full top-0 left-0 bg-gradient-to-r from-blue-600 to-violet-600 opacity-90"></div>
-          <CardHeader className="bg-gradient-to-r from-slate-50 to-white border-b border-slate-100/80">
+        <Card className="lg:col-span-2 border border-slate-200 bg-white overflow-hidden group">
+          <CardHeader className="bg-white border-b border-slate-100/80">
             <CardTitle className="flex items-center gap-2.5 text-slate-800">
-              <div className="p-2 rounded-md bg-violet-100 text-violet-700 shadow-sm group-hover:shadow group-hover:bg-violet-200 transition-all duration-300">
+              <div className="p-2 rounded-md bg-violet-100 text-violet-700">
                 <Brain className="w-5 h-5" />
               </div>
               Recent AI Diagnostics
@@ -222,7 +214,7 @@ export function DashboardOverview() {
                   time: "6 hours ago",
                 },
               ]).map((diagnostic, index) => (
-                <div key={index} className="flex items-center justify-between p-5 border border-slate-200 hover:border-slate-300 rounded-xl bg-white hover:bg-slate-50 transition-all duration-300 group/item shadow-sm hover:shadow-md">
+                <div key={index} className="flex items-center justify-between p-5 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 transition-colors duration-200 group/item">
                   <div className="flex-1">
                     <div className="flex items-center gap-2.5">
                       <h4 className="font-medium text-slate-800 group-hover/item:text-blue-700 transition-colors duration-200">{diagnostic.patient}</h4>
@@ -234,7 +226,7 @@ export function DashboardOverview() {
                               ? "default"
                               : "secondary"
                         }
-                        className={`${diagnostic.urgency === "high" ? "animate-pulse shadow-sm" : "shadow-sm"}`}
+                        className={`${diagnostic.urgency === "high" ? "animate-pulse" : ""}`}
                       >
                         {diagnostic.urgency}
                       </Badge>
@@ -249,7 +241,7 @@ export function DashboardOverview() {
                             : diagnostic.confidence > 80 
                               ? "bg-blue-100" 
                               : "bg-amber-100"
-                        } shadow-sm`} 
+                        }`} 
                       />
                       <span className="text-xs text-muted-foreground">{diagnostic.confidence}% confidence</span>
                     </div>
@@ -259,7 +251,7 @@ export function DashboardOverview() {
                     <Button 
                       variant="outline" 
                       size="sm" 
-                      className="opacity-0 group-hover/item:opacity-100 transition-all duration-300 text-blue-600 hover:text-blue-800 hover:bg-blue-50 border-blue-100"
+                      className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 text-blue-600 hover:text-blue-800 hover:bg-blue-50 border-blue-100"
                     >
                       <span className="text-xs mr-1">Details</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -271,10 +263,10 @@ export function DashboardOverview() {
             <div className="mt-6">
               <Button 
                 variant="outline" 
-                className="w-full bg-transparent border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-blue-700 hover:text-blue-800 transition-all duration-300 shadow-sm hover:shadow" 
+                className="w-full bg-transparent border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-blue-700 hover:text-blue-800 transition-colors duration-200" 
                 asChild
               >
-                <Link href="/doctor/diagnostics" className="flex items-center justify-center gap-1 py-5">
+                <Link href={"/doctor/diagnostics" as Route} className="flex items-center justify-center gap-1 py-5">
                   View All Diagnostics
                   <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-0.5 transition-transform duration-300" />
                 </Link>
@@ -284,11 +276,10 @@ export function DashboardOverview() {
         </Card>
 
         {/* Alerts & Notifications */}
-        <Card className="border border-slate-200 shadow-lg overflow-hidden group hover:border-slate-300 transition-all duration-300">
-          <div className="absolute h-1.5 w-full top-0 left-0 bg-gradient-to-r from-amber-500 to-red-500 opacity-90"></div>
-          <CardHeader className="bg-gradient-to-r from-slate-50 to-white border-b border-slate-100/80">
+        <Card className="border border-slate-200 bg-white overflow-hidden group">
+          <CardHeader className="bg-white border-b border-slate-100/80">
             <CardTitle className="flex items-center gap-2.5 text-slate-800">
-              <div className="p-2 rounded-md bg-amber-100 text-amber-700 shadow-sm group-hover:shadow group-hover:bg-amber-200 transition-all duration-300">
+              <div className="p-2 rounded-md bg-amber-100 text-amber-700">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               Active Alerts
@@ -298,14 +289,14 @@ export function DashboardOverview() {
           <CardContent className="p-6">
             <div className="space-y-3">
               {state.alerts.slice(0, 4).map((alert) => (
-                <div key={alert.id} className="flex items-start gap-3 p-4 border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 transition-all duration-300 rounded-xl group/item shadow-sm hover:shadow-md">
+                <div key={alert.id} className="flex items-start gap-3 p-4 border border-slate-200 bg-white hover:bg-slate-50 transition-colors duration-200 rounded-xl group/item">
                   <div
                     className={`h-3.5 w-3.5 rounded-full mt-1.5 ${
                       alert.severity === "error"
-                        ? "bg-red-500 animate-pulse shadow"
+                        ? "bg-red-500 animate-pulse"
                         : alert.severity === "warning"
-                          ? "bg-amber-500 shadow"
-                          : "bg-blue-500 shadow"
+                          ? "bg-amber-500"
+                          : "bg-blue-500"
                     }`}
                   />
                   <div className="flex-1">
@@ -318,7 +309,7 @@ export function DashboardOverview() {
             <div className="mt-6">
               <Button 
                 variant="outline" 
-                className="w-full bg-transparent border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-amber-700 hover:text-amber-800 transition-all duration-300 shadow-sm hover:shadow py-5"
+                className="w-full bg-transparent border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-amber-700 hover:text-amber-800 transition-colors duration-200 py-5"
               >
                 <span className="flex items-center justify-center gap-1">
                   View All Alerts

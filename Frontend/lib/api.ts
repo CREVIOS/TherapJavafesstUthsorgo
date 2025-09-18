@@ -164,13 +164,6 @@ export async function apiGet<T>(path: string, skipAuth: boolean = false): Promis
   }
 }
 
-// Invalidate micro-cache for specific GET path (exact key match)
-export function invalidateApiGet(path: string, skipAuth: boolean = false): void {
-  const cacheKey = `${path}|skip:${skipAuth ? 1 : 0}`
-  apiGetCache.delete(cacheKey)
-  apiGetInflight.delete(cacheKey)
-}
-
 
 // Types for appointment data - matching the actual API response format
 export interface AppointmentWithPatient {
@@ -495,7 +488,7 @@ const patientMedicationsInflight: Map<string, Promise<MedicationResponse[]>> = n
 export async function listPatientMedications(patientId: string): Promise<MedicationResponse[]> {
   const cacheKey = String(patientId)
   const now = Date.now()
-  const CACHE_TTL_MS = 240_000
+  const CACHE_TTL_MS = 120_000
 
   const cached = patientMedicationsCache.get(cacheKey)
   const firstKey = `first:medications:${cacheKey}`
@@ -648,9 +641,6 @@ export async function createConsultationRecord(payload: Partial<ConsultationReco
     plan: payload.plan,
     prescription: payload.prescription,
     followUpInstructions: payload.followUpInstructions,
-    providerNotes: payload.providerNotes,
-    followUpRequired: payload.followUpRequired,
-    nextAppointmentRecommended: payload.nextAppointmentRecommended,
     durationMinutes: payload.durationMinutes,
     vitalSigns: payload.vitalSigns,
     diagnosticResults: payload.diagnosticResults,
@@ -790,7 +780,7 @@ const patientConsultationTestsInflight: Map<string, Promise<ConsultationTestInfo
 export async function listPatientConsultationTestsViaRPC(patientId: string): Promise<ConsultationTestInfo[]> {
   const cacheKey = String(patientId)
   const now = Date.now()
-  const CACHE_TTL_MS = 240_000
+  const CACHE_TTL_MS = 120_000
 
   const cached = patientConsultationTestsCache.get(cacheKey)
   const firstKey = `first:rpc_cons_tests:${cacheKey}`
@@ -836,85 +826,6 @@ export async function listPatientConsultationTests(patientId: string): Promise<C
   return listPatientConsultationTestsViaRPC(patientId)
 }
 
-// Patient consultation medications (via Backend => RPC)
-export type ConsultationMedicationInfo = {
-  consultation_id: string
-  medication_name: string | null
-  dosage: string | null
-  frequency: string | null
-}
-
-const patientConsultationMedsCache: Map<string, { timestamp: number; data: ConsultationMedicationInfo[] }> = new Map()
-const patientConsultationMedsInflight: Map<string, Promise<ConsultationMedicationInfo[]>> = new Map()
-
-export async function listPatientConsultationMedicationsViaRPC(patientId: string): Promise<ConsultationMedicationInfo[]> {
-  const cacheKey = String(patientId)
-  const now = Date.now()
-  const CACHE_TTL_MS = 240_000
-
-  const cached = patientConsultationMedsCache.get(cacheKey)
-  const firstKey = `first:rpc_cons_meds:${cacheKey}`
-  const isFirstCall = !firstLoadByKey.has(firstKey)
-  if (!isFirstCall && cached && now - cached.timestamp < CACHE_TTL_MS) {
-    return cached.data
-  }
-
-  const existing = patientConsultationMedsInflight.get(cacheKey)
-  if (existing) return await existing
-
-  const p = (async () => {
-    const data = await apiGet<unknown[]>(`/patients/${patientId}/consultation-medications`)
-    const arr = (Array.isArray(data) ? data : []).map((row: any) => ({
-      consultation_id: row.consultation_id ?? row.consultationId ?? row.consultationid,
-      medication_name: row.medication_name ?? row.medicationName ?? null,
-      dosage: row.dosage ?? null,
-      frequency: row.frequency ?? null,
-    })) as ConsultationMedicationInfo[]
-    patientConsultationMedsCache.set(cacheKey, { timestamp: Date.now(), data: arr })
-    if (isFirstCall) firstLoadByKey.add(firstKey)
-    return arr
-  })()
-
-  patientConsultationMedsInflight.set(cacheKey, p)
-  try {
-    return await p
-  } finally {
-    patientConsultationMedsInflight.delete(cacheKey)
-  }
-}
-
-// NEW: Patient + Consultation scoped endpoints backed by Java controllers
-export async function listPatientConsultationTestsByConsultation(
-  patientId: string,
-  consultationId: string
-): Promise<ConsultationTestInfo[]> {
-  const data = await apiGet<unknown[]>(`/patients/${patientId}/consultations/${consultationId}/tests`)
-  const arr = (Array.isArray(data) ? data : []).map((row: any) => ({
-    consultation_id: row.consultation_id ?? row.consultationId ?? consultationId,
-    test_id: row.test_id ?? row.testId ?? row.id ?? null,
-    test_name: row.test_name ?? row.testName ?? null,
-    test_code: row.test_code ?? row.testCode ?? null,
-    test_description: row.test_description ?? row.testDescription ?? null,
-    result_summary: row.result_summary ?? row.resultSummary ?? null,
-    abnormal_flags: row.abnormal_flags ?? row.abnormalFlags ?? null,
-  })) as ConsultationTestInfo[]
-  return arr
-}
-
-export async function listPatientConsultationMedicationsByConsultation(
-  patientId: string,
-  consultationId: string
-): Promise<ConsultationMedicationInfo[]> {
-  const data = await apiGet<unknown[]>(`/patients/${patientId}/consultations/${consultationId}/medications`)
-  const arr = (Array.isArray(data) ? data : []).map((row: any) => ({
-    consultation_id: row.consultation_id ?? row.consultationId ?? consultationId,
-    medication_name: row.medication_name ?? row.medicationName ?? null,
-    dosage: row.dosage ?? null,
-    frequency: row.frequency ?? null,
-  })) as ConsultationMedicationInfo[]
-  return arr
-}
-
 // Patient-facing: list consultations for a patient
 export type PatientConsultationLite = {
   id: string
@@ -944,7 +855,7 @@ export type PatientConsultationLite = {
 }
 
 export async function listPatientConsultations(patientId: string): Promise<PatientConsultationLite[]> {
-  const CACHE_TTL_MS = 180_000
+  const CACHE_TTL_MS = 120_000
   const cacheKey = `consultations:${patientId}`
   ;(globalThis as any)._consultationsCache = (globalThis as any)._consultationsCache || new Map()
   ;(globalThis as any)._consultationsInflight = (globalThis as any)._consultationsInflight || new Map()
@@ -1029,7 +940,7 @@ export async function listPatientTests(patientId: string): Promise<PatientTest[]
   try {
     const cacheKey = String(patientId)
     const now = Date.now()
-    const CACHE_TTL_MS = 240_000 
+    const CACHE_TTL_MS = 30_000 
 
     const cached = patientTestsCache.get(cacheKey)
     const firstKey = `first:tests:${cacheKey}`
@@ -1089,7 +1000,7 @@ export async function listPatientReports(patientId: string): Promise<PatientRepo
   try {
     const cacheKey = String(patientId)
     const now = Date.now()
-    const CACHE_TTL_MS = 240_000
+    const CACHE_TTL_MS = 120_000
 
     const cached = patientReportsCache.get(cacheKey)
     const firstKey = `first:reports:${cacheKey}`
@@ -1260,42 +1171,5 @@ export async function deletePatientReport(patientId: string, reportId: string): 
 
 export async function getPatientReport(patientId: string, reportId: string): Promise<PatientReport> {
   return apiGet<PatientReport>(`/patients/${patientId}/reports/${reportId}`)
-}
-
-// Build absolute URL from backend-provided urlPath (which includes /api/v1/...)
-function buildAbsoluteBackendUrl(urlPath: string): string {
-  try {
-    const base = new URL(DEFAULT_BASE_URL)
-    // Ensure urlPath starts with '/'
-    const normalized = urlPath.startsWith('/') ? urlPath : `/${urlPath}`
-    return `${base.origin}${normalized}`
-  } catch {
-    // Fallback: best-effort join
-    return `${DEFAULT_BASE_URL.replace(/\/?api\/v1$/, '')}${urlPath.startsWith('/') ? '' : '/'}${urlPath}`
-  }
-}
-
-// Get a short-lived signed URL for a patient's report file
-export async function getReportSignedUrl(patientId: string, reportId: string): Promise<string> {
-  // Quiet fetch to avoid noisy console logs if backend forbids this route
-  const token = await getAccessToken()
-  try {
-    const response = await fetch(`${DEFAULT_BASE_URL}/patients/${patientId}/reports/${reportId}/signed-url`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      credentials: 'include',
-    })
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`)
-    }
-    const data = (await response.json()) as { urlPath?: string }
-    if (!data?.urlPath) throw new Error('No urlPath')
-    return buildAbsoluteBackendUrl(data.urlPath)
-  } catch {
-    // Let caller decide how to handle (typically fallback to stored URL)
-    throw new Error('Signed URL unavailable')
-  }
 }
 

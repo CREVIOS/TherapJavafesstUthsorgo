@@ -10,7 +10,7 @@ import HealthPlanModal from "@/components/patient/health-plan-modal"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Globe, AlertTriangle, Mic, MicOff, Camera, CameraOff, PhoneOff, Video, Save, CheckCircle, FileText, Printer } from "lucide-react"
+import { Globe, AlertTriangle, Mic, MicOff, Camera, CameraOff, PhoneOff, Video, Save, CheckCircle, FileText, Printer, MonitorUp, MonitorX } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { AgoraCall } from "./agora-call"
 import { useAuth } from "@/contexts/auth-context"
@@ -79,6 +79,7 @@ export function ConsultationInterface() {
   const [joined, setJoined] = useState(false)
   const [callReady, setCallReady] = useState(false)
   const [channel, setChannel] = useState<string | null>(null)
+  const [screenSharing, setScreenSharing] = useState(false)
 
   useEffect(() => {
     const load = async () => {
@@ -524,6 +525,32 @@ export function ConsultationInterface() {
               </TooltipTrigger>
               <TooltipContent>
                 <p>{cameraOff ? "Turn Camera On" : "Turn Camera Off"}</p>
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={screenSharing ? "default" : "outline"}
+                  size="icon"
+                  disabled={!callReady || !joined}
+                  onClick={async () => {
+                    const api = (callRef as any).current
+                    if (!api) return
+                    try {
+                      if (screenSharing) {
+                        await api.stopScreenShare(); setScreenSharing(false)
+                      } else {
+                        await api.startScreenShare(); setScreenSharing(true)
+                      }
+                    } catch {}
+                  }}
+                  className="h-9 w-9"
+                >
+                  {screenSharing ? <MonitorX className="w-4 h-4" /> : <MonitorUp className="w-4 h-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{screenSharing ? "Stop sharing" : "Share screen"}</p>
               </TooltipContent>
             </Tooltip>
             {!joined ? (
