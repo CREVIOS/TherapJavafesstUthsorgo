@@ -56,13 +56,7 @@ class HealthPlanServiceTest {
                 .id(UUID.randomUUID())
                 .patient(testPatient)
                 .createdBy(testProvider)
-                .planType("Treatment Plan")
-                .title("Recovery Plan")
-                .description("Post-surgery recovery plan")
-                .goals("Full recovery within 6 weeks")
-                .instructions("Rest and physiotherapy")
-                .startDate(LocalDate.now())
-                .endDate(LocalDate.now().plusWeeks(6))
+                .planName("Recovery Plan")
                 .isActive(true)
                 .createdAt(Instant.now())
                 .build();
@@ -128,13 +122,13 @@ class HealthPlanServiceTest {
 
     @Test
     void update_shouldSaveAndReturnUpdatedHealthPlan() {
-        testHealthPlan.setTitle("Updated Recovery Plan");
+        testHealthPlan.setPlanName("Updated Recovery Plan");
         when(repository.save(testHealthPlan)).thenReturn(testHealthPlan);
 
         HealthPlan result = healthPlanService.update(testHealthPlan);
 
         assertThat(result).isEqualTo(testHealthPlan);
-        assertThat(result.getTitle()).isEqualTo("Updated Recovery Plan");
+        assertThat(result.getPlanName()).isEqualTo("Updated Recovery Plan");
         verify(repository).save(testHealthPlan);
     }
 
