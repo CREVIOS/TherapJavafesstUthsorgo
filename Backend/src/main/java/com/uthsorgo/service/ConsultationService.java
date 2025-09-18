@@ -80,8 +80,6 @@ public class ConsultationService {
         return consultationRepository.findProviderConsultationsSince(provider, since);
     }
 
-    // Removed: getConsultationsByType
-
     public Optional<ConsultationRecord> getConsultationByAppointment(UUID appointmentId) {
         List<ConsultationRecord> consultations = consultationRepository.findByAppointmentId(appointmentId);
         return consultations.isEmpty() ? Optional.empty() : Optional.of(consultations.get(0));

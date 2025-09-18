@@ -1,0 +1,112 @@
+x-default-env: &default-env
+  env_file:
+    - .env
+
+networks:
+  uthsorgo:
+    driver: bridge
+
+volumes:
+  backend_uploads:
+  redis_data:
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+
+  backend:
+    build:
+      context: ./Backend
+    image: uthsorgo/backend:local
+    <<: *default-env
+    environment:
+      PORT: 8081
+      SPRING_PROFILES_ACTIVE: development
+      FILE_UPLOAD_DIR: /data/uploads
+      # DATABASE_URL, SUPABASE_*, etc may be provided via .env
+    volumes:
+      - backend_uploads:/data/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+
+  ai:
+    build:
+      context: ./AI
+    image: uthsorgo/ai:local
+    <<: *default-env
+    environment:
+      PORT: 8000
+      HOST: 0.0.0.0
+      RELOAD: "false"
+      USE_GRANIAN: "true"
+      LOG_LEVEL: info
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+
+  bmdc:
+    build:
+      context: ./BMDC
+    image: uthsorgo/bmdc:local
+    <<: *default-env
+    environment:
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+
+  frontend:
+    build:
+      context: ./Frontend
+    image: uthsorgo/frontend:local
+    <<: *default-env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Public URLs exposed to the browser
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:8081/api/v1
+      NEXT_PUBLIC_AI_SERVICE_URL: http://localhost:8000
+      NEXT_PUBLIC_BASE_URL: http://localhost:3000
+      # Internal service URLs used by Next.js rewrites
+      BACKEND_SERVICE_URL: http://backend:8081
+      BMDC_SERVICE_URL: http://bmdc:8080
+      AI_SERVICE_URL: http://ai:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+      ai:
+        condition: service_started
+      bmdc:
+        condition: service_started
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    networks:
+      - uthsorgo

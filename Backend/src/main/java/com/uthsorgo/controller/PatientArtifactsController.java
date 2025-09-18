@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.UUID;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
@@ -42,12 +41,14 @@ import java.net.URI;
  */
 @RestController
 @RequestMapping("/patients/{patientId}")
-@RequiredArgsConstructor
 @Tag(name = "Patient Artifacts", description = "Patient tests and reports management")
 public class PatientArtifactsController {
 
-    // Simple JDBC access for read-only listing to unblock UI
     private final JdbcTemplate jdbcTemplate;
+
+    public PatientArtifactsController(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
 
     @Value("${uthsorgo.supabase.url}")
     private String supabaseUrl;
@@ -116,6 +117,67 @@ public class PatientArtifactsController {
 
         List<PatientTestDTO> rows = jdbcTemplate.query(sql, mapper, patientId);
         return ResponseEntity.ok(rows);
+    }
+
+    @GetMapping("/test-categories/search")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Search active test categories by name/code")
+    public ResponseEntity<List<TestCategoryDTO>> searchTestCategories(
+            @RequestParam("q") String query,
+            @RequestParam(value = "limit", required = false, defaultValue = "20") int limit) {
+        String sql = "SELECT id, name, test_code, sample_type, description FROM test_categories " +
+                " WHERE is_active = true AND (LOWER(name) LIKE LOWER(CONCAT('%', ?, '%')) " +
+                "    OR LOWER(test_code) LIKE LOWER(CONCAT('%', ?, '%'))) " +
+                " ORDER BY name ASC LIMIT ?";
+        RowMapper<TestCategoryDTO> mapper = new RowMapper<TestCategoryDTO>() {
+            @Override
+            public TestCategoryDTO mapRow(ResultSet rs, int rowNum) throws SQLException {
+                return new TestCategoryDTO(
+                        (UUID) rs.getObject("id"),
+                        rs.getString("name"),
+                        rs.getString("test_code"),
+                        rs.getString("sample_type"),
+                        rs.getString("description"));
+            }
+        };
+        List<TestCategoryDTO> rows = jdbcTemplate.query(sql, mapper, query, query, Math.max(1, Math.min(limit, 100)));
+        return ResponseEntity.ok(rows);
+    }
+
+    @PostMapping("/tests")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Create a patient test record")
+    public ResponseEntity<PatientTestDTO> createPatientTest(
+            @PathVariable UUID patientId,
+            @RequestBody CreatePatientTestRequest body) {
+        UUID id = java.util.UUID.randomUUID();
+        String sql = "INSERT INTO patient_tests (id, patient_id, provider_id, appointment_id, consultation_id, test_category_id, result_summary, abnormal_flags, created_at, updated_at) "
+                +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())";
+        jdbcTemplate.update(sql, id, patientId, body.providerId, body.appointmentId, body.consultationId,
+                body.testCategoryId, body.resultSummary, body.abnormalFlags);
+
+        // Return composed DTO with category name
+        String select = "SELECT t.id, t.patient_id, t.provider_id, t.appointment_id, t.consultation_id, t.test_category_id, "
+                +
+                "       c.name AS test_name, c.test_code, c.sample_type, t.result_summary, t.abnormal_flags, t.created_at, t.updated_at "
+                +
+                "  FROM patient_tests t LEFT JOIN test_categories c ON t.test_category_id = c.id WHERE t.id = ?";
+        PatientTestDTO dto = jdbcTemplate.queryForObject(select, (rs, rn) -> new PatientTestDTO(
+                (UUID) rs.getObject("id"),
+                (UUID) rs.getObject("patient_id"),
+                (UUID) rs.getObject("provider_id"),
+                (UUID) rs.getObject("appointment_id"),
+                (UUID) rs.getObject("consultation_id"),
+                (UUID) rs.getObject("test_category_id"),
+                rs.getString("test_name"),
+                rs.getString("test_code"),
+                rs.getString("sample_type"),
+                rs.getString("result_summary"),
+                rs.getObject("abnormal_flags"),
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getTimestamp("updated_at").toInstant()), id);
+        return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
     @GetMapping("/reports")
@@ -196,7 +258,8 @@ public class PatientArtifactsController {
     @GetMapping("/consultation-medications")
     @PreAuthorize("permitAll()")
     @Operation(summary = "List medication information per consultation via RPC")
-    public ResponseEntity<List<ConsultationMedicationInfoDTO>> listConsultationMedicationsViaRpc(@PathVariable UUID patientId) {
+    public ResponseEntity<List<ConsultationMedicationInfoDTO>> listConsultationMedicationsViaRpc(
+            @PathVariable UUID patientId) {
         String sql = "SELECT consultation_id, medication_name, dosage, frequency " +
                 "FROM get_patient_consultation_medications(?)";
 
@@ -221,7 +284,8 @@ public class PatientArtifactsController {
     public ResponseEntity<List<ConsultationTestInfoDTO>> listConsultationTestsForPatient(
             @PathVariable UUID patientId,
             @PathVariable UUID consultationId) {
-        String sql = "SELECT t.consultation_id, t.id AS test_id, c.name AS test_name, c.test_code, c.description AS test_description, " +
+        String sql = "SELECT t.consultation_id, t.id AS test_id, c.name AS test_name, c.test_code, c.description AS test_description, "
+                +
                 "       t.result_summary, t.abnormal_flags " +
                 "  FROM patient_tests t " +
                 "  LEFT JOIN test_categories c ON t.test_category_id = c.id " +
@@ -329,7 +393,7 @@ public class PatientArtifactsController {
                         .key(storagePath)
                         .contentType(file.getContentType())
                         .build();
-                s3.putObject(put, RequestBody.fromInputStream(input, file.getSize()));
+                s3.putObject(put, software.amazon.awssdk.core.sync.RequestBody.fromInputStream(input, file.getSize()));
             }
             // Public URL to Supabase Storage bucket "reports"
             String fileUrl = supabaseUrl + "/storage/v1/object/public/" + s3Bucket + "/" + storagePath;
@@ -613,5 +677,22 @@ public class PatientArtifactsController {
             String medicationName,
             String dosage,
             String frequency) {
+    }
+
+    public record TestCategoryDTO(
+            UUID id,
+            String name,
+            String testCode,
+            String sampleType,
+            String description) {
+    }
+
+    public record CreatePatientTestRequest(
+            UUID providerId,
+            UUID appointmentId,
+            UUID consultationId,
+            UUID testCategoryId,
+            String resultSummary,
+            Object abnormalFlags) {
     }
 }

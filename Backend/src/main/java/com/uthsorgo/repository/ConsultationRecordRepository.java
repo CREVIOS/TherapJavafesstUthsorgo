@@ -25,8 +25,6 @@ public interface ConsultationRecordRepository extends JpaRepository<Consultation
 
        List<ConsultationRecord> findByProviderIdOrderByCreatedAtDesc(UUID providerId);
 
-       // Removed: findByConsultationType
-
        @Query("SELECT c FROM ConsultationRecord c WHERE c.patient = :patient " +
                      "AND c.createdAt >= :since " +
                      "ORDER BY c.createdAt DESC")
