@@ -196,7 +196,6 @@ export function ConsultationInterface() {
           consultation: {
             id: recordId as string,
             appointmentId: appointmentId,
-            consultationType: (foundAppt?.consultation_type || 'VIDEO') as any,
             consultationNotes: hpi || undefined,
             chiefComplaint: symptoms || undefined,
             historyPresentIllness: hpi || undefined,
@@ -287,15 +286,36 @@ export function ConsultationInterface() {
   }
 
   // Save consultation record helper
-  const saveConsultationRecord = async () => {
-    if (!appointmentId || !isValidUuid(appointmentId)) {
+  const resolveAppointmentId = async (): Promise<string | null> => {
+    if (appointmentId && isValidUuid(appointmentId)) return appointmentId
+    try {
+      if (state.user?.id) {
+        // Try provider side first
+        try {
+          const list = await apiGet<any[]>(`/appointments/provider/${state.user.id}/all`)
+          const byRoom = channel ? (list || []).find((a: any) => (a.video_room || a.videoRoom) === channel) : null
+          if (byRoom?.id && isValidUuid(String(byRoom.id))) return String(byRoom.id)
+        } catch {}
+        // Fallback to patient upcoming with same channel
+        try {
+          const ups = await apiGet<any[]>(`/appointments/patient/${state.user.id}/upcoming`)
+          const byRoom = channel ? (ups || []).find((a: any) => (a.video_room || a.videoRoom) === channel) : null
+          if (byRoom?.id && isValidUuid(String(byRoom.id))) return String(byRoom.id)
+        } catch {}
+      }
+    } catch {}
+    return null
+  }
+
+  const saveConsultationRecord = async (): Promise<string | null> => {
+    const aptId = await resolveAppointmentId()
+    if (!aptId) {
       toast({ title: "Invalid appointment", description: "Missing or invalid appointment ID.", variant: "destructive" })
-      return
+      return null
     }
 
     const payload: any = {
-      appointmentId,
-      consultationType: channel ? 'VIDEO' : 'PERSON',
+      appointmentId: aptId,
       consultationNotes: hpi || undefined,
       chiefComplaint: symptoms || undefined,
       historyPresentIllness: hpi || undefined,
@@ -315,12 +335,14 @@ export function ConsultationInterface() {
       if (!recordId) {
         const created = await createConsultationRecord(payload)
         setRecordId(created.id)
+        return created.id
       } else {
-        await updateConsultationRecord(recordId, payload)
+        const updated = await updateConsultationRecord(recordId, payload)
+        return updated.id
       }
     } catch (e: any) {
       toast({ title: "Save failed", description: e?.message || "Could not save consultation.", variant: "destructive" })
-      throw e
+      return null
     }
   }
 
@@ -358,35 +380,12 @@ export function ConsultationInterface() {
               <Button
                 variant="outline"
                 size="icon"
-                disabled={saving || !appointmentId}
+                disabled={saving || !isValidUuid(appointmentId)}
                 onClick={async () => {
-              if (!appointmentId) return
               setSaving(true)
               try {
-                const payload: any = {
-                  appointmentId,
-                  consultationType: channel ? 'VIDEO' : 'PERSON',
-                  consultationNotes: hpi || undefined,
-                  chiefComplaint: symptoms || undefined,
-                  historyPresentIllness: hpi || undefined,
-                  physicalExamination: exam || undefined,
-                  assessment: assessment || undefined,
-                  plan: plan || undefined,
-                  prescription: prescription || undefined,
-                  vitalSigns: Object.keys(vitals).length ? vitals : undefined,
-                  diagnosticResults: selectedAreas.length ? { selectedAreas, areaSymptoms: areaDetails.areaSymptoms, painIntensity: areaDetails.painIntensity } : undefined,
-                  providerNotes: providerNotes || undefined,
-                  followUpRequired: followUpRequired || undefined,
-                  followUpInstructions: followUpInstructions || undefined,
-                  nextAppointmentRecommended: nextAppointmentDate || undefined,
-                }
-                if (!recordId) {
-                  const created = await createConsultationRecord(payload)
-                  setRecordId(created.id)
-                } else {
-                  await updateConsultationRecord(recordId, payload)
-                }
-                toast({ title: "Saved", description: "Consultation record has been saved." })
+                const id = await saveConsultationRecord()
+                if (id) toast({ title: "Saved", description: "Consultation record has been saved." })
               } finally {
                 setSaving(false)
               }
@@ -403,27 +402,19 @@ export function ConsultationInterface() {
             <TooltipTrigger asChild>
               <Button
                 size="icon"
-                disabled={saving || !appointmentId}
+                disabled={saving || !isValidUuid(appointmentId)}
                 onClick={async () => {
-              if (!appointmentId) return
               setSaving(true)
               try {
-                const payload: any = {
-                  appointmentId,
-                  consultationType: channel ? 'VIDEO' : 'PERSON',
-                  consultationNotes: hpi || undefined,
-                  chiefComplaint: symptoms || undefined,
-                  historyPresentIllness: hpi || undefined,
-                  physicalExamination: exam || undefined,
-                  assessment: assessment || undefined,
-                  plan: plan || undefined,
-                  prescription: prescription || undefined,
-                  vitalSigns: Object.keys(vitals).length ? vitals : undefined,
-                  diagnosticResults: selectedAreas.length ? { selectedAreas, areaSymptoms: areaDetails.areaSymptoms, painIntensity: areaDetails.painIntensity } : undefined,
+                let _id = recordId as string | undefined
+                if (!_id) {
+                  const createdId = await saveConsultationRecord()
+                  if (createdId) _id = createdId
                 }
-                const id = recordId ? recordId : (await createConsultationRecord(payload)).id
-                setRecordId(id)
-                await updateConsultationRecord(id, { consultationNotes: (hpi || "") + "\n\n[Finalized]" } as any)
+                if (_id) {
+                  setRecordId(_id)
+                  await updateConsultationRecord(_id, { consultationNotes: (hpi || "") + "\n\n[Finalized]" } as any)
+                }
                 toast({ title: "Finalized", description: "Consultation has been finalized." })
               } finally {
                 setSaving(false)
@@ -563,9 +554,14 @@ export function ConsultationInterface() {
                       try {
                         await (callRef as any).current?.join()
                         setJoined(true)
-                        // If we have a recordId, mark start
-                        if (!recordId) { await saveConsultationRecord() }
-                        const id = recordId || (await getConsultationRecordByAppointment(appointmentId))?.id
+                        // Ensure a consultation record exists and is linked
+                        let id = recordId
+                        if (!id) {
+                          await saveConsultationRecord()
+                          const existing = await getConsultationRecordByAppointment(appointmentId)
+                          id = (existing && (existing as any).id) ? (existing as any).id : undefined
+                          if (id) setRecordId(id)
+                        }
                         if (id) {
                           try { await setConsultationStart(id, new Date().toISOString()); setConsultationStartState(new Date().toISOString()) } catch {}
                         }

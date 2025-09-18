@@ -2,7 +2,6 @@ package com.uthsorgo.entity;
 
 import com.uthsorgo.user.PatientUser;
 import com.uthsorgo.user.ProviderUser;
-import com.uthsorgo.entity.enums.ConsultationType;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -49,10 +48,7 @@ public class ConsultationRecord {
     @JoinColumn(name = "appointment_id")
     private Appointment appointment;
 
-    @NotNull(message = "Consultation type is required")
-    @Enumerated(EnumType.STRING)
-    @Column(name = "consultation_type", nullable = false, columnDefinition = "consultation_type")
-    private ConsultationType consultationType;
+    // consultation_type removed from schema
 
     @Column(name = "chief_complaint", columnDefinition = "TEXT")
     private String chiefComplaint;
@@ -123,12 +119,5 @@ public class ConsultationRecord {
         }
     }
 
-    public boolean isTelemedicine() {
-        return consultationType == ConsultationType.VIDEO || consultationType == ConsultationType.AUDIO
-                || consultationType == ConsultationType.CHAT;
-    }
-
-    public boolean isEmergency() {
-        return consultationType == ConsultationType.EMERGENCY;
-    }
+    // consultation type related helpers removed
 }

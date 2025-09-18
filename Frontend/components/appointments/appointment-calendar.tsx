@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Calendar, ChevronLeft, ChevronRight, Clock, CheckCircle, User, Video, Phone, MapPin, MessageSquare, AlertTriangle, MoreHorizontal } from "lucide-react"
 import { confirmAppointment, cancelAppointment } from "@/lib/api"
+import { getConsultationRecordByAppointment, createConsultationRecord } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { getProviderAppointments, type AppointmentWithPatient } from "@/lib/api"
 import { useAuth } from "@/contexts/auth-context"
@@ -477,10 +478,23 @@ export function AppointmentCalendar() {
                           <Button 
                             size="sm" 
                             className="bg-blue-600 hover:bg-blue-700 text-white"
-                            onClick={() => {
-                              // Always route through unified doctor consultation page
-                              const qp = `appointmentId=${appointment.id}&patientId=${appointment.patientId || ''}${appointment.videoRoom ? `&channel=${appointment.videoRoom}` : ''}`
-                              router.push(`/doctor/consultation?${qp}`)
+                            onClick={async () => {
+                              // Ensure a consultation record exists and is linked before navigation
+                              try {
+                                const apptId = String(appointment.id)
+                                if (apptId && apptId !== 'unknown-id') {
+                                  try {
+                                    const existing = await getConsultationRecordByAppointment(apptId)
+                                    if (!existing || !(existing as any).id) {
+                                      await createConsultationRecord({ appointmentId: apptId })
+                                    }
+                                  } catch {}
+                                }
+                              } finally {
+                                // Always route through unified doctor consultation page
+                                const qp = `appointmentId=${appointment.id}&patientId=${appointment.patientId || ''}${appointment.videoRoom ? `&channel=${appointment.videoRoom}` : ''}`
+                                router.push(`/doctor/consultation?${qp}`)
+                              }
                             }}
                           >
                             Start Session

@@ -2,7 +2,6 @@ package com.uthsorgo.service;
 
 import com.uthsorgo.entity.Appointment;
 import com.uthsorgo.entity.ConsultationRecord;
-import com.uthsorgo.entity.enums.ConsultationType;
 import com.uthsorgo.repository.ConsultationRecordRepository;
 import com.uthsorgo.user.PatientUser;
 import com.uthsorgo.user.ProviderUser;
@@ -24,7 +23,31 @@ public class ConsultationService {
     private final ConsultationRecordRepository consultationRepository;
 
     public ConsultationRecord createConsultation(ConsultationRecord consultation) {
-        return consultationRepository.save(consultation);
+        // Try regular save; if enum casting fails, fallback to native insert with
+        // explicit cast
+        try {
+            return consultationRepository.save(consultation);
+        } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("consultation_type")) {
+                // Perform native insert with explicit enum casting
+                java.util.UUID id = consultation.getId() != null ? consultation.getId() : java.util.UUID.randomUUID();
+                consultation.setId(id);
+                java.time.LocalDateTime created = consultation.getCreatedAt() != null
+                        ? consultation.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
+                        : java.time.LocalDateTime.now();
+                consultationRepository.insertConsultationWithCast(
+                        id,
+                        consultation.getPatient().getId(),
+                        consultation.getProvider().getId(),
+                        consultation.getAppointment() != null ? consultation.getAppointment().getId() : null,
+                        created,
+                        consultation.getFollowUpRequired() != null ? consultation.getFollowUpRequired()
+                                : Boolean.FALSE);
+                // return the entity via findById to populate relations if available
+                return consultationRepository.findById(id).orElse(consultation);
+            }
+            throw e;
+        }
     }
 
     public Optional<ConsultationRecord> findById(UUID id) {
@@ -57,9 +80,7 @@ public class ConsultationService {
         return consultationRepository.findProviderConsultationsSince(provider, since);
     }
 
-    public List<ConsultationRecord> getConsultationsByType(ConsultationType type) {
-        return consultationRepository.findByConsultationType(type);
-    }
+    // Removed: getConsultationsByType
 
     public Optional<ConsultationRecord> getConsultationByAppointment(UUID appointmentId) {
         List<ConsultationRecord> consultations = consultationRepository.findByAppointmentId(appointmentId);
@@ -70,12 +91,11 @@ public class ConsultationService {
         return consultationRepository.save(consultation);
     }
 
-    public ConsultationRecord createFromAppointment(Appointment appointment, ConsultationType type) {
+    public ConsultationRecord createFromAppointment(Appointment appointment) {
         ConsultationRecord consultation = ConsultationRecord.builder()
                 .patient(appointment.getPatient())
                 .provider(appointment.getProvider())
                 .appointment(appointment)
-                .consultationType(type)
                 .build();
 
         return createConsultation(consultation);
@@ -86,7 +106,6 @@ public class ConsultationService {
         ConsultationRecord consultation = ConsultationRecord.builder()
                 .patient(patient)
                 .provider(provider)
-                .consultationType(ConsultationType.EMERGENCY)
                 .chiefComplaint(chiefComplaint)
                 .build();
 
@@ -99,7 +118,6 @@ public class ConsultationService {
                 .patient(patient)
                 .provider(provider)
                 .appointment(appointment)
-                .consultationType(ConsultationType.VIDEO)
                 .build();
 
         return createConsultation(consultation);

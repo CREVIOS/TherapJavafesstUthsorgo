@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card"
 import { TestTube, Download, Pill, Calendar, Clock, Video, Stethoscope, FileText, Upload as UploadIcon, X } from "lucide-react"
 import { format } from "date-fns"
 import { FileUpload } from "@/components/ui/file-upload"
-import { uploadPatientReport, listPatientReports, deletePatientReport, type PatientReport, listPatientConsultationTestsByConsultation, listPatientConsultationMedicationsByConsultation, listPatientMedications } from "@/lib/api"
+import { uploadPatientReport, listPatientReports, deletePatientReport, type PatientReport, listPatientConsultationTests, listPatientMedications } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import { supabase } from "@/lib/supabaseClient"
 import { DocumentViewer } from "@/components/reports/DocumentViewer"
@@ -150,16 +150,15 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
     const loadAll = async () => {
       setIsLoadingDetails(true)
       try {
-        const [rpcTests, rpcMeds, reports, meds] = await Promise.all([
-          listPatientConsultationTestsByConsultation(patientId, consultationId),
-          listPatientConsultationMedicationsByConsultation(patientId, consultationId),
+        const [rpcTests, reports, meds] = await Promise.all([
+          listPatientConsultationTests(patientId),
           listPatientReports(patientId),
           listPatientMedications(patientId)
         ])
         // Map rpc tests and meds to this consultation directly
         const rpcMap: Record<string, any[]> = { [String(consultationId)]: rpcTests || [] }
         setRpcTestsByConsultation(rpcMap)
-        const medMap: Record<string, any[]> = { [String(consultationId)]: rpcMeds || [] }
+        const medMap: Record<string, any[]> = { [String(consultationId)]: [] }
         // Also add patient meds where consultation_id present
         ;(meds || []).forEach((m: any) => {
           const cid = m.consultationId || m.consultation_id
@@ -186,9 +185,7 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
     try {
       const reports = await listPatientReports(patientId)
       // Filter reports for this consultation
-      const consultationReports = reports.filter(report => 
-        report.related_consultation_id === consultationId
-      )
+      const consultationReports = reports.filter((report: PatientReport) => report.related_consultation_id === consultationId)
       setUploadedReports(consultationReports)
     } catch (error) {
       console.error('Error loading reports:', error)
@@ -369,19 +366,7 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
               </div>
                     </Card>
 
-                    <Card className="p-3 hover:shadow-md transition-shadow duration-300 border-l-4 border-l-purple-500">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-purple-100 rounded-lg">
-                          <Video className="w-4 h-4 text-purple-600" />
-                </div>
-                <div>
-                          <p className="text-xs text-gray-600 font-medium">Type</p>
-                          <p className="text-sm font-semibold text-gray-900 capitalize">
-                            {String(c.consultationType || 'video').toLowerCase()}
-                          </p>
-                </div>
-              </div>
-                    </Card>
+                    {/* Type removed from consultation records */}
 
                     <Card className="p-3 hover:shadow-md transition-shadow duration-300 border-l-4 border-l-orange-500">
                       <div className="flex items-center gap-2">
