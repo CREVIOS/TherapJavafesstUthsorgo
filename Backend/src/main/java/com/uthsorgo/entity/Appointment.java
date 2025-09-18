@@ -95,6 +95,10 @@ public class Appointment {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    // Optional link to a consultation record created for this appointment
+    @Column(name = "related_consultation_id")
+    private UUID relatedConsultationId;
+
     /**
      * Confirm the appointment.
      */

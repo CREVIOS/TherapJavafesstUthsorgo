@@ -2,7 +2,6 @@ package com.uthsorgo.controller;
 
 import com.uthsorgo.entity.Appointment;
 import com.uthsorgo.entity.ConsultationRecord;
-import com.uthsorgo.entity.enums.ConsultationType;
 import com.uthsorgo.service.AppointmentService;
 import com.uthsorgo.service.ConsultationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -81,7 +80,6 @@ public class ConsultationRecordController {
                 .appointment(appt)
                 .patient(appt.getPatient())
                 .provider(appt.getProvider())
-                .consultationType(req.consultationType() != null ? req.consultationType() : appt.getConsultationType())
                 .consultationNotes(req.consultationNotes())
                 .chiefComplaint(req.chiefComplaint())
                 .historyPresentIllness(req.historyPresentIllness())
@@ -96,6 +94,12 @@ public class ConsultationRecordController {
                 .diagnosticResults(req.diagnosticResults())
                 .build();
         ConsultationRecord saved = consultationService.createConsultation(rec);
+        // Link back to appointment so future openings reuse the same record
+        try {
+            appt.setRelatedConsultationId(saved.getId());
+            appointmentService.updateAppointment(appt);
+        } catch (Exception ignored) {
+        }
         return ResponseEntity.ok(saved);
     }
 
@@ -240,7 +244,6 @@ public class ConsultationRecordController {
 
     public record CreateRequest(
             @NotNull UUID appointmentId,
-            ConsultationType consultationType,
             String consultationNotes,
             String chiefComplaint,
             String historyPresentIllness,
@@ -308,7 +311,6 @@ public class ConsultationRecordController {
             UUID appointmentId,
             UUID patientId,
             UUID providerId,
-            ConsultationType consultationType,
             String consultationNotes,
             String chiefComplaint,
             String historyPresentIllness,
@@ -333,7 +335,6 @@ public class ConsultationRecordController {
                     rec.getAppointment() != null ? rec.getAppointment().getId() : null,
                     rec.getPatient() != null ? rec.getPatient().getId() : null,
                     rec.getProvider() != null ? rec.getProvider().getId() : null,
-                    rec.getConsultationType(),
                     rec.getConsultationNotes(),
                     rec.getChiefComplaint(),
                     rec.getHistoryPresentIllness(),

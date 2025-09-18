@@ -607,7 +607,6 @@ export async function cancelAppointment(appointmentId: string): Promise<void> {
 export type ConsultationRecord = {
   id: string
   appointmentId: string
-  consultationType: 'VIDEO'|'AUDIO'|'CHAT'|'EMERGENCY'|'PERSON'
   consultationNotes?: string
   chiefComplaint?: string
   historyPresentIllness?: string
@@ -630,25 +629,45 @@ export async function getConsultationRecordByAppointment(appointmentId: string):
 }
 
 export async function createConsultationRecord(payload: Partial<ConsultationRecord> & { appointmentId: string }): Promise<ConsultationRecord> {
-  return apiPost<ConsultationRecord, any>(`/consultation-records`, {
-    appointmentId: payload.appointmentId,
-    consultationType: payload.consultationType,
-    consultationNotes: payload.consultationNotes,
-    chiefComplaint: payload.chiefComplaint,
-    historyPresentIllness: payload.historyPresentIllness,
-    physicalExamination: payload.physicalExamination,
+  // Backend uses SNAKE_CASE property naming strategy; send snake_case keys
+  const body = {
+    appointment_id: payload.appointmentId,
+    consultation_notes: payload.consultationNotes,
+    chief_complaint: payload.chiefComplaint,
+    history_present_illness: payload.historyPresentIllness,
+    physical_examination: payload.physicalExamination,
     assessment: payload.assessment,
     plan: payload.plan,
     prescription: payload.prescription,
-    followUpInstructions: payload.followUpInstructions,
-    durationMinutes: payload.durationMinutes,
-    vitalSigns: payload.vitalSigns,
-    diagnosticResults: payload.diagnosticResults,
-  })
+    follow_up_instructions: payload.followUpInstructions,
+    duration_minutes: payload.durationMinutes,
+    vital_signs: payload.vitalSigns,
+    diagnostic_results: payload.diagnosticResults,
+  }
+  return apiPost<ConsultationRecord, any>(`/consultation-records`, body)
 }
 
 export async function updateConsultationRecord(id: string, payload: Partial<ConsultationRecord>): Promise<ConsultationRecord> {
-  return apiPatch<ConsultationRecord, any>(`/consultation-records/${id}`, payload)
+  // Convert known fields to snake_case for backend compatibility
+  const body: any = {
+    consultation_notes: (payload as any).consultationNotes,
+    provider_notes: (payload as any).providerNotes,
+    chief_complaint: (payload as any).chiefComplaint,
+    history_present_illness: (payload as any).historyPresentIllness,
+    physical_examination: (payload as any).physicalExamination,
+    assessment: (payload as any).assessment,
+    plan: (payload as any).plan,
+    prescription: (payload as any).prescription,
+    follow_up_instructions: (payload as any).followUpInstructions,
+    duration_minutes: (payload as any).durationMinutes,
+    vital_signs: (payload as any).vitalSigns,
+    diagnostic_results: (payload as any).diagnosticResults,
+    follow_up_required: (payload as any).followUpRequired,
+    next_appointment_recommended: (payload as any).nextAppointmentRecommended,
+  }
+  // Remove undefined to keep PATCH minimal
+  Object.keys(body).forEach((k) => body[k] === undefined && delete body[k])
+  return apiPatch<ConsultationRecord, any>(`/consultation-records/${id}`, body)
 }
 
 // Consultation lifecycle helpers
