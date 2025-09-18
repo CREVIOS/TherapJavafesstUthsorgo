@@ -25,6 +25,7 @@ const navigation = [
   { name: "Medications", href: "/patient/medications", icon: Pill },
   { name: "Consultations", href: "/patient/consultations", icon: MessageSquare },
   { name: "AI Analysis", href: "/patient/ai-analysis", icon: Brain },
+  { name: "Health Plans", href: "/patient/health-plans", icon: Pill },
 ]
 
 interface PatientSidebarProps {

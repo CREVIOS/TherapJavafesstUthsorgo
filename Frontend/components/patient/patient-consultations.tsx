@@ -285,6 +285,13 @@ export function PatientConsultations() {
                       consultation={c}
                       providerMap={providerMap}
                     />
+                  <Button asChild size="sm" className="shadow-sm hover:shadow transition-all">
+                    <Link 
+                      href={`/patient/appointments?providerId=${encodeURIComponent(String(c.providerId))}${providerMap[c.providerId]?.specialty ? `&department=${encodeURIComponent(String(providerMap[c.providerId]?.specialty))}` : ''}&consultationId=${encodeURIComponent(String(c.id))}&step=3`}
+                    >
+                      <Plus className="mr-2 h-4 w-4" /> Book follow-up
+                    </Link>
+                  </Button>
                   </div>
                 </div>
               </CardHeader>

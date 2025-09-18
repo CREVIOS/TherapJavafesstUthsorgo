@@ -100,4 +100,53 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
        @Query(value = "SELECT * FROM get_available_slots(:providerId, :targetDate)", nativeQuery = true)
        List<Object[]> getAvailableSlotsRPC(@Param("providerId") UUID providerId, 
                                           @Param("targetDate") LocalDate targetDate);
+
+       /**
+        * Find active patients for a provider who have at least one COMPLETED appointment,
+        * returning only the latest COMPLETED appointment per patient.
+        * Returns tuples (patient_id, appointment_id).
+        */
+       @Query(value = "\n" +
+               "WITH latest_completed AS (\n" +
+               "  SELECT a.patient_id, a.id AS appointment_id,\n" +
+               "         ROW_NUMBER() OVER (PARTITION BY a.patient_id ORDER BY a.appointment_date DESC, a.start_time DESC) AS rn\n" +
+               "  FROM appointments a\n" +
+               "  JOIN users u ON u.id = a.patient_id\n" +
+               "  WHERE a.provider_id = :providerId\n" +
+               "    AND a.status = 'COMPLETED'\n" +
+               "    AND u.is_active = TRUE\n" +
+               ")\n" +
+               "SELECT patient_id, appointment_id\n" +
+               "FROM latest_completed\n" +
+               "WHERE rn = 1\n",
+               nativeQuery = true)
+       List<Object[]> findActivePatientsLatestCompleted(@Param("providerId") UUID providerId);
+
+       /**
+        * Fetch provider-facing patient row details for active patients who had a COMPLETED appointment
+        * with the provider, using only the latest one per patient.
+        */
+       @Query(value = "\n" +
+               "WITH latest_completed AS (\n" +
+               "  SELECT a.patient_id, a.id AS appointment_id, a.appointment_date, a.status,\n" +
+               "         ROW_NUMBER() OVER (PARTITION BY a.patient_id ORDER BY a.appointment_date DESC, a.start_time DESC) AS rn\n" +
+               "  FROM appointments a\n" +
+               "  JOIN users u ON u.id = a.patient_id\n" +
+               "  WHERE a.provider_id = :providerId\n" +
+               "    AND a.status = 'COMPLETED'\n" +
+               "    AND u.is_active = TRUE\n" +
+               ")\n" +
+               "SELECT u.id AS patient_id, u.name AS patient_name,\n" +
+               "       (EXTRACT(YEAR FROM CURRENT_DATE) - EXTRACT(YEAR FROM pu.date_of_birth))::int AS age_years,\n" +
+               "       pu.gender::text AS gender, u.phone, u.email,\n" +
+               "       lc.appointment_date AS last_visit_date, lc.status AS last_visit_status,\n" +
+               "       u.is_active AS active,\n" +
+               "       (pu.medical_history->'conditions')::text AS conditions_text\n" +
+               "FROM latest_completed lc\n" +
+               "JOIN users u ON u.id = lc.patient_id\n" +
+               "JOIN patient_users pu ON pu.user_id = u.id\n" +
+               "WHERE lc.rn = 1\n" +
+               "ORDER BY lc.appointment_date DESC\n",
+               nativeQuery = true)
+       List<Object[]> findProviderPatientRows(@Param("providerId") UUID providerId);
 }

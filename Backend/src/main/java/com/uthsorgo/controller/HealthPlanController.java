@@ -29,6 +29,14 @@ public class HealthPlanController {
     private final PatientUserRepository patientRepo;
     private final ProviderUserRepository providerRepo;
 
+    @GetMapping("/patient/{patientId}/active")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "List only active health plans for a patient")
+    public ResponseEntity<List<HealthPlan>> listActiveByPatient(@PathVariable UUID patientId) {
+        List<HealthPlan> plans = service.listActiveByPatient(patientId);
+        return ResponseEntity.ok(plans);
+    }
+
     @GetMapping("/patient/{patientId}")
     @PreAuthorize("permitAll()")
     @Operation(summary = "List all health plans for a patient")

@@ -128,13 +128,43 @@ CREATE TABLE provider_unavailable (                     -- one-off unavailabilit
 -- -----------------------------
 -- HEALTH MANAGEMENT
 -- -----------------------------
+-- Health Plans JSONB Structure Documentation:
+-- dietary_plan: {
+--   plan_goals: string[],
+--   general_guidelines: { maintain: string[], avoid: string[] },
+--   nutritional_targets: [{ nutrient: string, target_value: number, unit: string }]
+-- }
+-- exercise_plan: {
+--   plan_goals: string[],
+--   goals: string[],  -- UI also expects this field
+--   general_guidelines: { warm_up: string, cool_down: string, avoid: string[] },
+--   weekly_schedule: [{ 
+--     focus: string, 
+--     activities: [{ name: string, type: string, intensity: string, notes: string }],
+--     no_of_day_in_week: string 
+--   }]
+-- }
+-- monitoring_schedule: {
+--   parameters: [{
+--     metric_name: string,
+--     unit: string,
+--     timing: string,
+--     frequency: string,
+--     instructions: string,
+--     target_range: [{ component: string, min?: number, max?: number }],
+--     critical_range: {  -- Required for emergency alerts
+--       thresholds: [{ component: string, min?: number, max?: number }],
+--       action: string
+--     }
+--   }]
+-- }
 CREATE TABLE health_plans (                             -- diet/exercise plan for a patient
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
     plan_name VARCHAR(150) NOT NULL,                    -- plan label
     dietary_plan JSONB,                                 -- diet details
     exercise_plan JSONB,                                -- exercise details
-    monitoring_schedule JSONB,                          -- schedule for vitals
+    monitoring_schedule JSONB,                          -- schedule for vitals with critical ranges
     created_by UUID REFERENCES provider_users(user_id), -- who created
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
@@ -223,6 +253,7 @@ CREATE TABLE appointments (                             -- bookings
     video_room TEXT,                                    -- room link
     reminder_sent BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+
 );
 
 CREATE UNIQUE INDEX idx_appointments_provider_slot
@@ -660,6 +691,69 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- Function to migrate existing health plans to include missing UI fields
+CREATE OR REPLACE FUNCTION migrate_health_plans_for_ui()
+RETURNS INTEGER AS $$
+DECLARE
+    plan_record RECORD;
+    updated_count INTEGER := 0;
+    new_exercise_plan JSONB;
+    new_monitoring_schedule JSONB;
+BEGIN
+    FOR plan_record IN 
+        SELECT id, exercise_plan, monitoring_schedule 
+        FROM health_plans 
+        WHERE exercise_plan IS NOT NULL OR monitoring_schedule IS NOT NULL
+    LOOP
+        -- Update exercise_plan to include 'goals' field if missing
+        IF plan_record.exercise_plan IS NOT NULL THEN
+            new_exercise_plan := plan_record.exercise_plan;
+            
+            -- Add 'goals' field if it doesn't exist but 'plan_goals' does
+            IF NOT (new_exercise_plan ? 'goals') AND (new_exercise_plan ? 'plan_goals') THEN
+                new_exercise_plan := new_exercise_plan || jsonb_build_object('goals', new_exercise_plan->'plan_goals');
+            END IF;
+            
+            -- Update if changed
+            IF new_exercise_plan != plan_record.exercise_plan THEN
+                UPDATE health_plans 
+                SET exercise_plan = new_exercise_plan, updated_at = NOW()
+                WHERE id = plan_record.id;
+                updated_count := updated_count + 1;
+            END IF;
+        END IF;
+        
+        -- Update monitoring_schedule to ensure parameters have critical_range structure
+        IF plan_record.monitoring_schedule IS NOT NULL AND plan_record.monitoring_schedule ? 'parameters' THEN
+            new_monitoring_schedule := plan_record.monitoring_schedule;
+            
+            -- Add critical_range to parameters that don't have it
+            WITH updated_params AS (
+                SELECT jsonb_agg(
+                    CASE 
+                        WHEN param ? 'critical_range' THEN param
+                        ELSE param || jsonb_build_object('critical_range', jsonb_build_object('thresholds', '[]'::jsonb, 'action', ''))
+                    END
+                ) as new_params
+                FROM jsonb_array_elements(plan_record.monitoring_schedule->'parameters') as param
+            )
+            SELECT jsonb_build_object('parameters', new_params) INTO new_monitoring_schedule
+            FROM updated_params;
+            
+            -- Update if changed
+            IF new_monitoring_schedule != plan_record.monitoring_schedule THEN
+                UPDATE health_plans 
+                SET monitoring_schedule = new_monitoring_schedule, updated_at = NOW()
+                WHERE id = plan_record.id;
+                updated_count := updated_count + 1;
+            END IF;
+        END IF;
+    END LOOP;
+    
+    RETURN updated_count;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 
 -- -----------------------------
 -- Misc consistency / constraints
@@ -667,3 +761,86 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 ALTER TABLE patient_medications
     ADD CONSTRAINT patient_medication_dates
         CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date);
+
+
+
+-- 1) Speed up queries on sections shown in the UI
+CREATE INDEX IF NOT EXISTS idx_health_plans_dietary_gin
+  ON public.health_plans USING GIN (dietary_plan);
+CREATE INDEX IF NOT EXISTS idx_health_plans_exercise_gin
+  ON public.health_plans USING GIN (exercise_plan);
+CREATE INDEX IF NOT EXISTS idx_health_plans_monitoring_gin
+  ON public.health_plans USING GIN (monitoring_schedule);
+
+-- 2) Prevent duplicate active plans per patient by name (matches simple "Active" toggle in UI)
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_active_plan_per_patient_name
+  ON public.health_plans (patient_id, plan_name)
+  WHERE is_active = TRUE;
+
+-- 3) Add JSONB constraints to ensure proper structure for health plans
+ALTER TABLE health_plans
+  ADD CONSTRAINT chk_dietary_plan_structure
+  CHECK (dietary_plan IS NULL OR (
+    jsonb_typeof(dietary_plan) = 'object' AND
+    (dietary_plan ? 'plan_goals' OR dietary_plan ? 'general_guidelines' OR dietary_plan ? 'nutritional_targets')
+  ));
+
+ALTER TABLE health_plans
+  ADD CONSTRAINT chk_exercise_plan_structure
+  CHECK (exercise_plan IS NULL OR (
+    jsonb_typeof(exercise_plan) = 'object' AND
+    (exercise_plan ? 'plan_goals' OR exercise_plan ? 'goals' OR exercise_plan ? 'general_guidelines' OR exercise_plan ? 'weekly_schedule')
+  ));
+
+ALTER TABLE health_plans
+  ADD CONSTRAINT chk_monitoring_schedule_structure
+  CHECK (monitoring_schedule IS NULL OR (
+    jsonb_typeof(monitoring_schedule) = 'object' AND
+    monitoring_schedule ? 'parameters' AND
+    jsonb_typeof(monitoring_schedule->'parameters') = 'array'
+  ));
+
+-- -----------------------------
+-- FOLLOW-UP CONSULTATIONS (Minimal changes)
+-- -----------------------------
+-- 1) Explicitly link a consultation to the previous one (follow-up chain)
+ALTER TABLE consultation_records
+    ADD COLUMN IF NOT EXISTS previous_consultation_id UUID REFERENCES consultation_records(id);
+
+-- 2) Ensure lab tests and reports can be tied to a specific consultation
+ALTER TABLE patient_tests
+    ADD CONSTRAINT patient_tests_consultation_id_fkey
+        FOREIGN KEY (consultation_id) REFERENCES consultation_records(id) ON DELETE SET NULL;
+
+ALTER TABLE patient_reports
+    ADD CONSTRAINT patient_reports_related_consultation_id_fkey
+        FOREIGN KEY (related_consultation_id) REFERENCES consultation_records(id) ON DELETE SET NULL;
+
+-- 3) Speed up fetching the most recent prior consultation for the same patient/provider
+CREATE INDEX IF NOT EXISTS idx_consultations_patient_provider_recent
+    ON consultation_records(patient_id, provider_id, consultation_start DESC);
+
+-- 4) Optional: quick traversal of follow-up chains
+CREATE INDEX IF NOT EXISTS idx_consultations_followup_chain
+    ON consultation_records(previous_consultation_id);
+
+-- 5) Simple flag to indicate whether a visit is a follow-up vs a new issue
+ALTER TABLE consultation_records
+    ADD COLUMN IF NOT EXISTS is_follow_up BOOLEAN DEFAULT FALSE;
+
+-- 6) Basic consistency: if it's marked as follow-up, there should be a previous consultation
+DO $$
+BEGIN
+    ALTER TABLE consultation_records
+        ADD CONSTRAINT chk_follow_up_requires_previous
+        CHECK (is_follow_up IS FALSE OR previous_consultation_id IS NOT NULL);
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+-- -----------------------------
+-- MIGRATION NOTES
+-- -----------------------------
+-- To migrate existing health plans to include missing UI fields, run:
+-- SELECT migrate_health_plans_for_ui();
+-- This will add 'goals' field to exercise_plan and 'critical_range' to monitoring parameters

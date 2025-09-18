@@ -40,6 +40,18 @@ const apiGetInflight: Map<string, Promise<unknown>> = new Map()
 // Track first-call per logical key since page load to bypass TTL once
 const firstLoadByKey: Set<string> = new Set()
 
+// Allow components to invalidate micro-cache entries for a given path prefix
+export function invalidateApiGet(pathPrefix: string): void {
+  try {
+    const prefix = `${pathPrefix}|`
+    for (const key of Array.from(apiGetCache.keys())) {
+      if (key === pathPrefix || key.startsWith(prefix)) {
+        apiGetCache.delete(key)
+      }
+    }
+  } catch {}
+}
+
 async function _apiGetNoCache<T>(path: string, skipAuth: boolean = false): Promise<T> {
   // IMPORTANT: Do NOT include '/api/v1/' in the path parameter
   // The backend context-path configuration handles this automatically
@@ -782,6 +794,30 @@ export async function getCompleteConsultationByAppointment(appointmentId: string
   }
 }
 
+// Provider's active patients who have at least one COMPLETED appointment (latest only)
+export type ProviderPatientLatestTuple = { patient_id: string; appointment_id: string }
+
+export async function listProviderPatientsLatestCompleted(providerId: string): Promise<ProviderPatientLatestTuple[]> {
+  return apiGet<ProviderPatientLatestTuple[]>(`/provider-patients/${providerId}/latest-completed`)
+}
+
+// Provider-facing patient rows for the table in doctor/patients
+export type ProviderPatientRow = {
+  patient_id: string
+  patient_name: string
+  age_years: number | null
+  gender: string | null
+  phone: string | null
+  email: string
+  last_visit_date: string | null
+  last_visit_status: string | null
+  active: boolean
+}
+
+export async function listProviderPatientRows(providerId: string): Promise<ProviderPatientRow[]> {
+  return apiGet<ProviderPatientRow[]>(`/provider-patients/${providerId}/rows`)
+}
+
 // Patient consultation tests (via Backend)
 export type ConsultationTestInfo = {
   consultation_id: string
@@ -1076,7 +1112,17 @@ export async function createHealthPlan(payload: {
   createdBy?: string
   isActive?: boolean
 }): Promise<HealthPlan> {
-  return apiPost<HealthPlan, any>(`/health-plans`, payload)
+  // Backend expects snake_case keys due to global SNAKE_CASE strategy
+  const body = {
+    patient_id: payload.patientId,
+    plan_name: payload.planName,
+    dietary_plan: payload.dietaryPlan,
+    exercise_plan: payload.exercisePlan,
+    monitoring_schedule: payload.monitoringSchedule,
+    created_by: payload.createdBy,
+    is_active: payload.isActive,
+  }
+  return apiPost<HealthPlan, any>(`/health-plans`, body)
 }
 
 export async function updateHealthPlan(id: string, payload: Partial<{
@@ -1086,7 +1132,21 @@ export async function updateHealthPlan(id: string, payload: Partial<{
   monitoringSchedule: Record<string, any>
   isActive: boolean
 }>): Promise<HealthPlan> {
-  return apiPut<HealthPlan, any>(`/health-plans/${id}`, payload)
+  // Convert to snake_case for backend
+  const body: any = {
+    plan_name: payload.planName,
+    dietary_plan: payload.dietaryPlan,
+    exercise_plan: payload.exercisePlan,
+    monitoring_schedule: payload.monitoringSchedule,
+    is_active: payload.isActive,
+  }
+  Object.keys(body).forEach((k) => body[k] === undefined && delete body[k])
+  return apiPut<HealthPlan, any>(`/health-plans/${id}`, body)
+}
+
+export async function listActiveHealthPlans(patientId: string): Promise<HealthPlan[]> {
+  // Use query param on the patient listing endpoint to filter active plans
+  return apiGet<HealthPlan[]>(`/health-plans/patient/${patientId}?activeOnly=true`)
 }
 
 export async function deleteHealthPlan(id: string): Promise<void> {

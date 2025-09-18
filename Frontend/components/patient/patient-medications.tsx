@@ -20,7 +20,6 @@ import {
   User,
   Bell,
   Activity,
-  TrendingUp,
   Info
 } from "lucide-react"
 
@@ -80,7 +79,6 @@ export function PatientMedications() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [medications, setMedications] = useState<MedicationVM[]>([])
-  const [inactiveMeds, setInactiveMeds] = useState<MedicationVM[]>([])
   const [reminderOpenFor, setReminderOpenFor] = useState<MedicationVM | null>(null)
   const [reminderDateTime, setReminderDateTime] = useState<string>("")
   const [reminderTimeOfDay, setReminderTimeOfDay] = useState<string>("morning")
@@ -123,7 +121,6 @@ export function PatientMedications() {
           }
         })
         setMedications(mappedAll.filter(m => m.status === 'active'))
-        setInactiveMeds(mappedAll.filter(m => m.status !== 'active'))
       } catch (error: unknown) {
         console.error(error)
         setError(error instanceof Error ? error.message : "Failed to load medications")
@@ -331,10 +328,9 @@ export function PatientMedications() {
       )}
 
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="schedule">Today&apos;s Schedule</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -652,37 +648,6 @@ export function PatientMedications() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="history" className="space-y-6">
-          <Card className="shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-blue-600" />
-                Medication History
-              </CardTitle>
-              <CardDescription className="text-sm">Inactive and discontinued medications</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-0">
-              {inactiveMeds.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <Activity className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                  <p>No inactive medications</p>
-                </div>
-              ) : (
-                <div className="grid gap-4">
-                  {inactiveMeds.map((m) => (
-                    <div key={m.id} className="p-4 border rounded-lg flex items-center justify-between">
-                      <div>
-                        <div className="font-medium">{m.name}</div>
-                        <div className="text-sm text-gray-600">{m.dosage} • {m.frequency}</div>
-                      </div>
-                      <Badge variant="destructive">Discontinued</Badge>
-                    </div>
-                  ))}
-              </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
     </div>
   )
