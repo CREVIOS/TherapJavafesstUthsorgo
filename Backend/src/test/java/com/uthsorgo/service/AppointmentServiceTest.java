@@ -403,7 +403,7 @@ class AppointmentServiceTest {
 
         when(providerUserRepository.findById(providerId)).thenReturn(Optional.of(testProvider));
         when(appointmentRepository.getAvailableSlotsRPC(providerId, targetDate))
-                .thenReturn(List.of(rpcResult));
+                .thenReturn(List.<Object[]>of(rpcResult));
 
         List<AvailableSlot> result = appointmentService.getAvailableTimeSlots(providerId, "2023-12-01");
 
@@ -421,7 +421,7 @@ class AppointmentServiceTest {
         Object[] slotData = {java.sql.Time.valueOf(LocalTime.of(10, 0)), 30};
 
         when(appointmentRepository.findAppointmentSlotsByProviderAndDate(providerId, targetDate))
-                .thenReturn(List.of(slotData));
+                .thenReturn(List.<Object[]>of(slotData));
 
         List<AppointmentSlot> result = appointmentService.getAppointmentSlots(providerId, targetDate);
 
@@ -447,7 +447,7 @@ class AppointmentServiceTest {
     @Test
     void getAppointmentsWithPatientNames_shouldReturnAppointmentData() {
         UUID providerId = UUID.randomUUID();
-        List<Object[]> appointmentData = List.of(new Object[]{"Test Patient", testAppointment});
+        List<Object[]> appointmentData = List.<Object[]>of(new Object[]{"Test Patient", testAppointment});
 
         when(appointmentRepository.findAppointmentsWithPatientNames(providerId))
                 .thenReturn(appointmentData);

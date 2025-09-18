@@ -63,7 +63,7 @@ class MedicationServiceTest {
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(30))
                 .isActive(true)
-                .instructions("Take with food")
+                .notes("Take with food")
                 .build();
     }
 
