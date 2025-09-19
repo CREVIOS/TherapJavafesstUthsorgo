@@ -304,6 +304,9 @@ public class AppointmentService {
                     })
                     .collect(Collectors.toList());
 
+        } catch (IllegalArgumentException e) {
+            // Let IllegalArgumentException propagate as expected by tests
+            throw e;
         } catch (Exception e) {
             // Log the error for debugging
             System.err.println("Error in getAvailableTimeSlots: " + e.getMessage());
