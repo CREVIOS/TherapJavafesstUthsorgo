@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -11,8 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogHeader } from "@/components/ui/dialog"
-import { RotateCcw, Plus, Minus, AlertTriangle, Info, Maximize2, Minimize2, ZoomIn, ZoomOut, Brush, Eraser, Settings, Eye, EyeOff } from "lucide-react"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { RotateCcw, Plus, Minus, AlertTriangle, Info, Maximize2, Settings, Eye, EyeOff, Activity, User } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface BodyDiagramProps {
@@ -33,12 +32,12 @@ interface BodyArea {
 }
 
 const bodySystemColors = {
-  musculoskeletal: '#8B5CF6', // purple
-  cardiovascular: '#EF4444', // red
-  respiratory: '#06B6D4', // cyan
-  neurological: '#F59E0B', // amber
-  digestive: '#10B981', // emerald
-  other: '#6B7280' // gray
+  musculoskeletal: '#8B5CF6',
+  cardiovascular: '#EF4444',
+  respiratory: '#06B6D4',
+  neurological: '#F59E0B',
+  digestive: '#10B981',
+  other: '#6B7280'
 }
 
 const detailedBodyAreas: Record<string, BodyArea[]> = {
@@ -117,8 +116,21 @@ const detailedBodyAreas: Record<string, BodyArea[]> = {
   ]
 }
 
-export function EnhancedBodyDiagram({ selectedAreas, onAreaSelect, selectedPatient, onAreaDetailsChange }: BodyDiagramProps) {
-  const [view, setView] = useState<"front" | "back">("front")
+const bioDigitalModels = [
+  {
+    id: "male",
+    name: "Male Anatomy",
+    url: "https://human.biodigital.com/viewer/?id=6R9t&ui-anatomy-descriptions=true&ui-anatomy-pronunciations=true&ui-anatomy-labels=true&ui-audio=true&ui-chapter-list=false&ui-fullscreen=true&ui-help=true&ui-info=true&ui-label-list=true&ui-layers=true&ui-skin-layers=true&ui-loader=circle&ui-media-controls=full&ui-menu=true&ui-nav=true&ui-search=true&ui-tools=true&ui-tutorial=false&ui-undo=true&ui-whiteboard=true&initial.none=true&disable-scroll=false&uaid=MEHfu&paid=o_1651c1cb"
+  },
+  {
+    id: "female",
+    name: "Female Anatomy",
+    url: "https://human.biodigital.com/viewer/?id=6RAG&ui-anatomy-descriptions=true&ui-anatomy-pronunciations=true&ui-anatomy-labels=true&ui-audio=true&ui-chapter-list=false&ui-fullscreen=true&ui-help=true&ui-info=true&ui-label-list=true&ui-layers=true&ui-skin-layers=true&ui-loader=circle&ui-media-controls=full&ui-menu=true&ui-nav=true&ui-search=true&ui-tools=true&ui-tutorial=false&ui-undo=true&ui-whiteboard=true&initial.none=true&disable-scroll=false&uaid=MEHos&paid=o_1651c1cb"
+  }
+]
+
+export default function EnhancedBodyDiagram({ selectedAreas, onAreaSelect, selectedPatient, onAreaDetailsChange }: BodyDiagramProps) {
+  const [view, setView] = useState<"front" | "back" | "3d">("front")
   const [hoveredArea, setHoveredArea] = useState<string | null>(null)
   const [painIntensity, setPainIntensity] = useState<Record<string, number>>({})
   const [areaSymptoms, setAreaSymptoms] = useState<Record<string, string>>({})
@@ -130,19 +142,16 @@ export function EnhancedBodyDiagram({ selectedAreas, onAreaSelect, selectedPatie
     digestive: true,
     other: true
   })
-  const [isFullscreen, setIsFullscreen] = useState(false)
-  const [zoom, setZoom] = useState(1)
-  const [isDrawMode, setIsDrawMode] = useState(false)
-  const [isDrawing, setIsDrawing] = useState(false)
-  const [drawPaths, setDrawPaths] = useState<string[]>([])
-  const [currentPath, setCurrentPath] = useState<string | null>(null)
-  const svgRef = useRef<SVGSVGElement | null>(null)
+  const [selected3DModel, setSelected3DModel] = useState<string>("male")
+  const [openPopoverId, setOpenPopoverId] = useState<string | null>(null)
 
-  const handleAreaClick = (areaId: string) => {
+  const handleAreaClick = (e: React.MouseEvent, areaId: string) => {
+    e.stopPropagation()
     const newSelectedAreas = selectedAreas.includes(areaId)
       ? selectedAreas.filter((id) => id !== areaId)
       : [...selectedAreas, areaId]
     onAreaSelect(newSelectedAreas)
+    setOpenPopoverId(areaId)
   }
 
   const updatePainIntensity = (areaId: string, intensity: number) => {
@@ -153,16 +162,9 @@ export function EnhancedBodyDiagram({ selectedAreas, onAreaSelect, selectedPatie
     setAreaSymptoms(prev => ({ ...prev, [areaId]: symptoms }))
   }
 
-  // Notify parent of details changes
   useEffect(() => {
     onAreaDetailsChange?.({ painIntensity, areaSymptoms })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [painIntensity, areaSymptoms])
-
-  const getAreaName = (areaId: string) => {
-    const allAreas = [...detailedBodyAreas.front, ...detailedBodyAreas.back]
-    return allAreas.find((area) => area.id === areaId)?.name || areaId
-  }
 
   const getAreaInfo = (areaId: string) => {
     const allAreas = [...detailedBodyAreas.front, ...detailedBodyAreas.back]
@@ -173,23 +175,17 @@ export function EnhancedBodyDiagram({ selectedAreas, onAreaSelect, selectedPatie
     onAreaSelect([])
     setPainIntensity({})
     setAreaSymptoms({})
-    clearDrawings()
+    setOpenPopoverId(null)
   }
-
-  const clearDrawings = () => {
-    setDrawPaths([])
-    setCurrentPath(null)
-  }
-
-  const hasAnnotations = selectedAreas.length > 0 || drawPaths.length > 0
 
   const toggleAllSystems = (show: boolean) => {
-    setShowSystems(Object.fromEntries(systemsList.map(s => [s, show])) as any)
+    const systemsList = Object.keys(bodySystemColors) as Array<keyof typeof bodySystemColors>
+    setShowSystems(Object.fromEntries(systemsList.map(s => [s, show])))
   }
 
   const getCircleRadius = (areaId: string) => {
     const intensity = painIntensity[areaId] || 0
-    return 3 + (intensity / 10) * 2 // Base size 3, up to 5 based on pain intensity
+    return 4 + (intensity / 10) * 2
   }
 
   const getCircleOpacity = (area: BodyArea) => {
@@ -198,619 +194,444 @@ export function EnhancedBodyDiagram({ selectedAreas, onAreaSelect, selectedPatie
 
   const systemsList = Object.keys(bodySystemColors) as Array<keyof typeof bodySystemColors>
 
-  const handlePointerDown = (ev: React.PointerEvent<SVGSVGElement>) => {
-    if (!isDrawMode) return
-    if (!svgRef.current) return
-    const rect = svgRef.current.getBoundingClientRect()
-    const x = ((ev.clientX - rect.left) / rect.width) * 100
-    const y = ((ev.clientY - rect.top) / rect.height) * 100
-    const start = `M ${x.toFixed(2)} ${y.toFixed(2)}`
-    setCurrentPath(start)
-    setIsDrawing(true)
-  }
-
-  const handlePointerMove = (ev: React.PointerEvent<SVGSVGElement>) => {
-    if (!isDrawMode || !isDrawing || !svgRef.current || !currentPath) return
-    const rect = svgRef.current.getBoundingClientRect()
-    const x = ((ev.clientX - rect.left) / rect.width) * 100
-    const y = ((ev.clientY - rect.top) / rect.height) * 100
-    setCurrentPath(prev => prev ? `${prev} L ${x.toFixed(2)} ${y.toFixed(2)}` : prev)
-  }
-
-  const handlePointerUp = () => {
-    if (!isDrawMode || !isDrawing || !currentPath) return
-    setDrawPaths(prev => [...prev, currentPath])
-    setCurrentPath(null)
-    setIsDrawing(false)
-  }
-
   const DiagramCanvas = () => (
-    <div className="flex justify-center w-full h-full">
-      <div className={`relative ${isFullscreen ? 'w-full h-full' : 'w-72 h-[400px]'} bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 rounded-xl border border-slate-200 shadow-lg overflow-hidden`}>
-        <svg
-          ref={svgRef}
-          viewBox="0 0 100 100"
-          className="w-full h-full"
-          style={{ overflow: "visible" }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-        >
-          <g transform={`translate(${50 * (1 - zoom)} ${50 * (1 - zoom)}) scale(${zoom})`}>
-            {/* Enhanced body outline with improved gradients */}
-            <defs>
-              <linearGradient id="bodyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#fefefe" />
-                <stop offset="50%" stopColor="#f8fafc" />
-                <stop offset="100%" stopColor="#f1f5f9" />
-              </linearGradient>
-              <linearGradient id="bodyGradientBack" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#f8fafc" />
-                <stop offset="50%" stopColor="#f1f5f9" />
-                <stop offset="100%" stopColor="#e2e8f0" />
-              </linearGradient>
-              <filter id="bodyFilter">
-                <feDropShadow dx="2" dy="2" stdDeviation="1" floodColor="#475569" floodOpacity="0.2" />
-              </filter>
-              <filter id="glowFilter">
-                <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
-                <feMerge>
-                  <feMergeNode in="coloredBlur"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
-              <radialGradient id="selectedGradient" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(255,255,255,0.9)" />
-                <stop offset="100%" stopColor="rgba(255,255,255,0.1)" />
-              </radialGradient>
-            </defs>
+    <div className="relative w-full h-[500px] bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-center">
+      <svg
+        viewBox="0 0 100 100"
+        className="w-full h-full max-w-[400px]"
+        style={{ overflow: "visible" }}
+      >
+        {/* Body outline */}
+        <defs>
+          <linearGradient id="bodyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="100%" stopColor="#f8fafc" />
+          </linearGradient>
+        </defs>
 
-            {/* Enhanced body outline based on view */}
-            {view === "front" ? (
-              <g>
-                {/* Main body shape - more anatomically accurate */}
-                <path
-                  d="M50 6 C48 6, 46 7, 45 8.5 C44 10, 43 11.5, 42.5 13 L41 18 C39.5 19.5, 38 21, 37 23 C35.5 25.5, 34 28, 33.5 31 L33 36 C32 37, 31 38.5, 31 41 L31 48 C31 52, 32 55, 34 57 L36 59 C37 61, 38 63, 39 65 L40 75 C40.5 80, 41 85, 42 89 C43 92, 45 94, 47 95 C48.5 95.5, 49.5 95.5, 50 95.5 C50.5 95.5, 51.5 95.5, 53 95 C55 94, 57 92, 58 89 C59 85, 59.5 80, 60 75 L61 65 C62 63, 63 61, 64 59 L66 57 C68 55, 69 52, 69 48 L69 41 C69 38.5, 68 37, 67 36 L66.5 31 C66 28, 64.5 25.5, 63 23 C62 21, 60.5 19.5, 59 18 L57.5 13 C57 11.5, 56 10, 55 8.5 C54 7, 52 6, 50 6 Z"
-                  fill="url(#bodyGradient)"
-                  stroke="#334155"
-                  strokeWidth="0.6"
-                  filter="url(#bodyFilter)"
-                />
-                {/* Enhanced anatomical landmarks */}
-                <circle cx="50" cy="12" r="0.8" fill="#64748b" opacity="0.4" />
-                <ellipse cx="50" cy="32" rx="8" ry="4" fill="none" stroke="#64748b" strokeWidth="0.4" opacity="0.3" />
-                <ellipse cx="50" cy="45" rx="6" ry="3" fill="none" stroke="#64748b" strokeWidth="0.4" opacity="0.3" />
-                <line x1="45" y1="32" x2="55" y2="32" stroke="#64748b" strokeWidth="0.3" opacity="0.2" />
-                <line x1="47" y1="45" x2="53" y2="45" stroke="#64748b" strokeWidth="0.3" opacity="0.2" />
-                {/* Limb outlines */}
-                <ellipse cx="35" cy="35" rx="4" ry="15" fill="none" stroke="#64748b" strokeWidth="0.3" opacity="0.15" />
-                <ellipse cx="65" cy="35" rx="4" ry="15" fill="none" stroke="#64748b" strokeWidth="0.3" opacity="0.15" />
-                <ellipse cx="42" cy="75" rx="6" ry="12" fill="none" stroke="#64748b" strokeWidth="0.3" opacity="0.15" />
-                <ellipse cx="58" cy="75" rx="6" ry="12" fill="none" stroke="#64748b" strokeWidth="0.3" opacity="0.15" />
-              </g>
-            ) : (
-              <g>
-                {/* Back view - enhanced shape */}
-                <path
-                  d="M50 6 C48 6, 46 7, 45 8.5 C44 10, 43 11.5, 42.5 13 L41 18 C39.5 19.5, 38 21, 37 23 C35.5 25.5, 34 28, 33.5 31 L33 36 C32 37, 31 38.5, 31 41 L31 48 C31 52, 32 55, 34 57 L36 59 C37 61, 38 63, 39 65 L40 75 C40.5 80, 41 85, 42 89 C43 92, 45 94, 47 95 C48.5 95.5, 49.5 95.5, 50 95.5 C50.5 95.5, 51.5 95.5, 53 95 C55 94, 57 92, 58 89 C59 85, 59.5 80, 60 75 L61 65 C62 63, 63 61, 64 59 L66 57 C68 55, 69 52, 69 48 L69 41 C69 38.5, 68 37, 67 36 L66.5 31 C66 28, 64.5 25.5, 63 23 C62 21, 60.5 19.5, 59 18 L57.5 13 C57 11.5, 56 10, 55 8.5 C54 7, 52 6, 50 6 Z"
-                  fill="url(#bodyGradientBack)"
-                  stroke="#334155"
-                  strokeWidth="0.6"
-                  filter="url(#bodyFilter)"
-                />
-                {/* Enhanced spine indication */}
-                <line x1="50" y1="18" x2="50" y2="58" stroke="#64748b" strokeWidth="0.6" opacity="0.4" strokeDasharray="1,1" />
-                <circle cx="50" cy="25" r="0.6" fill="#64748b" opacity="0.4" />
-                <circle cx="50" cy="35" r="0.6" fill="#64748b" opacity="0.4" />
-                <circle cx="50" cy="45" r="0.6" fill="#64748b" opacity="0.4" />
-                <circle cx="50" cy="55" r="0.6" fill="#64748b" opacity="0.4" />
-                {/* Shoulder blade indication */}
-                <ellipse cx="42" cy="32" rx="3" ry="6" fill="none" stroke="#64748b" strokeWidth="0.3" opacity="0.2" />
-                <ellipse cx="58" cy="32" rx="3" ry="6" fill="none" stroke="#64748b" strokeWidth="0.3" opacity="0.2" />
-              </g>
-            )}
+        {/* Enhanced body outline based on view */}
+        {view === "front" ? (
+          <g>
+            <path
+              d="M50 6 C48 6, 46 7, 45 8.5 C44 10, 43 11.5, 42.5 13 L41 18 C39.5 19.5, 38 21, 37 23 C35.5 25.5, 34 28, 33.5 31 L33 36 C32 37, 31 38.5, 31 41 L31 48 C31 52, 32 55, 34 57 L36 59 C37 61, 38 63, 39 65 L40 75 C40.5 80, 41 85, 42 89 C43 92, 45 94, 47 95 C48.5 95.5, 49.5 95.5, 50 95.5 C50.5 95.5, 51.5 95.5, 53 95 C55 94, 57 92, 58 89 C59 85, 59.5 80, 60 75 L61 65 C62 63, 63 61, 64 59 L66 57 C68 55, 69 52, 69 48 L69 41 C69 38.5, 68 37, 67 36 L66.5 31 C66 28, 64.5 25.5, 63 23 C62 21, 60.5 19.5, 59 18 L57.5 13 C57 11.5, 56 10, 55 8.5 C54 7, 52 6, 50 6 Z"
+              fill="url(#bodyGradient)"
+              stroke="#94a3b8"
+              strokeWidth="1"
+            />
+            {/* Anatomical landmarks */}
+            <circle cx="50" cy="12" r="0.8" fill="#cbd5e1" opacity="0.5" />
+            <ellipse cx="50" cy="32" rx="8" ry="4" fill="none" stroke="#cbd5e1" strokeWidth="0.5" opacity="0.3" />
+            <ellipse cx="50" cy="45" rx="6" ry="3" fill="none" stroke="#cbd5e1" strokeWidth="0.5" opacity="0.3" />
+          </g>
+        ) : view === "back" ? (
+          <g>
+            <path
+              d="M50 6 C48 6, 46 7, 45 8.5 C44 10, 43 11.5, 42.5 13 L41 18 C39.5 19.5, 38 21, 37 23 C35.5 25.5, 34 28, 33.5 31 L33 36 C32 37, 31 38.5, 31 41 L31 48 C31 52, 32 55, 34 57 L36 59 C37 61, 38 63, 39 65 L40 75 C40.5 80, 41 85, 42 89 C43 92, 45 94, 47 95 C48.5 95.5, 49.5 95.5, 50 95.5 C50.5 95.5, 51.5 95.5, 53 95 C55 94, 57 92, 58 89 C59 85, 59.5 80, 60 75 L61 65 C62 63, 63 61, 64 59 L66 57 C68 55, 69 52, 69 48 L69 41 C69 38.5, 68 37, 67 36 L66.5 31 C66 28, 64.5 25.5, 63 23 C62 21, 60.5 19.5, 59 18 L57.5 13 C57 11.5, 56 10, 55 8.5 C54 7, 52 6, 50 6 Z"
+              fill="url(#bodyGradient)"
+              stroke="#94a3b8"
+              strokeWidth="1"
+            />
+            {/* Spine indication */}
+            <line x1="50" y1="18" x2="50" y2="58" stroke="#cbd5e1" strokeWidth="0.8" opacity="0.5" strokeDasharray="2,2" />
+            {/* Shoulder blades */}
+            <ellipse cx="42" cy="32" rx="3" ry="6" fill="none" stroke="#cbd5e1" strokeWidth="0.5" opacity="0.3" />
+            <ellipse cx="58" cy="32" rx="3" ry="6" fill="none" stroke="#cbd5e1" strokeWidth="0.5" opacity="0.3" />
+          </g>
+        ) : null}
 
-            {/* Drawn annotations with enhanced styling */}
-            {drawPaths.map((d, idx) => (
-              <path
-                key={idx}
-                d={d}
-                fill="none"
-                stroke="#dc2626"
-                strokeWidth={0.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={0.8}
-                filter="url(#glowFilter)"
-              />
-            ))}
-            {currentPath && (
-              <path
-                d={currentPath}
-                fill="none"
-                stroke="#dc2626"
-                strokeWidth={0.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={0.8}
-                filter="url(#glowFilter)"
-              />
-            )}
-
-            {/* Enhanced clickable areas */}
-            {detailedBodyAreas[view].map((area) => (
-              <g key={area.id}>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <g className="cursor-pointer">
-                      {/* Glow effect for selected areas */}
-                      {selectedAreas.includes(area.id) && (
-                        <circle
-                          cx={area.x}
-                          cy={area.y}
-                          r={getCircleRadius(area.id) + 2}
-                          fill={bodySystemColors[area.systemType]}
-                          opacity="0.3"
-                          className="animate-pulse"
+        {/* Clickable areas */}
+        {view !== "3d" && detailedBodyAreas[view].map((area) => (
+          <g key={area.id}>
+            <Popover open={openPopoverId === area.id} onOpenChange={(open) => setOpenPopoverId(open ? area.id : null)}>
+              <PopoverTrigger asChild>
+                <g className="cursor-pointer">
+                  {/* Selected area glow */}
+                  {selectedAreas.includes(area.id) && (
+                    <circle
+                      cx={area.x}
+                      cy={area.y}
+                      r={getCircleRadius(area.id) + 3}
+                      fill={bodySystemColors[area.systemType]}
+                      opacity="0.2"
+                      className="animate-pulse"
+                    />
+                  )}
+                  {/* Main circle */}
+                  <circle
+                    cx={area.x}
+                    cy={area.y}
+                    r={getCircleRadius(area.id)}
+                    className={cn(
+                      "transition-all duration-200",
+                      selectedPatient && "hover:scale-110"
+                    )}
+                    fill={selectedAreas.includes(area.id)
+                      ? bodySystemColors[area.systemType]
+                      : hoveredArea === area.id
+                        ? bodySystemColors[area.systemType]
+                        : "#ffffff"
+                    }
+                    stroke={bodySystemColors[area.systemType]}
+                    strokeWidth={selectedAreas.includes(area.id) ? "2" : "1"}
+                    opacity={getCircleOpacity(area)}
+                    onMouseEnter={() => setHoveredArea(area.id)}
+                    onMouseLeave={() => setHoveredArea(null)}
+                    onClick={(e) => selectedPatient && handleAreaClick(e, area.id)}
+                  />
+                  {/* Pain intensity number */}
+                  {painIntensity[area.id] > 0 && (
+                    <text
+                      x={area.x}
+                      y={area.y + 1}
+                      textAnchor="middle"
+                      fontSize="3"
+                      fill="#ffffff"
+                      fontWeight="bold"
+                      pointerEvents="none"
+                    >
+                      {painIntensity[area.id]}
+                    </text>
+                  )}
+                </g>
+              </PopoverTrigger>
+              {selectedPatient && (
+                <PopoverContent className="w-80 border border-slate-200" side="right">
+                  <div className="space-y-4">
+                    <div>
+                      <h4 className="font-semibold text-lg flex items-center gap-2">
+                        <div 
+                          className="w-3 h-3 rounded-full" 
+                          style={{ backgroundColor: bodySystemColors[area.systemType] }}
                         />
-                      )}
-                      {/* Main interactive circle */}
-                      <circle
-                        cx={area.x}
-                        cy={area.y}
-                        r={getCircleRadius(area.id)}
-                        className="transition-all duration-300 ease-in-out hover:scale-110"
-                        fill={selectedAreas.includes(area.id)
-                          ? bodySystemColors[area.systemType]
-                          : hoveredArea === area.id
-                            ? bodySystemColors[area.systemType]
-                            : "#ffffff"
-                        }
-                        stroke={bodySystemColors[area.systemType]}
-                        strokeWidth={selectedAreas.includes(area.id) ? "2" : "1.5"}
-                        opacity={getCircleOpacity(area)}
-                        onMouseEnter={() => setHoveredArea(area.id)}
-                        onMouseLeave={() => setHoveredArea(null)}
-                        onClick={() => selectedPatient && !isDrawMode && handleAreaClick(area.id)}
-                        style={{
-                          filter: selectedAreas.includes(area.id)
-                            ? "drop-shadow(0 4px 8px rgba(0,0,0,0.25))"
-                            : hoveredArea === area.id
-                              ? "drop-shadow(0 2px 4px rgba(0,0,0,0.15))"
-                              : "none"
-                        }}
+                        {area.name}
+                      </h4>
+                      <p className="text-sm text-muted-foreground capitalize">
+                        {area.systemType} system
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Pain Level (0-10)</Label>
+                      <Slider
+                        value={[painIntensity[area.id] || 0]}
+                        onValueChange={(value) => updatePainIntensity(area.id, value[0])}
+                        max={10}
+                        step={1}
+                        className="w-full"
                       />
-                      {/* Inner highlight for selected areas */}
-                      {selectedAreas.includes(area.id) && (
-                        <circle
-                          cx={area.x}
-                          cy={area.y}
-                          r={getCircleRadius(area.id) * 0.6}
-                          fill="url(#selectedGradient)"
-                          opacity="0.8"
-                          pointerEvents="none"
-                        />
-                      )}
-                      {/* Pain intensity indicator */}
-                      {painIntensity[area.id] > 0 && (
-                        <text
-                          x={area.x}
-                          y={area.y + 1}
-                          textAnchor="middle"
-                          fontSize="2"
-                          fill="#ffffff"
-                          fontWeight="bold"
-                          pointerEvents="none"
-                        >
-                          {painIntensity[area.id]}
-                        </text>
-                      )}
-                    </g>
-                  </PopoverTrigger>
-                  {selectedPatient && !isDrawMode && (
-                    <PopoverContent className="w-80" side="right">
-                      <div className="space-y-4">
-                        <div>
-                          <h4 className="font-semibold text-lg flex items-center gap-2">
-                            <div 
-                              className="w-3 h-3 rounded-full" 
-                              style={{ backgroundColor: bodySystemColors[area.systemType] }}
-                            />
-                            {area.name}
-                          </h4>
-                          <p className="text-sm text-muted-foreground capitalize">
-                            {area.systemType} system
-                          </p>
-                        </div>
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>None</span>
+                        <span className="font-semibold text-base">{painIntensity[area.id] || 0}</span>
+                        <span>Severe</span>
+                      </div>
+                    </div>
 
-                        {/* Pain Intensity Slider */}
-                        <div className="space-y-2">
-                          <Label className="text-sm">Pain/Discomfort Level (0-10)</Label>
-                          <Slider
-                            value={[painIntensity[area.id] || 0]}
-                            onValueChange={(value) => updatePainIntensity(area.id, value[0])}
-                            max={10}
-                            step={1}
-                            className="w-full"
-                          />
-                          <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>No pain</span>
-                            <span className="font-medium">{painIntensity[area.id] || 0}/10</span>
-                            <span>Severe pain</span>
-                          </div>
-                        </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Symptoms</Label>
+                      <Textarea
+                        placeholder="Describe pain type, duration, triggers..."
+                        value={areaSymptoms[area.id] || ""}
+                        onChange={(e) => updateAreaSymptoms(area.id, e.target.value)}
+                        className="min-h-[80px] resize-none border-slate-200"
+                      />
+                    </div>
 
-                        {/* Symptom Description */}
-                        <div className="space-y-2">
-                          <Label className="text-sm">Describe symptoms</Label>
-                          <Textarea
-                            placeholder="Describe pain type, duration, triggers, etc."
-                            value={areaSymptoms[area.id] || ""}
-                            onChange={(e) => updateAreaSymptoms(area.id, e.target.value)}
-                            className="min-h-[80px]"
-                          />
-                        </div>
-
-                        {/* Common Conditions */}
-                        {area.commonConditions && area.commonConditions.length > 0 && (
-                          <div className="space-y-2">
-                            <Label className="text-sm flex items-center gap-1">
-                              <Info className="h-3 w-3" />
-                              Common conditions for this area:
-                            </Label>
-                            <div className="flex flex-wrap gap-1">
-                              {area.commonConditions.map((condition) => (
-                                <Badge key={condition} variant="outline" className="text-xs">
-                                  {condition}
-                                </Badge>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant={selectedAreas.includes(area.id) ? "destructive" : "default"}
-                            onClick={() => handleAreaClick(area.id)}
-                            className="flex-1"
-                          >
-                            {selectedAreas.includes(area.id) ? (
-                              <>
-                                <Minus className="h-3 w-3 mr-1" />
-                                Remove
-                              </>
-                            ) : (
-                              <>
-                                <Plus className="h-3 w-3 mr-1" />
-                                Mark Area
-                              </>
-                            )}
-                          </Button>
+                    {area.commonConditions && area.commonConditions.length > 0 && (
+                      <div className="space-y-2">
+                        <Label className="text-sm flex items-center gap-1 font-medium">
+                          <Info className="h-3 w-3" />
+                          Common conditions
+                        </Label>
+                        <div className="flex flex-wrap gap-1">
+                          {area.commonConditions.map((condition) => (
+                            <Badge key={condition} variant="outline" className="text-xs border-slate-200">
+                              {condition}
+                            </Badge>
+                          ))}
                         </div>
                       </div>
-                    </PopoverContent>
-                  )}
-                </Popover>
-              </g>
-            ))}
+                    )}
+
+                    <Button
+                      size="sm"
+                      variant={selectedAreas.includes(area.id) ? "destructive" : "default"}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleAreaClick(e, area.id)
+                        setOpenPopoverId(null)
+                      }}
+                      className="w-full"
+                    >
+                      {selectedAreas.includes(area.id) ? (
+                        <>
+                          <Minus className="h-3 w-3 mr-1" />
+                          Remove Selection
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3 w-3 mr-1" />
+                          Mark Area
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </PopoverContent>
+              )}
+            </Popover>
           </g>
-        </svg>
-      </div>
+        ))}
+      </svg>
     </div>
   )
 
   return (
-    <Card className="shadow-lg border-0 bg-gradient-to-br from-white to-slate-50">
-      <CardHeader className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-t-lg py-3">
+    <Card className="border border-slate-200 bg-white">
+      <CardHeader className="bg-slate-50 border-b border-slate-200">
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-white/20 rounded-lg">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1H5C3.9 1 3 1.9 3 3V21C3 22.1 3.9 23 5 23H19C20.1 23 21 22.1 21 21V9M19 9H14V4H5V21H19V9ZM8 7H11V9H8V7ZM8 11H16V13H8V11ZM8 15H13V17H8V15Z"/>
-              </svg>
-            </div>
+            <Activity className="h-5 w-5 text-slate-700" />
             <div>
-              <h3 className="text-sm font-semibold">Body Diagram</h3>
+              <h3 className="text-lg font-semibold text-slate-900">Body Diagram</h3>
+              {selectedPatient && (
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {selectedPatient.name || 'Patient'} • {selectedAreas.length} areas selected
+                </p>
+              )}
             </div>
           </div>
-          <TooltipProvider>
-            <div className="flex items-center gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    onClick={() => setIsDrawMode((v) => !v)}
-                    className={`h-8 w-8 ${isDrawMode ? 'bg-orange-500 hover:bg-orange-600 text-white' : 'bg-white/20 hover:bg-white/30 text-white'} transition-all`}
-                  >
-                    <Brush className="h-3 w-3" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>{isDrawMode ? "Exit annotation mode" : "Start annotating"}</p>
-                </TooltipContent>
-              </Tooltip>
-              {hasAnnotations && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="secondary"
-                      size="icon"
-                      onClick={clearAllSelections}
-                      className="h-8 w-8 bg-red-500 hover:bg-red-600 text-white"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Clear all annotations</p>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-              <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <DialogTrigger asChild>
-                      <Button
-                        variant="secondary"
-                        size="icon"
-                        className="h-8 w-8 bg-emerald-500 hover:bg-emerald-600 text-white"
-                      >
-                        <Maximize2 className="h-3 w-3" />
-                      </Button>
-                    </DialogTrigger>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Open in fullscreen</p>
-                  </TooltipContent>
-                </Tooltip>
-              <DialogContent className="max-w-[95vw] max-h-[95vh] p-4 sm:p-6">
-                <DialogHeader className="sr-only">
-                  <DialogTitle>Body Diagram - Fullscreen View</DialogTitle>
+          <div className="flex items-center gap-2">
+            {selectedAreas.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearAllSelections}
+                className="h-8 border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300"
+              >
+                <RotateCcw className="h-3 w-3 mr-1" />
+                Clear
+              </Button>
+            )}
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 border-slate-200"
+                >
+                  <Maximize2 className="h-3 w-3 mr-1" />
+                  Expand
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-[90vw] max-h-[90vh] overflow-auto">
+                <DialogHeader>
+                  <DialogTitle>Body Diagram - Full View</DialogTitle>
                 </DialogHeader>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant={isDrawMode ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setIsDrawMode((v) => !v)}
-                      className={isDrawMode ? "bg-orange-500 hover:bg-orange-600 text-white" : ""}
-                    >
-                      <Brush className="h-4 w-4 mr-2" />
-                      {isDrawMode ? "Drawing Mode" : "Draw"}
-                    </Button>
-                    {drawPaths.length > 0 && (
-                      <Button variant="outline" size="sm" onClick={clearDrawings} className="text-red-600 hover:text-red-700">
-                        <Eraser className="h-4 w-4 mr-2" />
-                        Clear Drawings
-                      </Button>
-                    )}
-                    {hasAnnotations && (
-                      <Button variant="outline" size="sm" onClick={clearAllSelections} className="text-red-600 hover:text-red-700">
-                        <RotateCcw className="h-4 w-4 mr-2" />
-                        Clear All
-                      </Button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Tabs value={view} onValueChange={(v) => setView(v as "front" | "back")}>
-                      <TabsList className="grid grid-cols-2 bg-slate-100 p-1">
-                        <TabsTrigger value="front" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white text-xs">
-                          Front
-                        </TabsTrigger>
-                        <TabsTrigger value="back" className="data-[state=active]:bg-blue-600 data-[state=active]:text-white text-xs">
-                          Back
-                        </TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-                    <Button variant="outline" size="sm" onClick={() => setIsFullscreen(false)}>
-                      <Minimize2 className="h-4 w-4 mr-2" />
-                      Exit Fullscreen
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center gap-2">
-                    <Label className="text-sm">Zoom</Label>
-                    <Button variant="outline" size="icon" onClick={() => setZoom((z) => Math.max(0.75, parseFloat((z - 0.1).toFixed(2))))}>
-                      <ZoomOut className="h-4 w-4" />
-                    </Button>
-                    <Slider value={[zoom]} onValueChange={(v) => setZoom(v[0])} min={0.75} max={2} step={0.05} className="w-64" />
-                    <Button variant="outline" size="icon" onClick={() => setZoom((z) => Math.min(2, parseFloat((z + 0.1).toFixed(2))))}>
-                      <ZoomIn className="h-4 w-4" />
-                    </Button>
-                    <Badge variant="outline" className="ml-2 text-xs">{Math.round(zoom * 100)}%</Badge>
-                  </div>
-                  <div className="w-full h-[calc(85vh-120px)] flex items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50 rounded-lg border">
-                    <div className="relative w-full h-full max-w-4xl">
-                      <DiagramCanvas />
-                    </div>
-                  </div>
+                <div className="mt-4">
+                  <Tabs value={view} onValueChange={(v) => setView(v as any)} className="w-full">
+                    <TabsList className="grid grid-cols-3 w-full bg-slate-100">
+                      <TabsTrigger value="front" className="data-[state=active]:bg-white">Front</TabsTrigger>
+                      <TabsTrigger value="back" className="data-[state=active]:bg-white">Back</TabsTrigger>
+                      <TabsTrigger value="3d" className="data-[state=active]:bg-white">3D Model</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="front" className="mt-4">
+                      <div className="h-[70vh] flex items-center justify-center">
+                        <DiagramCanvas />
+                      </div>
+                    </TabsContent>
+                    <TabsContent value="back" className="mt-4">
+                      <div className="h-[70vh] flex items-center justify-center">
+                        <DiagramCanvas />
+                      </div>
+                    </TabsContent>
+                    <TabsContent value="3d" className="mt-4">
+                      <div className="space-y-4">
+                        <div className="flex gap-2">
+                          {bioDigitalModels.map((model) => (
+                            <Button
+                              key={model.id}
+                              variant={selected3DModel === model.id ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => setSelected3DModel(model.id)}
+                              className="flex items-center gap-2"
+                            >
+                              <User className="h-3 w-3" />
+                              {model.name}
+                            </Button>
+                          ))}
+                        </div>
+                        <div className="h-[65vh] border border-slate-200 rounded-lg overflow-hidden">
+                          <iframe
+                            frameBorder="0"
+                            style={{ width: '100%', height: '100%' }}
+                            allowFullScreen={true}
+                            loading="lazy"
+                            src={bioDigitalModels.find(m => m.id === selected3DModel)?.url}
+                          />
+                        </div>
+                      </div>
+                    </TabsContent>
+                  </Tabs>
                 </div>
               </DialogContent>
             </Dialog>
-            </div>
-          </TooltipProvider>
+          </div>
         </CardTitle>
-        <div className="mt-1">
-          <p className="text-blue-100 text-xs">
-            {selectedPatient
-              ? `${selectedPatient.name || 'Patient'} • ${selectedAreas.length} areas`
-              : "Select a patient to start"
-            }
-          </p>
-        </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      
+      <CardContent className="p-4 space-y-4">
         {!selectedPatient && (
-          <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-yellow-600" />
-            <p className="text-sm text-yellow-800">Please select a patient before using the body diagram</p>
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <p className="text-sm text-amber-800">Select a patient to use the body diagram</p>
           </div>
         )}
 
-        {/* Enhanced Body System Filters with Dropdown */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Label className="text-base font-semibold text-slate-700">Body Systems</Label>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-xs">
-                {systemsList.filter(s => showSystems[s]).length}/{systemsList.length} visible
-              </Badge>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8">
-                    <Settings className="h-3 w-3 mr-1" />
-                    Systems
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>Body Systems</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
+            <Label className="text-sm font-semibold">Body Systems</Label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 border-slate-200">
+                  <Settings className="h-3 w-3 mr-1" />
+                  Filter
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 border-slate-200">
+                <DropdownMenuLabel>Visibility</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={systemsList.every(s => showSystems[s])}
+                  onCheckedChange={(checked) => toggleAllSystems(!!checked)}
+                >
+                  <Eye className="h-4 w-4 mr-2" />
+                  Show All
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={systemsList.every(s => !showSystems[s])}
+                  onCheckedChange={(checked) => toggleAllSystems(!checked)}
+                >
+                  <EyeOff className="h-4 w-4 mr-2" />
+                  Hide All
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                {systemsList.map((systemKey) => (
                   <DropdownMenuCheckboxItem
-                    checked={systemsList.every(s => showSystems[s])}
-                    onCheckedChange={(checked) => toggleAllSystems(!!checked)}
-                    className="font-medium"
+                    key={systemKey}
+                    checked={showSystems[systemKey]}
+                    onCheckedChange={(checked) =>
+                      setShowSystems(prev => ({ ...prev, [systemKey]: !!checked }))
+                    }
                   >
-                    <Eye className="h-4 w-4 mr-2" />
-                    Show All Systems
+                    <div className="flex items-center gap-2 w-full">
+                      <div
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: bodySystemColors[systemKey] }}
+                      />
+                      <span className="capitalize">{systemKey}</span>
+                    </div>
                   </DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem
-                    checked={systemsList.every(s => !showSystems[s])}
-                    onCheckedChange={(checked) => toggleAllSystems(!checked)}
-                    className="font-medium"
-                  >
-                    <EyeOff className="h-4 w-4 mr-2" />
-                    Hide All Systems
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuSeparator />
-                  {systemsList.map((systemKey) => (
-                    <DropdownMenuCheckboxItem
-                      key={systemKey}
-                      checked={showSystems[systemKey]}
-                      onCheckedChange={(checked) =>
-                        setShowSystems(prev => ({ ...prev, [systemKey]: !!checked }))
-                      }
-                    >
-                      <div className="flex items-center gap-2 w-full">
-                        <div
-                          className="w-3 h-3 rounded-full border border-white shadow-sm"
-                          style={{ backgroundColor: bodySystemColors[systemKey] }}
-                        />
-                        <span className="capitalize">{systemKey}</span>
-                      </div>
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          {/* Quick Actions */}
-          <div className="flex items-center gap-2">
-            {hasAnnotations && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={clearAllSelections}
-                className="flex-1 bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
-              >
-                <RotateCcw className="h-3 w-3 mr-2" />
-                Clear All
-              </Button>
-            )}
-            {isDrawMode && drawPaths.length > 0 && (
-              <Button variant="outline" size="sm" onClick={clearDrawings} className="bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200">
-                <Eraser className="h-4 w-4 mr-2" />
-                Clear Drawings
-              </Button>
-            )}
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
-        <Tabs value={view} onValueChange={(v) => setView(v as "front" | "back")}>
-          <TabsList className="grid w-full grid-cols-2 bg-slate-100 p-1">
-            <TabsTrigger
-              value="front"
-              className="data-[state=active]:bg-blue-600 data-[state=active]:text-white font-medium"
-            >
-              Front 
+        <Tabs value={view} onValueChange={(v) => setView(v as any)}>
+          <TabsList className="grid w-full grid-cols-3 bg-slate-100">
+            <TabsTrigger value="front" className="data-[state=active]:bg-white">
+              Front View
             </TabsTrigger>
-            <TabsTrigger
-              value="back"
-              className="data-[state=active]:bg-blue-600 data-[state=active]:text-white font-medium"
-            >
-              Back
+            <TabsTrigger value="back" className="data-[state=active]:bg-white">
+              Back View
+            </TabsTrigger>
+            <TabsTrigger value="3d" className="data-[state=active]:bg-white">
+              3D Model
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value={view} className="mt-6">
+          <TabsContent value="front" className="mt-4">
             <DiagramCanvas />
+          </TabsContent>
+          <TabsContent value="back" className="mt-4">
+            <DiagramCanvas />
+          </TabsContent>
+          <TabsContent value="3d" className="mt-4">
+            <div className="space-y-4">
+              <div className="flex gap-2">
+                {bioDigitalModels.map((model) => (
+                  <Button
+                    key={model.id}
+                    variant={selected3DModel === model.id ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSelected3DModel(model.id)}
+                    className="flex items-center gap-2"
+                  >
+                    <User className="h-3 w-3" />
+                    {model.name}
+                  </Button>
+                ))}
+              </div>
+              <div className="h-[500px] border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
+                <iframe
+                  frameBorder="0"
+                  style={{ width: '100%', height: '100%' }}
+                  allowFullScreen={true}
+                  loading="lazy"
+                  src={bioDigitalModels.find(m => m.id === selected3DModel)?.url}
+                />
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
 
-        {/* Enhanced Selected Areas Summary */}
         {selectedAreas.length > 0 && (
-          <div className="space-y-4 p-5 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
+          <div className="space-y-3 p-4 bg-slate-50 rounded-lg border border-slate-200">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-                📍 Selected Areas
-                <Badge className="bg-blue-600 text-white">{selectedAreas.length}</Badge>
-              </h3>
-              <div className="text-xs text-slate-600">
-                Total pain score: {Object.values(painIntensity).reduce((sum, val) => sum + val, 0)}/
-                {selectedAreas.length * 10}
-              </div>
+              <h3 className="font-semibold text-sm">Selected Areas ({selectedAreas.length})</h3>
+              <span className="text-xs text-slate-600">
+                Total pain: {Object.values(painIntensity).reduce((sum, val) => sum + val, 0)}
+              </span>
             </div>
-            <div className="grid gap-3">
+            <div className="space-y-2">
               {selectedAreas.map((areaId) => {
                 const areaInfo = getAreaInfo(areaId)
                 const intensity = painIntensity[areaId]
                 const symptoms = areaSymptoms[areaId]
 
                 return (
-                  <div key={areaId} className="flex items-start justify-between p-4 bg-white rounded-lg border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                  <div key={areaId} className="flex items-start justify-between p-3 bg-white rounded border border-slate-200">
                     <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
+                      <div className="flex items-center gap-2 mb-1">
                         <div
-                          className="w-4 h-4 rounded-full border-2 border-white shadow-sm"
+                          className="w-3 h-3 rounded-full"
                           style={{ backgroundColor: areaInfo ? bodySystemColors[areaInfo.systemType] : '#6B7280' }}
                         />
-                        <span className="font-semibold text-slate-800">{getAreaName(areaId)}</span>
+                        <span className="font-medium text-sm">{areaInfo?.name}</span>
                         {intensity && intensity > 0 && (
                           <Badge
                             variant="outline"
-                            className={`text-xs ${
-                              intensity <= 3
-                                ? 'text-green-700 border-green-300 bg-green-50'
-                                : intensity <= 6
-                                ? 'text-yellow-700 border-yellow-300 bg-yellow-50'
-                                : 'text-red-700 border-red-300 bg-red-50'
-                            }`}
+                            className={cn(
+                              "text-xs",
+                              intensity <= 3 && "text-green-700 border-green-300",
+                              intensity > 3 && intensity <= 6 && "text-amber-700 border-amber-300",
+                              intensity > 6 && "text-red-700 border-red-300"
+                            )}
                           >
-                            Pain: {intensity}/10
+                            {intensity}/10
                           </Badge>
                         )}
                       </div>
-                      {areaInfo && (
-                        <p className="text-xs text-slate-500 capitalize mb-1">
-                          {areaInfo.systemType} system
-                        </p>
-                      )}
                       {symptoms && (
-                        <p className="text-sm text-slate-600 bg-slate-50 p-2 rounded border">
-                          {symptoms}
-                        </p>
+                        <p className="text-xs text-slate-600 mt-1">{symptoms}</p>
                       )}
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleAreaClick(areaId)}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50 ml-3"
+                      onClick={() => handleAreaClick(new MouseEvent('click') as any, areaId)}
+                      className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
                     >
-                      <Minus className="h-4 w-4" />
+                      <Minus className="h-3 w-3" />
                     </Button>
                   </div>
                 )
