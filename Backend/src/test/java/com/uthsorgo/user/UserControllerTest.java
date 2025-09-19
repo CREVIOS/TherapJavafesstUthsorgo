@@ -38,7 +38,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @WebMvcTest(controllers = UserController.class, excludeFilters = {
     @ComponentScan.Filter(type = FilterType.REGEX, pattern = "com.uthsorgo.security.*"),
     @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = {
-        com.uthsorgo.config.SecurityConfig.class
+        com.uthsorgo.config.SecurityConfig.class,
+        com.uthsorgo.config.JpaAuditingConfig.class
     })
 })
 class UserControllerTest {
