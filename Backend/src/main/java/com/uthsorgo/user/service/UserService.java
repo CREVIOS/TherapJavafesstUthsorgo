@@ -307,4 +307,30 @@ public class UserService {
 
         log.info("Batch deactivation completed for {} users", users.size());
     }
+
+    /**
+     * Get total user count.
+     */
+    @Transactional(readOnly = true)
+    public long getTotalUserCount() {
+        return userRepository.count();
+    }
+
+    /**
+     * Get recent user count for specified days.
+     */
+    @Transactional(readOnly = true)
+    public long getRecentUserCount(int days) {
+        Instant daysAgo = Instant.now().minus(days, ChronoUnit.DAYS);
+        return userRepository.countByCreatedAtAfter(daysAgo);
+    }
+
+    /**
+     * Get recent user count by role for specified days.
+     */
+    @Transactional(readOnly = true)
+    public long getRecentUserCountByRole(UserRole role, int days) {
+        Instant daysAgo = Instant.now().minus(days, ChronoUnit.DAYS);
+        return userRepository.countByRoleAndCreatedAtAfter(role, daysAgo);
+    }
 }

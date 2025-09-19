@@ -47,7 +47,7 @@ export function PatientDietaryTab({ dietaryPlan }: PatientDietaryTabProps) {
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6">
-              <ScrollArea className="max-h-[300px] pr-4">
+              <ScrollArea className="max-h-[300px] w-full pr-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {dietaryPlan.plan_goals.map((g: string, i: number) => (
                     <motion.div 
@@ -96,7 +96,7 @@ export function PatientDietaryTab({ dietaryPlan }: PatientDietaryTabProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
-            <ScrollArea className="max-h-[400px] pr-4">
+            <ScrollArea className="h-[400px] w-full pr-4">
               {isRecord(dietaryPlan.general_guidelines) && Array.isArray(dietaryPlan.general_guidelines.maintain) ? (
                 <div className="space-y-3">
                   {dietaryPlan.general_guidelines.maintain.map((m: string, i: number) => (
@@ -143,7 +143,7 @@ export function PatientDietaryTab({ dietaryPlan }: PatientDietaryTabProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
-            <ScrollArea className="max-h-[400px] pr-4">
+            <ScrollArea className="h-[400px] w-full pr-4">
               {isRecord(dietaryPlan.general_guidelines) && Array.isArray(dietaryPlan.general_guidelines.avoid) ? (
                 <div className="space-y-3">
                   {dietaryPlan.general_guidelines.avoid.map((m: string, i: number) => (
@@ -195,7 +195,7 @@ export function PatientDietaryTab({ dietaryPlan }: PatientDietaryTabProps) {
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6">
-              <ScrollArea className="max-h-[300px] pr-4">
+              <ScrollArea className="h-[300px] w-full pr-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
                   {dietaryPlan.nutritional_targets.map((t: any, i: number) => (
                     <motion.div 

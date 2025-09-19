@@ -9,7 +9,6 @@ import {
   Phone, 
   Camera, 
   Edit, 
-  Save, 
   Download,
   Loader2
 } from "lucide-react"
@@ -21,6 +20,7 @@ import { PersonalInfoTab } from "./personal-info-tab"
 import { MedicalHistoryTab } from "./medical-history-tab"
 import { EmergencyContactTab } from "./emergency-contact-tab"
 import { InsuranceTab } from "./insurance-tab"
+import { EditProfileDialog } from "./edit-profile-dialog"
 
 // Helper functions for blood type conversion
 function formatBloodTypeForDisplay(bloodType: string | null): string {
@@ -121,8 +121,8 @@ type PatientProfileUpdateRequest = {
 export function PatientProfile() {
   const { state } = useAuth()
   const { toast } = useToast()
-  const [isEditing, setIsEditing] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   
   // Patient state based on database schema fields
   const [profileData, setProfileData] = useState<PatientProfile>({
@@ -553,145 +553,119 @@ export function PatientProfile() {
     });
   }, [profileData]);
 
-  const handleSave = async () => {
-    try {
-      if (!profileData || !state.user?.id) return
-      
-      setIsLoading(true)
-      
-      // Validate required fields
-      if (!profileData.name || profileData.name.trim() === '') {
-        toast({
-          title: "Validation Error",
-          description: "Name is required",
-          variant: "destructive"
-        });
-        setIsLoading(false);
-        return;
-      }
-      
-      console.log("🚨 [SAVE] Using current profileData state:");
-      console.log("  - profileData.medicalHistory:", profileData.medicalHistory);
-      console.log("  - profileData.emergencyContact:", profileData.emergencyContact);
+  const handleSaveProfile = async (updatedData: PatientProfile) => {
+    if (!state.user?.id) return
+    
+    setIsLoading(true)
+    
+    // Prepare data for the PatientProfileUpdateRequest DTO format
+    const normalizedAllergies = (updatedData.allergies || [])
+      .map((s) => (typeof s === 'string' ? s.trim() : String(s)))
+      .filter((s) => s.length > 0)
+    const normalizedMedicalHistory = {
+      surgeries: (updatedData.medicalHistory?.surgeries || []).map((s) => s.trim()).filter((s) => s.length > 0),
+      conditions: (updatedData.medicalHistory?.conditions || []).map((s) => s.trim()).filter((s) => s.length > 0),
+      medications: (updatedData.medicalHistory?.medications || []).map((s) => s.trim()).filter((s) => s.length > 0),
+    }
+    const normalizedEmergencyContact = {
+      name: (updatedData.emergencyContact?.name || '').trim(),
+      email: (updatedData.emergencyContact?.email || '').trim(),
+      phone: (updatedData.emergencyContact?.phone || '').trim(),
+    }
+    const normalizedHeight = updatedData.height === '' || updatedData.height == null
+      ? null
+      : Number(updatedData.height)
+    const normalizedWeight = updatedData.weight === '' || updatedData.weight == null
+      ? null
+      : Number(updatedData.weight)
 
-      // Prepare data for the PatientProfileUpdateRequest DTO format
-      // Normalize values and ensure proper JSON structures for complex fields
-      const normalizedAllergies = (profileData.allergies || [])
-        .map((s) => (typeof s === 'string' ? s.trim() : String(s)))
-        .filter((s) => s.length > 0)
-      const normalizedMedicalHistory = {
-        surgeries: (profileData.medicalHistory?.surgeries || []).map((s) => s.trim()).filter((s) => s.length > 0),
-        conditions: (profileData.medicalHistory?.conditions || []).map((s) => s.trim()).filter((s) => s.length > 0),
-        medications: (profileData.medicalHistory?.medications || []).map((s) => s.trim()).filter((s) => s.length > 0),
-      }
-      const normalizedEmergencyContact = {
-        name: (profileData.emergencyContact?.name || '').trim(),
-        email: (profileData.emergencyContact?.email || '').trim(),
-        phone: (profileData.emergencyContact?.phone || '').trim(),
-      }
-      const normalizedHeight = profileData.height === '' || profileData.height == null
-        ? null
-        : Number(profileData.height)
-      const normalizedWeight = profileData.weight === '' || profileData.weight == null
-        ? null
-        : Number(profileData.weight)
-
-      const requestData: PatientProfileUpdateRequest = {
-        // Basic user fields
-        name: profileData.name.trim(),
-        email: profileData.email,
-        phone: profileData.phone || "",
-        
-        // Patient-specific fields
-        dateOfBirth: profileData.dateOfBirth,
-        gender: (profileData.gender || null) as any,
-        bloodType: formatBloodTypeForApi(profileData.bloodType || null) as any,
-        allergies: normalizedAllergies,
-        height: Number.isFinite(normalizedHeight as number) ? (normalizedHeight as number) : null,
-        weight: Number.isFinite(normalizedWeight as number) ? (normalizedWeight as number) : null,
-        occupation: profileData.occupation,
-        maritalStatus: profileData.maritalStatus,
-        address: profileData.address,
-        
-        // Complex fields - use current state
-        emergencyContact: normalizedEmergencyContact,
-        medicalHistory: normalizedMedicalHistory,
-      }
+    const requestData: PatientProfileUpdateRequest = {
+      // Basic user fields
+      name: updatedData.name.trim(),
+      email: updatedData.email,
+      phone: updatedData.phone || "",
       
-      console.log("Sending profile update data:", requestData)
-      console.log("EmergencyContact details:", requestData.emergencyContact)
-      console.log("MedicalHistory details:", requestData.medicalHistory)
+      // Patient-specific fields
+      dateOfBirth: updatedData.dateOfBirth,
+      gender: (updatedData.gender || null) as any,
+      bloodType: formatBloodTypeForApi(updatedData.bloodType || null) as any,
+      allergies: normalizedAllergies,
+      height: Number.isFinite(normalizedHeight as number) ? (normalizedHeight as number) : null,
+      weight: Number.isFinite(normalizedWeight as number) ? (normalizedWeight as number) : null,
+      occupation: updatedData.occupation,
+      maritalStatus: updatedData.maritalStatus,
+      address: updatedData.address,
       
-      // Send update request to backend
-      // Using the new patient profiles endpoint
-      const response = await apiPut<PatientProfileApiResponse, PatientProfileUpdateRequest>(
-        `/patient-profiles/${state.user.id}`, 
-        requestData
-      )
-      
-      console.log("Server response after update:", response)
-      
-      // Update the local state with server data
-      if (response) {
-        // Invalidate and refetch to avoid micro-cache stale data
-        try {
-          invalidateApiGet(`/patient-profiles/${state.user.id}`)
-          const fresh = await apiGet<PatientProfileApiResponse>(`/patient-profiles/${state.user.id}?t=${Date.now()}`)
-          // Re-map fresh response similar to initial fetch
-          const mappedAfterSave: PatientProfile = {
-            id: fresh.id,
-            email: fresh.email,
-            name: fresh.name,
-            phone: fresh.phone,
-            role: fresh.role,
-            isActive: fresh.isActive,
-            createdAt: fresh.createdAt,
-            dateOfBirth: fresh.date_of_birth || null,
-            age: fresh.age || null,
-            gender: (typeof fresh.gender === 'object' ? (fresh.gender as any)?.name : (fresh.gender as any)) || null,
-            bloodType: (typeof fresh.blood_type === 'object' ? (fresh.blood_type as any)?.name || (fresh.blood_type as any)?.displayName : (fresh.blood_type as any)) || null,
-            allergies: Array.isArray(fresh.allergies) ? (fresh.allergies as string[]) : [],
-            height: fresh.height ? Number(fresh.height) : null,
-            weight: fresh.weight ? Number(fresh.weight) : null,
-            occupation: fresh.occupation || null,
-            maritalStatus: fresh.marital_status || null,
-            address: fresh.address || null,
-            emergencyContact: (() => {
-              const ec = fresh.emergency_contact as any
-              if (!ec) return { name: "", email: "", phone: "" }
-              if (typeof ec === 'string') {
-                try { return JSON.parse(ec) } catch { return { name: ec, email: "", phone: "" } }
-              }
-              return { name: ec.name || "", email: ec.email || "", phone: ec.phone || "" }
-            })(),
-            medicalHistory: (() => {
-              const mh = fresh.medical_history as any
-              if (!mh) return { surgeries: [], conditions: [], medications: [] }
-              if (typeof mh === 'string') {
-                try {
-                  const parsed = JSON.parse(mh)
-                  return {
-                    surgeries: Array.isArray(parsed.surgeries) ? parsed.surgeries : [],
-                    conditions: Array.isArray(parsed.conditions) ? parsed.conditions : [],
-                    medications: Array.isArray(parsed.medications) ? parsed.medications : [],
-                  }
-                } catch { return { surgeries: [], conditions: [], medications: [] } }
-              }
-              return {
-                surgeries: Array.isArray(mh.surgeries) ? mh.surgeries : [],
-                conditions: Array.isArray(mh.conditions) ? mh.conditions : [],
-                medications: Array.isArray(mh.medications) ? mh.medications : [],
-              }
-            })(),
-            insuranceProvider: (fresh as any).insuranceProvider || "",
-            insuranceNumber: (fresh as any).insuranceNumber || "",
-          }
-          setProfileData(mappedAfterSave)
-        } catch (e) {
-          console.warn('Refetch after save failed, mapping immediate response only', e)
-          // Fall back to mapping the immediate response (already present below)
+      // Complex fields
+      emergencyContact: normalizedEmergencyContact,
+      medicalHistory: normalizedMedicalHistory,
+    }
+    
+    // Send update request to backend
+    const response = await apiPut<PatientProfileApiResponse, PatientProfileUpdateRequest>(
+      `/patient-profiles/${state.user.id}`, 
+      requestData
+    )
+    
+    // Update the local state with server data
+    if (response) {
+      // Invalidate and refetch to avoid micro-cache stale data
+      try {
+        invalidateApiGet(`/patient-profiles/${state.user.id}`)
+        const fresh = await apiGet<PatientProfileApiResponse>(`/patient-profiles/${state.user.id}?t=${Date.now()}`)
+        // Re-map fresh response similar to initial fetch
+        const mappedAfterSave: PatientProfile = {
+          id: fresh.id,
+          email: fresh.email,
+          name: fresh.name,
+          phone: fresh.phone,
+          role: fresh.role,
+          isActive: fresh.isActive,
+          createdAt: fresh.createdAt,
+          dateOfBirth: fresh.date_of_birth || null,
+          age: fresh.age || null,
+          gender: (typeof fresh.gender === 'object' ? (fresh.gender as any)?.name : (fresh.gender as any)) || null,
+          bloodType: (typeof fresh.blood_type === 'object' ? (fresh.blood_type as any)?.name || (fresh.blood_type as any)?.displayName : (fresh.blood_type as any)) || null,
+          allergies: Array.isArray(fresh.allergies) ? (fresh.allergies as string[]) : [],
+          height: fresh.height ? Number(fresh.height) : null,
+          weight: fresh.weight ? Number(fresh.weight) : null,
+          occupation: fresh.occupation || null,
+          maritalStatus: fresh.marital_status || null,
+          address: fresh.address || null,
+          emergencyContact: (() => {
+            const ec = fresh.emergency_contact as any
+            if (!ec) return { name: "", email: "", phone: "" }
+            if (typeof ec === 'string') {
+              try { return JSON.parse(ec) } catch { return { name: ec, email: "", phone: "" } }
+            }
+            return { name: ec.name || "", email: ec.email || "", phone: ec.phone || "" }
+          })(),
+          medicalHistory: (() => {
+            const mh = fresh.medical_history as any
+            if (!mh) return { surgeries: [], conditions: [], medications: [] }
+            if (typeof mh === 'string') {
+              try {
+                const parsed = JSON.parse(mh)
+                return {
+                  surgeries: Array.isArray(parsed.surgeries) ? parsed.surgeries : [],
+                  conditions: Array.isArray(parsed.conditions) ? parsed.conditions : [],
+                  medications: Array.isArray(parsed.medications) ? parsed.medications : [],
+                }
+              } catch { return { surgeries: [], conditions: [], medications: [] } }
+            }
+            return {
+              surgeries: Array.isArray(mh.surgeries) ? mh.surgeries : [],
+              conditions: Array.isArray(mh.conditions) ? mh.conditions : [],
+              medications: Array.isArray(mh.medications) ? mh.medications : [],
+            }
+          })(),
+          insuranceProvider: (fresh as any).insuranceProvider || "",
+          insuranceNumber: (fresh as any).insuranceNumber || "",
         }
-        // Re-map received response to local state to reflect any backend transformations
+        setProfileData(mappedAfterSave)
+      } catch (e) {
+        console.warn('Refetch after save failed, mapping immediate response only', e)
+        // Fall back to mapping the immediate response
         const mappedImmediate: PatientProfile = {
           id: response.id,
           email: response.email,
@@ -741,90 +715,12 @@ export function PatientProfile() {
           insuranceNumber: (response as any).insuranceNumber || "",
         }
         setProfileData((prev) => ({ ...prev, ...mappedImmediate }))
-        console.log("🔍 [SAVE] Comparing sent vs received data:");
-        console.log("  Sent medicalHistory:", requestData.medicalHistory);
-        console.log("  Received medicalHistory:", response.medical_history);
-        console.log("  Are they the same?", JSON.stringify(requestData.medicalHistory) === JSON.stringify(response.medical_history));
-        
-        toast({
-          title: "Success", 
-          description: "Profile updated successfully",
-        })
       }
-      
-      setIsEditing(false)
-    } catch (error) {
-      console.error("Failed to update profile:", error)
-      toast({
-        title: "Error",
-        description: "Failed to update profile. Please try again.",
-        variant: "destructive"
-      })
-    } finally {
-      setIsLoading(false)
     }
-  }
-
-  const handleInputChange = (field: keyof PatientProfile, value: unknown) => {
-    console.log("🔄 [handleInputChange] Field:", field);
-    console.log("🔄 [handleInputChange] Value:", JSON.stringify(value, null, 2));
     
-    setProfileData((prev) => {
-      console.log("🔄 [handleInputChange] Previous state:", {
-        medicalHistory: prev.medicalHistory,
-        emergencyContact: prev.emergencyContact
-      });
-      
-      // Normalize for immediate state consistency
-      let next: any = value as any
-      if (field === 'height' || field === 'weight') {
-        next = (value === '' || value == null) ? null : Number(value as any)
-      } else if (field === 'medicalHistory' && value && typeof value === 'object') {
-        const v = value as any
-        next = {
-          surgeries: Array.isArray(v.surgeries) ? v.surgeries.map((s: string) => s.trim()).filter((s: string) => s.length > 0) : [],
-          conditions: Array.isArray(v.conditions) ? v.conditions.map((s: string) => s.trim()).filter((s: string) => s.length > 0) : [],
-          medications: Array.isArray(v.medications) ? v.medications.map((s: string) => s.trim()).filter((s: string) => s.length > 0) : [],
-        }
-      } else if (field === 'emergencyContact' && value && typeof value === 'object') {
-        const v = value as any
-        next = {
-          name: (v.name || '').trim(),
-          email: (v.email || '').trim(),
-          phone: (v.phone || '').trim(),
-        }
-      }
-
-      const updated = {
-        ...prev,
-        [field]: next as PatientProfile[keyof PatientProfile],
-      }
-      
-      console.log("🔄 [handleInputChange] New state after update:", {
-        medicalHistory: updated.medicalHistory,
-        emergencyContact: updated.emergencyContact
-      });
-      
-      return updated;
-    });
+    setIsLoading(false)
   }
 
-  // Function to display allergies as an array (matches database schema)
-  const handleAllergyAdd = (allergy: string) => {
-    if (allergy && !profileData.allergies?.includes(allergy)) {
-      setProfileData((prev) => ({
-        ...prev,
-        allergies: [...(prev.allergies || []), allergy]
-      }))
-    }
-  }
-
-  const handleAllergyRemove = (allergy: string) => {
-    setProfileData((prev) => ({
-      ...prev,
-      allergies: prev.allergies?.filter(item => item !== allergy) || []
-    }))
-  }
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -872,27 +768,13 @@ export function PatientProfile() {
                 Change Photo
               </Button>
               <Button
-                onClick={() => (isEditing ? handleSave() : setIsEditing(true))}
+                onClick={() => setIsEditDialogOpen(true)}
                 size="sm"
                 className="bg-blue-600 hover:bg-blue-700"
                 disabled={isLoading}
               >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Loading...
-                  </>
-                ) : isEditing ? (
-                  <>
-                    <Save className="w-4 h-4 mr-2" />
-                    Save Changes
-                  </>
-                ) : (
-                  <>
-                    <Edit className="w-4 h-4 mr-2" />
-                    Edit Profile
-                  </>
-                )}
+                <Edit className="w-4 h-4 mr-2" />
+                Edit Profile
               </Button>
               <Button variant="outline" size="sm">
                 <Download className="w-4 h-4 mr-2" />
@@ -914,27 +796,19 @@ export function PatientProfile() {
         <TabsContent value="personal">
           <PersonalInfoTab 
             profileData={profileData} 
-            isEditing={isEditing} 
-            handleInputChange={handleInputChange}
-            handleAllergyAdd={handleAllergyAdd}
-            handleAllergyRemove={handleAllergyRemove}
+            formatBloodTypeForDisplay={formatBloodTypeForDisplay}
           />
         </TabsContent>
 
-          <TabsContent value="medical">
-            <MedicalHistoryTab
-              profileData={profileData}
-              isEditing={isEditing}
-              handleInputChange={handleInputChange}
-              setIsEditing={setIsEditing}
-            />
-          </TabsContent>
+        <TabsContent value="medical">
+          <MedicalHistoryTab
+            profileData={profileData}
+          />
+        </TabsContent>
 
         <TabsContent value="emergency">
           <EmergencyContactTab
             profileData={profileData}
-            isEditing={isEditing}
-            handleInputChange={handleInputChange}
             formatBloodTypeForDisplay={formatBloodTypeForDisplay}
           />
         </TabsContent>
@@ -942,11 +816,16 @@ export function PatientProfile() {
         <TabsContent value="insurance">
           <InsuranceTab
             profileData={profileData}
-            isEditing={isEditing}
-            handleInputChange={handleInputChange}
           />
         </TabsContent>
       </Tabs>
+
+      <EditProfileDialog
+        isOpen={isEditDialogOpen}
+        onClose={() => setIsEditDialogOpen(false)}
+        profileData={profileData}
+        onSave={handleSaveProfile}
+      />
     </div>
   )
 }

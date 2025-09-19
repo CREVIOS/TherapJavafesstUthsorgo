@@ -11,42 +11,102 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { useState } from "react"
-import { UserCheck, Shield, Calendar, Key, Building, Mail, Phone } from "lucide-react"
+import { useState, useEffect } from "react"
+import { UserCheck, Shield, Calendar, Key, Building, Mail, Phone, Loader2 } from "lucide-react"
+import { getAdminProfile, updateAdminProfile, getAdminStatistics, type AdminProfile, type AdminStatistics } from "@/lib/api"
+import { useToast } from "@/hooks/use-toast"
 
 export default function AdminProfilePage() {
   const { state } = useAuth()
+  const { toast } = useToast()
   const [isEditing, setIsEditing] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [profileData, setProfileData] = useState<AdminProfile | null>(null)
+  const [statistics, setStatistics] = useState<AdminStatistics | null>(null)
+  const [editData, setEditData] = useState<Partial<AdminProfile>>({})
   
-  // Admin user data based on database schema fields
-  const [profileData, setProfileData] = useState({
-    // From users table
-    name: state.user?.name || "Admin User",
-    email: state.user?.email || "admin@uthsorgo.com",
-    phone: state.user?.phone || "+880 1712-345678",
-    
-    // From admin_users table
-    access_level: "SUPER_ADMIN", // From the access_level field in admin_users
-    department: "IT Administration", // From the department field in admin_users
-    
-    // Additional UI fields not in DB schema
-    employee_id: "ADM-12345",
-    joined_date: "2023-01-15"
-  })
+  // Load admin profile data on component mount
+  useEffect(() => {
+    const loadProfileData = async () => {
+      try {
+        setLoading(true)
+        const [profile, stats] = await Promise.all([
+          getAdminProfile(),
+          getAdminStatistics()
+        ])
+        setProfileData(profile)
+        setStatistics(stats)
+        setEditData({
+          name: profile.name,
+          phone: profile.phone,
+          access_level: profile.access_level,
+          department: profile.department
+        })
+      } catch (error) {
+        console.error('Error loading admin profile:', error)
+        toast({
+          title: "Error",
+          description: "Failed to load admin profile data",
+          variant: "destructive"
+        })
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadProfileData()
+  }, [toast])
   
-  const handleSave = () => {
-    console.log("Saving profile data:", profileData);
-    setIsEditing(false);
+  const handleSave = async () => {
+    if (!profileData) return
+    
+    try {
+      setSaving(true)
+      const response = await updateAdminProfile(editData)
+      
+      if (response.success) {
+        setProfileData(response.profile)
+        setIsEditing(false)
+        toast({
+          title: "Success",
+          description: "Profile updated successfully"
+        })
+      } else {
+        throw new Error(response.message)
+      }
+    } catch (error) {
+      console.error('Error updating profile:', error)
+      toast({
+        title: "Error",
+        description: "Failed to update profile",
+        variant: "destructive"
+      })
+    } finally {
+      setSaving(false)
+    }
   }
   
   const handleInputChange = (field: string, value: string) => {
-    setProfileData(prev => ({
+    setEditData(prev => ({
       ...prev,
       [field]: value
-    }));
+    }))
+  }
+
+  const handleCancel = () => {
+    if (profileData) {
+      setEditData({
+        name: profileData.name,
+        phone: profileData.phone,
+        access_level: profileData.access_level,
+        department: profileData.department
+      })
+    }
+    setIsEditing(false)
   }
   
-  const userInitials = profileData.name
+  const userInitials = profileData?.name
     ? profileData.name
         .split(' ')
         .map(part => part[0])
@@ -54,6 +114,33 @@ export default function AdminProfilePage() {
         .toUpperCase()
         .substring(0, 2)
     : "AD"
+
+  if (loading) {
+    return (
+      <AdminLayout 
+        title="My Profile" 
+        description="Manage your personal information and account preferences"
+      >
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin" />
+          <span className="ml-2">Loading profile...</span>
+        </div>
+      </AdminLayout>
+    )
+  }
+
+  if (!profileData) {
+    return (
+      <AdminLayout 
+        title="My Profile" 
+        description="Manage your personal information and account preferences"
+      >
+        <div className="flex items-center justify-center h-64">
+          <p className="text-muted-foreground">Failed to load profile data</p>
+        </div>
+      </AdminLayout>
+    )
+  }
 
   return (
     <AdminLayout 
@@ -67,7 +154,7 @@ export default function AdminProfilePage() {
           <div className="px-6 pb-6 relative">
             <div className="flex flex-col md:flex-row md:items-end gap-4">
               <Avatar className="h-24 w-24 border-4 border-white shadow-md -mt-12">
-                <AvatarImage src={state.user?.avatar} />
+                <AvatarImage src={profileData.profile_url || undefined} />
                 <AvatarFallback className="bg-gradient-to-br from-indigo-100 to-purple-100 text-indigo-700 text-2xl font-bold">
                   {userInitials}
                 </AvatarFallback>
@@ -75,16 +162,43 @@ export default function AdminProfilePage() {
               
               <div className="pt-2 md:pt-0 pb-2 flex-1">
                 <h2 className="text-2xl font-bold">{profileData.name}</h2>
-                <p className="text-muted-foreground">{profileData.access_level} • {profileData.department}</p>
+                <p className="text-muted-foreground">{profileData.display_title}</p>
               </div>
               
-              <Button 
-                variant={isEditing ? "default" : "outline"} 
-                onClick={() => isEditing ? handleSave() : setIsEditing(true)}
-                className={isEditing ? "bg-indigo-600 hover:bg-indigo-700" : ""}
-              >
-                {isEditing ? "Save Changes" : "Edit Profile"}
-              </Button>
+              <div className="flex gap-2">
+                {isEditing ? (
+                  <>
+                    <Button 
+                      variant="outline" 
+                      onClick={handleCancel}
+                      disabled={saving}
+                    >
+                      Cancel
+                    </Button>
+                    <Button 
+                      onClick={handleSave}
+                      disabled={saving}
+                      className="bg-indigo-600 hover:bg-indigo-700"
+                    >
+                      {saving ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          Saving...
+                        </>
+                      ) : (
+                        "Save Changes"
+                      )}
+                    </Button>
+                  </>
+                ) : (
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setIsEditing(true)}
+                  >
+                    Edit Profile
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -110,21 +224,23 @@ export default function AdminProfilePage() {
                   <Key className="h-5 w-5 text-amber-600" />
                   <div>
                     <p className="text-sm font-medium">Permission Group</p>
-                    <p className="text-sm text-muted-foreground">Full System Access</p>
+                    <p className="text-sm text-muted-foreground">
+                      {profileData.is_super_admin ? "Full System Access" : "Limited Access"}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Building className="h-5 w-5 text-indigo-600" />
                   <div>
                     <p className="text-sm font-medium">Department</p>
-                    <p className="text-sm text-muted-foreground">{profileData.department}</p>
+                    <p className="text-sm text-muted-foreground">{profileData.department || "Not specified"}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <UserCheck className="h-5 w-5 text-green-600" />
                   <div>
                     <p className="text-sm font-medium">Account Status</p>
-                    <p className="text-sm text-muted-foreground">Active</p>
+                    <p className="text-sm text-muted-foreground">{profileData.is_active ? "Active" : "Inactive"}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -132,7 +248,7 @@ export default function AdminProfilePage() {
                   <div>
                     <p className="text-sm font-medium">Joined</p>
                     <p className="text-sm text-muted-foreground">
-                      {new Date(profileData.joined_date).toLocaleDateString('en-US', {
+                      {new Date(profileData.created_at).toLocaleDateString('en-US', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric'
@@ -147,24 +263,41 @@ export default function AdminProfilePage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Shield className="w-5 h-5 text-red-600" />
-                  Security Status
+                  Capabilities
                 </CardTitle>
-                <CardDescription>Account security information</CardDescription>
+                <CardDescription>Your administrative capabilities</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="p-4 bg-green-50 border border-green-100 rounded-lg flex items-start gap-3">
-                  <UserCheck className="h-5 w-5 text-green-600 mt-0.5" />
-                  <div>
-                    <p className="font-medium text-green-800">2FA Enabled</p>
-                    <p className="text-sm text-green-700">Two-factor authentication is active</p>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">User Management</span>
+                    <Badge variant={profileData.can_manage_users ? "default" : "secondary"}>
+                      {profileData.can_manage_users ? "Enabled" : "Disabled"}
+                    </Badge>
                   </div>
-                </div>
-                
-                <div className="p-4 bg-blue-50 border border-blue-100 rounded-lg flex items-start gap-3">
-                  <Shield className="h-5 w-5 text-blue-600 mt-0.5" />
-                  <div>
-                    <p className="font-medium text-blue-800">Last Password Change</p>
-                    <p className="text-sm text-blue-700">30 days ago</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Report Access</span>
+                    <Badge variant={profileData.can_view_reports ? "default" : "secondary"}>
+                      {profileData.can_view_reports ? "Enabled" : "Disabled"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Settings Management</span>
+                    <Badge variant={profileData.can_manage_settings ? "default" : "secondary"}>
+                      {profileData.can_manage_settings ? "Enabled" : "Disabled"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Patient Data Access</span>
+                    <Badge variant={profileData.can_access_patient_data ? "default" : "secondary"}>
+                      {profileData.can_access_patient_data ? "Enabled" : "Disabled"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Provider Management</span>
+                    <Badge variant={profileData.can_manage_providers ? "default" : "secondary"}>
+                      {profileData.can_manage_providers ? "Enabled" : "Disabled"}
+                    </Badge>
                   </div>
                 </div>
               </CardContent>
@@ -187,7 +320,7 @@ export default function AdminProfilePage() {
                     <Label htmlFor="fullName">Full Name</Label>
                     <Input 
                       id="fullName" 
-                      value={profileData.name}
+                      value={isEditing ? (editData.name || "") : profileData.name}
                       onChange={(e) => handleInputChange("name", e.target.value)}
                       readOnly={!isEditing} 
                     />
@@ -198,27 +331,30 @@ export default function AdminProfilePage() {
                       id="email" 
                       type="email" 
                       value={profileData.email}
-                      onChange={(e) => handleInputChange("email", e.target.value)}
-                      readOnly={!isEditing} 
+                      readOnly={true}
+                      className="bg-gray-50"
                     />
+                    <p className="text-xs text-muted-foreground">Email cannot be changed</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="phoneNumber">Phone Number</Label>
                     <Input 
                       id="phoneNumber" 
-                      value={profileData.phone}
+                      value={isEditing ? (editData.phone || "") : (profileData.phone || "")}
                       onChange={(e) => handleInputChange("phone", e.target.value)}
                       readOnly={!isEditing} 
+                      placeholder="Enter phone number"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="employeeId">Employee ID</Label>
+                    <Label htmlFor="userId">User ID</Label>
                     <Input 
-                      id="employeeId" 
-                      value={profileData.employee_id}
-                      onChange={(e) => handleInputChange("employee_id", e.target.value)}
-                      readOnly={!isEditing} 
+                      id="userId" 
+                      value={profileData.id}
+                      readOnly={true}
+                      className="bg-gray-50"
                     />
+                    <p className="text-xs text-muted-foreground">System generated ID</p>
                   </div>
                 </div>
               </CardContent>
@@ -236,7 +372,7 @@ export default function AdminProfilePage() {
                 <div className="space-y-2">
                   <Label htmlFor="department">Department</Label>
                   <Select
-                    value={profileData.department}
+                    value={isEditing ? (editData.department || "") : (profileData.department || "")}
                     onValueChange={(value) => handleInputChange("department", value)}
                     disabled={!isEditing}
                   >
@@ -249,6 +385,8 @@ export default function AdminProfilePage() {
                       <SelectItem value="Operations">Operations</SelectItem>
                       <SelectItem value="Human Resources">Human Resources</SelectItem>
                       <SelectItem value="Finance">Finance</SelectItem>
+                      <SelectItem value="Quality Assurance">Quality Assurance</SelectItem>
+                      <SelectItem value="Compliance">Compliance</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -256,7 +394,7 @@ export default function AdminProfilePage() {
                   <div className="space-y-2">
                     <Label htmlFor="accessLevel">Access Level</Label>
                     <Select
-                      value={profileData.access_level}
+                      value={isEditing ? (editData.access_level || "") : profileData.access_level}
                       onValueChange={(value) => handleInputChange("access_level", value)}
                       disabled={!isEditing}
                     >
@@ -265,22 +403,29 @@ export default function AdminProfilePage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
-                        <SelectItem value="ADMIN">Admin</SelectItem>
-                        <SelectItem value="MODERATOR">Moderator</SelectItem>
-                        <SelectItem value="ANALYST">Analyst</SelectItem>
+                        <SelectItem value="SYSTEM_ADMIN">System Admin</SelectItem>
+                        <SelectItem value="DEPARTMENT_ADMIN">Department Admin</SelectItem>
+                        <SelectItem value="SUPPORT_ADMIN">Support Admin</SelectItem>
+                        <SelectItem value="READ_ONLY_ADMIN">Read-Only Admin</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="responsibilities">Responsibilities</Label>
-                  <Textarea 
-                    id="responsibilities" 
-                    rows={3} 
-                    readOnly={!isEditing}
-                    defaultValue="System administration, user management, security oversight, platform configuration, and performance monitoring for the Uthsorgo Healthcare platform."
-                  />
-                </div>
+                {statistics && (
+                  <div className="space-y-2">
+                    <Label>Profile Statistics</Label>
+                    <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium">Profile Completion</p>
+                        <p className="text-2xl font-bold text-indigo-600">{statistics.profile_completion}%</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">Permissions</p>
+                        <p className="text-2xl font-bold text-green-600">{statistics.permissions_count}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
 

@@ -19,23 +19,18 @@ import { PatientProfile } from "./patient-profile-types"
 
 interface EmergencyContactTabProps {
   profileData: PatientProfile;
-  isEditing: boolean;
-  handleInputChange: (field: keyof PatientProfile, value: PatientProfile[keyof PatientProfile]) => void;
   formatBloodTypeForDisplay: (bloodType: string | null) => string;
 }
 
 export function EmergencyContactTab({ 
   profileData, 
-  isEditing,
-  handleInputChange,
   formatBloodTypeForDisplay
 }: EmergencyContactTabProps) {
   console.log("🎨 [EMERGENCY CONTACT TAB] Rendering with data:", {
     hasData: !!profileData,
     emergencyContact: profileData?.emergencyContact,
     allergies: profileData?.allergies,
-    medicalHistory: profileData?.medicalHistory,
-    isEditing
+    medicalHistory: profileData?.medicalHistory
   });
   
   return (
@@ -51,76 +46,23 @@ export function EmergencyContactTab({
         <CardContent>
           <div className="space-y-4">
             <div className="p-4 border rounded-lg">
-              {isEditing ? (
-                <div className="space-y-4">
-                  <h3 className="font-semibold">Primary Emergency Contact</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="emergencyName">Name</Label>
-                      <Input
-                        id="emergencyName"
-                        data-emergency="name"
-                        value={profileData.emergencyContact?.name || ""}
-                        onChange={(e) => handleInputChange("emergencyContact", {
-                          ...profileData.emergencyContact,
-                          name: e.target.value
-                        })}
-                        placeholder="Emergency contact name"
-                      />
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-semibold">{profileData.emergencyContact?.name || "No primary contact set"}</h3>
+                  <p className="text-sm text-gray-600">Primary Emergency Contact</p>
+                  <div className="flex items-center gap-4 mt-2">
+                    <div className="flex items-center gap-1">
+                      <Phone className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm">{profileData.emergencyContact?.phone || "No phone number"}</span>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="emergencyPhone">Phone</Label>
-                      <Input
-                        id="emergencyPhone"
-                        data-emergency="phone"
-                        value={profileData.emergencyContact?.phone || ""}
-                        onChange={(e) => handleInputChange("emergencyContact", {
-                          ...profileData.emergencyContact,
-                          phone: e.target.value
-                        })}
-                        placeholder="Emergency contact phone"
-                      />
-                    </div>
-                    <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="emergencyEmail">Email</Label>
-                      <Input
-                        id="emergencyEmail"
-                        data-emergency="email"
-                        type="email"
-                        value={profileData.emergencyContact?.email || ""}
-                        onChange={(e) => handleInputChange("emergencyContact", {
-                          ...profileData.emergencyContact,
-                          email: e.target.value
-                        })}
-                        placeholder="Emergency contact email"
-                      />
+                    <div className="flex items-center gap-1">
+                      <Mail className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm">{profileData.emergencyContact?.email || "No email"}</span>
                     </div>
                   </div>
                 </div>
-              ) : (
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-semibold">{profileData.emergencyContact?.name || "No primary contact set"}</h3>
-                    <p className="text-sm text-gray-600">Primary Emergency Contact</p>
-                    <div className="flex items-center gap-4 mt-2">
-                      <div className="flex items-center gap-1">
-                        <Phone className="w-4 h-4 text-gray-400" />
-                        <span className="text-sm">{profileData.emergencyContact?.phone || "No phone number"}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Mail className="w-4 h-4 text-gray-400" />
-                        <span className="text-sm">{profileData.emergencyContact?.email || "No email"}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
-            
-            <Button variant="outline" className="w-full bg-transparent">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Emergency Contact
-            </Button>
           </div>
         </CardContent>
       </Card>

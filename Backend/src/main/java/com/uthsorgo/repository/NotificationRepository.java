@@ -36,4 +36,14 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
                                               @Param("since") Instant since);
     
     List<Notification> findByReferenceIdAndReferenceType(UUID referenceId, String referenceType);
+
+    /**
+     * Count notifications created between dates.
+     */
+    long countByCreatedAtBetween(Instant startDate, Instant endDate);
+
+    /**
+     * Count unread notifications.
+     */
+    long countByIsReadFalse();
 }

@@ -357,4 +357,54 @@ public class AppointmentService {
     public List<Object[]> getAppointmentsWithPatientNames(UUID providerId) {
         return appointmentRepository.findAppointmentsWithPatientNames(providerId);
     }
+
+    /**
+     * Get total appointment count.
+     */
+    @Transactional(readOnly = true)
+    public long getTotalAppointmentCount() {
+        return appointmentRepository.count();
+    }
+
+    /**
+     * Get appointment count for a specific date.
+     */
+    @Transactional(readOnly = true)
+    public long getAppointmentCountForDate(LocalDate date) {
+        return appointmentRepository.countByAppointmentDate(date);
+    }
+
+    /**
+     * Get appointment count for a date range.
+     */
+    @Transactional(readOnly = true)
+    public long getAppointmentCountForDateRange(LocalDate startDate, LocalDate endDate) {
+        return appointmentRepository.countByAppointmentDateBetween(startDate, endDate);
+    }
+
+    /**
+     * Get active appointment count (SCHEDULED, CONFIRMED, IN_PROGRESS).
+     */
+    @Transactional(readOnly = true)
+    public long getActiveAppointmentCount() {
+        return appointmentRepository.countByStatusIn(
+            Arrays.asList(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.IN_PROGRESS)
+        );
+    }
+
+    /**
+     * Get completed appointment count.
+     */
+    @Transactional(readOnly = true)
+    public long getCompletedAppointmentCount() {
+        return appointmentRepository.countByStatus(AppointmentStatus.COMPLETED);
+    }
+
+    /**
+     * Get cancelled appointment count.
+     */
+    @Transactional(readOnly = true)
+    public long getCancelledAppointmentCount() {
+        return appointmentRepository.countByStatus(AppointmentStatus.CANCELLED);
+    }
 }

@@ -50,4 +50,7 @@ public class AppointmentRequest {
 
     @Schema(description = "Predefined video room name (optional)")
     String videoRoom;
+
+    @Schema(description = "Related consultation ID for follow-up appointments")
+    UUID relatedConsultationId;
 }

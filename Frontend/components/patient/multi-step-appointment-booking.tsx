@@ -41,6 +41,7 @@ import { useAvailableTimeSlots } from "@/hooks/use-available-time-slots"
 import { addDays, format, isAfter, isBefore, startOfToday } from "date-fns"
 import { useAuth } from "@/contexts/auth-context"
 import { useToast } from "@/hooks/use-toast"
+import { useRouter } from "next/navigation"
 
 interface ProviderItem {
   id: string
@@ -105,6 +106,7 @@ type MultiStepProps = {
 export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId, prefillConsultationId, triageFirstAid }: MultiStepProps) {
   const { state } = useAuth()
   const { toast } = useToast()
+  const router = useRouter()
   const [currentStep, setCurrentStep] = useState<Step>(1)
   const [departments, setDepartments] = useState<string[]>([])
   const [selectedDepartment, setSelectedDepartment] = useState<string | null>(null)
@@ -281,6 +283,9 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
         description: `Your appointment has been scheduled for ${selectedDate.toLocaleDateString()} at ${selectedTimeSlot}`,
       })
       
+      // Clear URL parameters to prevent state persistence on reload
+      router.replace('/patient/appointments', { scroll: false })
+      
       // Reset to step 1 after successful booking
       setCurrentStep(1)
       setSelectedDepartment(null)
@@ -326,7 +331,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
         {departments.length === 0 ? (
           // Loading skeleton
           Array.from({ length: 8 }).map((_, index) => (
-            <Card key={index} className="overflow-hidden">
+              <Card key={index} className="overflow-hidden backdrop-blur-sm shadow-md hover:shadow-lg transition-all duration-300">
               <CardHeader className="pb-3">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-full" />
@@ -344,20 +349,20 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
             return (
               <Card 
                 key={dept} 
-                className="overflow-hidden cursor-pointer transition-all duration-200 hover:shadow-md hover:border-blue-200 group"
+                className="overflow-hidden cursor-pointer transition-all duration-300 shadow-md hover:shadow-xl hover:border-blue-200 group bg-white/80 hover:bg-white hover:translate-y-[-2px]"
                 onClick={() => handleDepartmentClick(dept)}
               >
                 <CardHeader className="pb-3">
                   <div className="flex items-start gap-3">
-                    <div className={cn("p-2 rounded-lg border flex-shrink-0", colorClass)}>
+                    <div className={cn("p-3 rounded-xl border flex-shrink-0 shadow-md transform transition-all duration-500 group-hover:rotate-6", colorClass)}>
                       {getDepartmentIcon(dept)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <CardTitle className="text-lg font-semibold text-gray-900 group-hover:text-blue-700 transition-colors truncate">
+                        <CardTitle className="text-lg font-semibold text-gray-900 group-hover:text-blue-700 transition-colors truncate bg-clip-text group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-blue-600 group-hover:to-blue-800">
                           {dept}
                         </CardTitle>
-                        <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-blue-500 transition-colors flex-shrink-0 ml-2" />
+                        <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-blue-500 transition-colors flex-shrink-0 ml-2 transform group-hover:translate-x-1" />
                       </div>
                       <CardDescription className="line-clamp-2 text-sm text-gray-600 mt-1">
                         {dept} Department
@@ -413,7 +418,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
       </div>
 
       {/* Doctors List */}
-      <Card>
+      <Card className="shadow-lg border-gray-100/80 overflow-hidden rounded-xl bg-white/90 backdrop-blur-sm">
         <CardContent className="p-0">
           <ScrollArea className="max-h-[500px]">
             {loading ? (
@@ -431,11 +436,15 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
             ) : filteredProviders.length > 0 ? (
               <div className="space-y-4 p-6">
                 {filteredProviders.map((provider) => (
-                  <div
+                    <motion.div
                     key={provider.id}
-                    className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg hover:border-blue-200 hover:shadow-sm transition-all duration-200"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: index * 0.05 }}
+                    whileHover={{ translateY: -3 }}
+                    className="flex items-center gap-4 p-4 border border-gray-200 rounded-xl bg-white hover:border-blue-200 hover:shadow-md shadow-sm transition-all duration-200"
                   >
-                    <Avatar className="h-12 w-12">
+                    <Avatar className="h-14 w-14 ring-4 ring-blue-50 border border-blue-100/40 shadow-md">
                       <AvatarFallback className="bg-blue-100 text-blue-700 font-medium">
                         {getInitials(provider.name)}
                       </AvatarFallback>
@@ -488,26 +497,35 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
                     <div className="flex flex-col items-end gap-2">
                       <Button 
                         size="sm" 
-                        className="bg-blue-600 hover:bg-blue-700"
+                        className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 shadow-md hover:shadow-lg shadow-blue-200/20 hover:shadow-blue-300/30 transition-all duration-300 hover:translate-y-[-2px]"
                         onClick={() => handleDoctorClick(provider)}
                       >
                         <Calendar className="h-3 w-3 mr-1" />
                         See Availability
                       </Button>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             ) : (
-              <div className="text-center py-8">
-                <Stethoscope className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-700 mb-2">No doctors found</h3>
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5 }}
+                className="text-center py-12 my-4">
+                <motion.div
+                  animate={{ scale: [1, 1.05, 1] }}
+                  transition={{ duration: 3, repeat: Infinity }}
+                >
+                  <Stethoscope className="h-16 w-16 text-gray-300 mx-auto mb-6" />
+                </motion.div>
+                <h3 className="text-xl font-semibold text-gray-700 mb-3">No doctors found</h3>
                 <p className="text-gray-500">
                   {searchTerm 
                     ? "No doctors match your search criteria" 
                     : "No doctors available in this department"}
                 </p>
-              </div>
+              </motion.div>
             )}
           </ScrollArea>
         </CardContent>
@@ -556,8 +574,8 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
       </div>
 
       {/* Doctor Info Card */}
-      <Card>
-        <CardHeader>
+      <Card className="shadow-lg border-gray-100/80 overflow-hidden rounded-xl bg-white/90 backdrop-blur-sm">
+        <CardHeader className="bg-gradient-to-r from-green-50/50 to-emerald-50/30">
           <CardTitle className="flex items-center gap-3">
             <CheckCircle className="h-6 w-6 text-green-600" />
             Selected Doctor
@@ -565,7 +583,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-4">
-            <Avatar className="h-16 w-16">
+            <Avatar className="h-16 w-16 ring-4 ring-green-50 border border-green-100/40 shadow-md">
               <AvatarFallback className="bg-blue-100 text-blue-700 font-medium text-lg">
                 {getInitials(selectedDoctor?.name || "")}
               </AvatarFallback>
@@ -593,8 +611,8 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
       </Card>
 
       {/* Appointment Scheduling */}
-      <Card>
-        <CardHeader>
+      <Card className="shadow-lg border-gray-100/80 overflow-hidden rounded-xl bg-white/90 backdrop-blur-sm">
+        <CardHeader className="bg-gradient-to-r from-blue-50/50 to-indigo-50/30">
           <CardTitle className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-blue-600" />
             Schedule Your Appointment
@@ -605,13 +623,13 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
           {/* Date Selection */}
           <div className="space-y-2">
             <h3 className="text-lg font-medium text-gray-800">Select Date</h3>
-            <div className="bg-white p-4 border border-gray-200 rounded-xl shadow-sm">
+            <div className="bg-white/90 p-4 border border-gray-200/80 rounded-xl shadow-md hover:shadow-lg transition-all duration-300">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
                     className={cn(
-                      "w-full justify-start text-left font-normal h-12",
+                      "w-full justify-start text-left font-normal h-12 shadow-sm hover:shadow-md transition-all duration-300 border-gray-200 hover:border-blue-200 hover:bg-blue-50/30",
                       !selectedDate && "text-muted-foreground"
                     )}
                   >
@@ -811,13 +829,17 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
 
       {/* Action Buttons */}
       <div className="flex justify-end gap-3">
-        <Button variant="outline" onClick={handleGoBack}>
+        <Button 
+          variant="outline" 
+          onClick={handleGoBack}
+          className="border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow transition-all duration-300 rounded-lg"
+        >
           Back
         </Button>
         <Button 
           onClick={handleConfirm} 
           disabled={!selectedDate || !selectedTimeSlot || isBooking}
-          className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+          className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 shadow-lg shadow-green-200/30 hover:shadow-xl hover:shadow-green-300/40 disabled:opacity-70 disabled:shadow-none disabled:bg-gray-400 disabled:bg-none disabled:cursor-not-allowed transition-all duration-300 hover:translate-y-[-2px]"
         >
           <CheckCircle className="h-4 w-4 mr-2" />
           {isBooking ? "Booking..." : "Confirm Appointment"}

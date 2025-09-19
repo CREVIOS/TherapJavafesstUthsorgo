@@ -47,65 +47,67 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
                 </Badge>
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-6 space-y-6">
-              <ScrollArea className="max-h-[400px] pr-4">
-                {/* Plan Goals */}
-                {Array.isArray(exercisePlan.plan_goals) && exercisePlan.plan_goals.length > 0 && (
-                  <div className="mb-6">
-                    <div className="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                      <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
-                      Primary Exercise Goals
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {exercisePlan.plan_goals.map((g: string, i: number) => (
-                        <motion.div 
-                          key={i} 
-                          initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          transition={{ delay: i * 0.1, type: "spring", stiffness: 100 }}
-                          whileHover={{ scale: 1.05, y: -2 }}
-                          className="group p-2"
-                        >
-                          <div className="p-4 rounded-xl bg-gradient-to-br from-purple-50 to-purple-100/50 border border-purple-200 shadow-sm hover:shadow-md transition-all duration-300 group-hover:border-purple-300">
-                            <div className="flex items-start gap-3">
-                              <div className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0 group-hover:bg-purple-600 transition-colors"></div>
-                              <span className="text-sm font-medium text-gray-800 leading-relaxed">{g}</span>
+            <CardContent className="pt-6">
+              <ScrollArea className="h-[400px] w-full pr-4">
+                <div className="space-y-6">
+                  {/* Plan Goals */}
+                  {Array.isArray(exercisePlan.plan_goals) && exercisePlan.plan_goals.length > 0 && (
+                    <div className="mb-6">
+                      <div className="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                        <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                        Primary Exercise Goals
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {exercisePlan.plan_goals.map((g: string, i: number) => (
+                          <motion.div 
+                            key={i} 
+                            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            transition={{ delay: i * 0.1, type: "spring", stiffness: 100 }}
+                            whileHover={{ scale: 1.05, y: -2 }}
+                            className="group p-2"
+                          >
+                            <div className="p-4 rounded-xl bg-gradient-to-br from-purple-50 to-purple-100/50 border border-purple-200 shadow-sm hover:shadow-md transition-all duration-300 group-hover:border-purple-300">
+                              <div className="flex items-start gap-3">
+                                <div className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0 group-hover:bg-purple-600 transition-colors"></div>
+                                <span className="text-sm font-medium text-gray-800 leading-relaxed">{g}</span>
+                              </div>
                             </div>
-                          </div>
-                        </motion.div>
-                      ))}
+                          </motion.div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-                
-                {/* Goals */}
-                {Array.isArray(exercisePlan.goals) && exercisePlan.goals.length > 0 && (
-                  <div>
-                    <div className="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                      <div className="w-2 h-2 bg-indigo-500 rounded-full"></div>
-                      Specific Targets
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {exercisePlan.goals.map((g: string, i: number) => (
-                        <motion.div 
-                          key={`goals-${i}`} 
-                          initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          transition={{ delay: i * 0.1, type: "spring", stiffness: 100 }}
-                          whileHover={{ scale: 1.05, y: -2 }}
-                          className="group p-2"
-                        >
-                          <div className="p-4 rounded-xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 border border-indigo-200 shadow-sm hover:shadow-md transition-all duration-300 group-hover:border-indigo-300">
-                            <div className="flex items-start gap-3">
-                              <div className="w-2 h-2 bg-indigo-500 rounded-full mt-2 flex-shrink-0 group-hover:bg-indigo-600 transition-colors"></div>
-                              <span className="text-sm font-medium text-gray-800 leading-relaxed">{g}</span>
+                  )}
+                  
+                  {/* Goals */}
+                  {Array.isArray(exercisePlan.goals) && exercisePlan.goals.length > 0 && (
+                    <div>
+                      <div className="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                        <div className="w-2 h-2 bg-indigo-500 rounded-full"></div>
+                        Specific Targets
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {exercisePlan.goals.map((g: string, i: number) => (
+                          <motion.div 
+                            key={`goals-${i}`} 
+                            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            transition={{ delay: i * 0.1, type: "spring", stiffness: 100 }}
+                            whileHover={{ scale: 1.05, y: -2 }}
+                            className="group p-2"
+                          >
+                            <div className="p-4 rounded-xl bg-gradient-to-br from-indigo-50 to-indigo-100/50 border border-indigo-200 shadow-sm hover:shadow-md transition-all duration-300 group-hover:border-indigo-300">
+                              <div className="flex items-start gap-3">
+                                <div className="w-2 h-2 bg-indigo-500 rounded-full mt-2 flex-shrink-0 group-hover:bg-indigo-600 transition-colors"></div>
+                                <span className="text-sm font-medium text-gray-800 leading-relaxed">{g}</span>
+                              </div>
                             </div>
-                          </div>
-                        </motion.div>
-                      ))}
+                          </motion.div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </ScrollArea>
             </CardContent>
           </Card>
@@ -117,10 +119,10 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.1 }}
-        className="grid grid-cols-1 xl:grid-cols-4 gap-6"
+        className="space-y-6"
       >
         {/* Guidelines Card - Enhanced */}
-        <Card className="xl:col-span-1 border-amber-100 hover:shadow-lg transition-all duration-300 group">
+        <Card className="border-amber-100 hover:shadow-lg transition-all duration-300 group">
           <CardHeader className="py-6 bg-gradient-to-r from-amber-50 to-yellow-50 group-hover:from-amber-100 group-hover:to-yellow-100 transition-all duration-300">
             <CardTitle className="text-lg flex items-center gap-3">
               <div className="w-3 h-3 bg-amber-500 rounded-full"></div>
@@ -130,7 +132,7 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
-            <ScrollArea className="max-h-[400px] pr-4">
+            <ScrollArea className="h-[400px] w-full pr-4">
               <div className="space-y-6">
                 {/* Warm Up */}
                 <div>
@@ -186,7 +188,7 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
         </Card>
 
         {/* Weekly Schedule Card - Enhanced */}
-        <Card className="xl:col-span-3 border-blue-100 hover:shadow-lg transition-all duration-300 group">
+        <Card className="border-blue-100 hover:shadow-lg transition-all duration-300 group">
           <CardHeader className="py-6 bg-gradient-to-r from-blue-50 to-indigo-50 group-hover:from-blue-100 group-hover:to-indigo-100 transition-all duration-300">
             <CardTitle className="text-lg flex items-center gap-3">
               <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
@@ -202,7 +204,7 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
           </CardHeader>
           <CardContent className="pt-6">
             {Array.isArray(exercisePlan.weekly_schedule) && exercisePlan.weekly_schedule.length > 0 ? (
-              <ScrollArea className="max-h-[600px] pr-4">
+              <ScrollArea className="h-[600px] w-full pr-4">
                 <div className="space-y-6">
                   {exercisePlan.weekly_schedule.map((w: any, i: number) => (
                     <motion.div 
@@ -226,8 +228,7 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
                         </CardHeader>
                         <CardContent className="pt-4">
                           {Array.isArray(w.activities) && w.activities.length > 0 ? (
-                            <ScrollArea className="max-h-[300px] pr-2">
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {w.activities.map((a: any, ai: number) => (
                                   <motion.div 
                                     key={ai}
@@ -235,11 +236,11 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
                                     animate={{ opacity: 1, scale: 1 }}
                                     transition={{ delay: ai * 0.05, type: "spring", stiffness: 100 }}
                                     whileHover={{ scale: 1.02, y: -2 }}
-                                    className="group/activity p-2"
+                                    className="group/activity p-1"
                                   >
-                                    <div className="p-4 rounded-xl bg-gradient-to-br from-white to-blue-50/50 border border-blue-100 shadow-sm hover:shadow-md transition-all duration-300 group-hover/activity:border-blue-200 group-hover/activity:shadow-md">
-                                      <div className="space-y-3">
-                                        <div className="font-semibold text-gray-800 text-base">{a.name || "—"}</div>
+                                    <div className="p-3 rounded-lg bg-gradient-to-br from-white to-blue-50/50 border border-blue-100 shadow-sm hover:shadow-md transition-all duration-300 group-hover/activity:border-blue-200 group-hover/activity:shadow-md">
+                                      <div className="space-y-2">
+                                        <div className="font-semibold text-gray-800 text-sm">{a.name || "—"}</div>
                                         
                                         <div className="flex items-center gap-2 flex-wrap">
                                           {a.type && (
@@ -255,7 +256,7 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
                                         </div>
                                         
                                         {a.notes && (
-                                          <div className="text-sm text-gray-600 leading-relaxed italic bg-gray-50/50 p-3 rounded-lg border border-gray-100">
+                                          <div className="text-xs text-gray-600 leading-relaxed italic bg-gray-50/50 p-2 rounded border border-gray-100">
                                             {a.notes}
                                           </div>
                                         )}
@@ -264,7 +265,6 @@ export function PatientExerciseTab({ exercisePlan }: PatientExerciseTabProps) {
                                   </motion.div>
                                 ))}
                               </div>
-                            </ScrollArea>
                           ) : (
                             <div className="text-center py-8">
                               <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">

@@ -95,6 +95,9 @@ public class User {
     @Builder.Default
     private Boolean emailNotificationsEnabled = true;
 
+    @Column(name = "profile_url")
+    private String profileUrl;
+
     /**
      * Pre-persist callback to set creation timestamp.
      */

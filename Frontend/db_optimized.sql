@@ -195,14 +195,33 @@ CREATE TABLE patient_medications (                      -- medications for a pat
     consultation_id UUID REFERENCES consultation_records(id) -- tie to consult -- newly added
 );
 
-CREATE TABLE medication_reminders (                     -- one reminder per med/time
+CREATE TABLE medication_reminders (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     medication_id UUID NOT NULL REFERENCES patient_medications(id) ON DELETE CASCADE,
     patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
     scheduled_time TIME,                                -- time to remind
     time_of_day VARCHAR(50),                            -- e.g., morning
     reminder_active BOOLEAN DEFAULT TRUE,               -- is active
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    medication_active BOOLEAN DEFAULT TRUE,
+    days_of_week INTEGER[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6,7] CHECK (
+        array_length(days_of_week, 1) > 0
+    ) -- Array: [1,2,3,4,5,6,7]=daily, [1,3,5]=Mon/Wed/Fri, etc. Must be 1-7.
+);
+
+
+CREATE TABLE medication_taken_log (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    reminder_id UUID NOT NULL REFERENCES medication_reminders(id) ON DELETE CASCADE,
+    patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
+    
+    taken_date DATE NOT NULL,           -- which day
+    taken_time TIME,                    -- what time (if taken)
+    was_taken BOOLEAN NOT NULL,         -- true = taken, false = missed
+    
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    
+    UNIQUE(reminder_id, taken_date)     -- one record per reminder per day
 );
 
 -- -----------------------------
@@ -408,6 +427,7 @@ CREATE TABLE notifications_delivery_log (               -- audit of delivery
 -- -----------------------------
 -- INDEXES
 -- -----------------------------
+
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_role ON users(role) WHERE is_active = TRUE;
 CREATE INDEX idx_provider_specialization
@@ -450,6 +470,119 @@ CREATE INDEX idx_patient_reports_related
 -- -----------------------------
 -- TRIGGERS & FUNCTIONS
 -- -----------------------------
+-- Simple index
+CREATE INDEX idx_taken_log_patient_date ON medication_taken_log(patient_id, taken_date DESC);
+
+-- -----------------------------
+-- SIMPLE FUNCTIONS
+-- -----------------------------
+
+-- 1. Daily job - create today's records (run at midnight)
+CREATE OR REPLACE FUNCTION create_todays_reminders()
+RETURNS INTEGER AS $$
+DECLARE
+    count INTEGER;
+    today_dow INTEGER;
+BEGIN
+    -- Convert Sunday=0 to Sunday=7
+    today_dow := CASE EXTRACT(DOW FROM CURRENT_DATE)
+        WHEN 0 THEN 7 
+        ELSE EXTRACT(DOW FROM CURRENT_DATE)::INTEGER
+    END;
+    
+    INSERT INTO medication_taken_log (reminder_id, patient_id, taken_date, was_taken)
+    SELECT 
+        mr.id,
+        mr.patient_id,
+        CURRENT_DATE,
+        false  -- default to not taken
+    FROM medication_reminders mr
+    JOIN patient_medications pm ON mr.medication_id = pm.id
+    WHERE mr.reminder_active = true 
+      AND mr.medication_active = true
+      AND pm.is_active = true
+      AND today_dow = ANY(mr.days_of_week)
+      AND NOT EXISTS (
+          SELECT 1 FROM medication_taken_log mtl 
+          WHERE mtl.reminder_id = mr.id AND mtl.taken_date = CURRENT_DATE
+      );
+    
+    GET DIAGNOSTICS count = ROW_COUNT;
+    RETURN count;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 2. Mark medication as taken
+CREATE OR REPLACE FUNCTION mark_taken(p_reminder_id UUID)
+RETURNS BOOLEAN AS $$
+BEGIN
+    UPDATE medication_taken_log 
+    SET was_taken = true, taken_time = CURRENT_TIME
+    WHERE reminder_id = p_reminder_id 
+      AND taken_date = CURRENT_DATE;
+    
+    RETURN FOUND;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 3. Cleanup old records (keep 7 days)
+CREATE OR REPLACE FUNCTION cleanup_old_logs()
+RETURNS INTEGER AS $$
+DECLARE
+    count INTEGER;
+BEGIN
+    DELETE FROM medication_taken_log 
+    WHERE taken_date < CURRENT_DATE - INTERVAL '7 days';
+    
+    GET DIAGNOSTICS count = ROW_COUNT;
+    RETURN count;
+END;
+$$ LANGUAGE plpgsql;
+
+-- -----------------------------
+-- SIMPLE QUERIES
+-- -----------------------------
+
+-- Get today's schedule for a patient
+CREATE VIEW todays_medications AS
+SELECT 
+    mtl.id,
+    mtl.reminder_id,
+    pm.medication_name,
+    pm.dosage,
+    mr.scheduled_time,
+    mr.time_of_day,
+    mtl.was_taken,
+    mtl.taken_time
+FROM medication_taken_log mtl
+JOIN medication_reminders mr ON mtl.reminder_id = mr.id
+JOIN patient_medications pm ON mr.medication_id = pm.id
+WHERE mtl.taken_date = CURRENT_DATE
+ORDER BY mr.scheduled_time;
+
+-- Get adherence percentage for last 7 days
+CREATE OR REPLACE FUNCTION get_adherence_percent(p_patient_id UUID)
+RETURNS NUMERIC AS $$
+DECLARE
+    total INTEGER;
+    taken INTEGER;
+BEGIN
+    SELECT 
+        COUNT(*),
+        COUNT(CASE WHEN was_taken THEN 1 END)
+    INTO total, taken
+    FROM medication_taken_log
+    WHERE patient_id = p_patient_id
+      AND taken_date >= CURRENT_DATE - INTERVAL '7 days';
+    
+    IF total = 0 THEN RETURN 0; END IF;
+    
+    RETURN ROUND((taken * 100.0 / total), 1);
+END;
+$$ LANGUAGE plpgsql;
+
+
+
 -- Maintains updated_at for health_plans
 CREATE OR REPLACE FUNCTION update_updated_at_column()   -- updates timestamp before update
 RETURNS TRIGGER AS $$

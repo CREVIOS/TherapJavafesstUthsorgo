@@ -244,34 +244,38 @@ export function PatientHealthPlans() {
                     </Card>
                     <Card className="border-gray-100 hover:shadow-sm transition-shadow p-2">
                       <CardHeader className="py-3"><CardTitle className="text-sm">Dietary</CardTitle></CardHeader>
-                      <CardContent className="pt-0 space-y-3">
-                        {Array.isArray((p.dietary_plan as any)?.plan_goals) && (p.dietary_plan as any).plan_goals.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {(p.dietary_plan as any).plan_goals.map((g: string, i: number) => (
-                              <Badge key={i} variant="secondary" className="bg-sky-50 text-sky-700 border-sky-200">{g}</Badge>
-                            ))}
+                      <CardContent className="pt-0">
+                        <ScrollArea className="max-h-[200px] w-full pr-4">
+                          <div className="space-y-3">
+                            {Array.isArray((p.dietary_plan as any)?.plan_goals) && (p.dietary_plan as any).plan_goals.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {(p.dietary_plan as any).plan_goals.map((g: string, i: number) => (
+                                  <Badge key={i} variant="secondary" className="bg-sky-50 text-sky-700 border-sky-200">{g}</Badge>
+                                ))}
+                              </div>
+                            )}
+                            {Array.isArray((p.dietary_plan as any)?.nutritional_targets) && (p.dietary_plan as any).nutritional_targets.length > 0 && (
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead>Nutrient</TableHead>
+                                    <TableHead>Target</TableHead>
+                                    <TableHead>Unit</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {(p.dietary_plan as any).nutritional_targets.map((t: any, i: number) => (
+                                    <TableRow key={i}>
+                                      <TableCell className="font-medium">{t.nutrient || "—"}</TableCell>
+                                      <TableCell>{t.target_value ?? "—"}</TableCell>
+                                      <TableCell>{t.unit || "—"}</TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            )}
                           </div>
-                        )}
-                        {Array.isArray((p.dietary_plan as any)?.nutritional_targets) && (p.dietary_plan as any).nutritional_targets.length > 0 && (
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Nutrient</TableHead>
-                                <TableHead>Target</TableHead>
-                                <TableHead>Unit</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {(p.dietary_plan as any).nutritional_targets.map((t: any, i: number) => (
-                                <TableRow key={i}>
-                                  <TableCell className="font-medium">{t.nutrient || "—"}</TableCell>
-                                  <TableCell>{t.target_value ?? "—"}</TableCell>
-                                  <TableCell>{t.unit || "—"}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        )}
+                        </ScrollArea>
                       </CardContent>
                     </Card>
                     <Card className="border-gray-100 hover:shadow-sm transition-shadow p-2">

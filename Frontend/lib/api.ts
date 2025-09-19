@@ -1226,13 +1226,41 @@ export type MedicationReminder = {
   scheduledTime: string
   timeOfDay: string
   reminderActive: boolean
+  medicationActive?: boolean
+  daysOfWeek?: number[]
   createdAt?: string
+  medication?: {
+    id: string
+    medicationName: string
+    dosage: string
+    frequency: string
+    notes?: string
+  }
 }
 
 export async function listMedicationReminders(patientId: string, startIso: string, endIso: string): Promise<MedicationReminder[]> {
   const params = new URLSearchParams({ start: startIso, end: endIso })
   // Backend route: /patients/{id}/medication-reminders?start=...&end=...
-  return apiGet<MedicationReminder[]>(`/patients/${patientId}/medication-reminders?${params.toString()}`)
+  const response = await apiGet<any[]>(`/patients/${patientId}/medication-reminders?${params.toString()}`)
+  // Transform snake_case to camelCase
+  return response.map(reminder => ({
+    id: reminder.id,
+    medicationId: reminder.medication_id || reminder.medicationId,
+    patientId: reminder.patient_id || reminder.patientId,
+    scheduledTime: reminder.scheduled_time || reminder.scheduledTime,
+    timeOfDay: reminder.time_of_day || reminder.timeOfDay,
+    reminderActive: reminder.reminder_active !== undefined ? reminder.reminder_active : reminder.reminderActive,
+    medicationActive: reminder.medication_active !== undefined ? reminder.medication_active : reminder.medicationActive,
+    daysOfWeek: reminder.days_of_week || reminder.daysOfWeek,
+    createdAt: reminder.created_at || reminder.createdAt,
+    medication: reminder.medication ? {
+      id: reminder.medication.id,
+      medicationName: reminder.medication.medication_name || reminder.medication.medicationName,
+      dosage: reminder.medication.dosage,
+      frequency: reminder.medication.frequency,
+      notes: reminder.medication.notes
+    } : undefined
+  }))
 }
 
 export async function createMedicationReminder(patientId: string, payload: {
@@ -1240,13 +1268,60 @@ export async function createMedicationReminder(patientId: string, payload: {
   scheduledTime: string
   timeOfDay: string
   reminderActive?: boolean
+  daysOfWeek?: number[]
 }): Promise<MedicationReminder> {
-  // Note: backend may not implement POST yet; this aligns to expected path
-  return apiPost<MedicationReminder, any>(`/patients/${patientId}/medication-reminders`, payload)
+  console.log("API: Creating medication reminder", { patientId, payload })
+  // Backend expects snake_case
+  const body = {
+    medication_id: payload.medicationId,
+    scheduled_time: payload.scheduledTime,
+    time_of_day: payload.timeOfDay,
+    reminder_active: payload.reminderActive,
+    days_of_week: payload.daysOfWeek || [1, 2, 3, 4, 5, 6, 7] // Default to all days
+  }
+  console.log("API: Sending body to backend:", body)
+  try {
+    const response = await apiPost<any, any>(`/patients/${patientId}/medication-reminders`, body)
+    console.log("API: Backend response:", response)
+    // Transform response to camelCase
+    const transformed = {
+      id: response.id,
+      medicationId: response.medication_id || response.medicationId,
+      patientId: response.patient_id || response.patientId,
+      scheduledTime: response.scheduled_time || response.scheduledTime,
+      timeOfDay: response.time_of_day || response.timeOfDay,
+      reminderActive: response.reminder_active !== undefined ? response.reminder_active : response.reminderActive,
+      medicationActive: response.medication_active !== undefined ? response.medication_active : response.medicationActive,
+      daysOfWeek: response.days_of_week || response.daysOfWeek,
+      createdAt: response.created_at || response.createdAt
+    }
+    console.log("API: Transformed response:", transformed)
+    return transformed
+  } catch (error) {
+    console.error("API: Error creating reminder:", error)
+    throw error
+  }
 }
 
 export async function toggleMedicationReminder(patientId: string, reminderId: string, active: boolean): Promise<void> {
-  await apiPatch<void, any>(`/patients/${patientId}/medication-reminders/${reminderId}`, { reminderActive: active })
+  await apiPatch<void, any>(`/patients/${patientId}/medication-reminders/${reminderId}`, { reminder_active: active })
+}
+
+export async function getTodaysMedicationSchedule(patientId: string): Promise<MedicationReminder[]> {
+  // Backend route: /patients/{id}/medication-reminders/today
+  const response = await apiGet<any[]>(`/patients/${patientId}/medication-reminders/today`)
+  // Transform snake_case to camelCase
+  return response.map(reminder => ({
+    id: reminder.id,
+    medicationId: reminder.medication_id || reminder.medicationId,
+    patientId: reminder.patient_id || reminder.patientId,
+    scheduledTime: reminder.scheduled_time || reminder.scheduledTime,
+    timeOfDay: reminder.time_of_day || reminder.timeOfDay,
+    reminderActive: reminder.reminder_active !== undefined ? reminder.reminder_active : reminder.reminderActive,
+    medicationActive: reminder.medication_active !== undefined ? reminder.medication_active : reminder.medicationActive,
+    daysOfWeek: reminder.days_of_week || reminder.daysOfWeek,
+    createdAt: reminder.created_at || reminder.createdAt
+  }))
 }
 
 export async function deleteMedicationReminder(patientId: string, reminderId: string): Promise<void> {
@@ -1258,8 +1333,29 @@ export async function bulkDisableMedicationReminders(patientId: string, medicati
   return res as unknown as number
 }
 
-export async function listRemindersByMedication(patientId: string, medicationId: string) {
-  return apiGet<MedicationReminder[]>(`/patients/${patientId}/medication-reminders/by-medication?medicationId=${encodeURIComponent(medicationId)}`)
+export async function listRemindersByMedication(patientId: string, medicationId: string): Promise<MedicationReminder[]> {
+  console.log("API: Fetching reminders for medication", { patientId, medicationId })
+  try {
+    const response = await apiGet<any[]>(`/patients/${patientId}/medication-reminders/by-medication?medicationId=${encodeURIComponent(medicationId)}`)
+    console.log("API: Raw response from backend:", response)
+    // Transform snake_case to camelCase
+    const transformed = response.map(reminder => ({
+      id: reminder.id,
+      medicationId: reminder.medication_id || reminder.medicationId,
+      patientId: reminder.patient_id || reminder.patientId,
+      scheduledTime: reminder.scheduled_time || reminder.scheduledTime,
+      timeOfDay: reminder.time_of_day || reminder.timeOfDay,
+      reminderActive: reminder.reminder_active !== undefined ? reminder.reminder_active : reminder.reminderActive,
+      medicationActive: reminder.medication_active !== undefined ? reminder.medication_active : reminder.medicationActive,
+      daysOfWeek: reminder.days_of_week || reminder.daysOfWeek,
+      createdAt: reminder.created_at || reminder.createdAt
+    }))
+    console.log("API: Transformed reminders:", transformed)
+    return transformed
+  } catch (error) {
+    console.error("API: Error fetching reminders:", error)
+    throw error
+  }
 }
 
 // File upload and report management
@@ -1350,5 +1446,95 @@ export async function generateAIFlashcards(params: {
   const data = await response.json()
   const cards = (data?.cards ?? []) as GeneratedFlashcard[]
   return cards
+}
+
+// Admin System Management API functions
+export async function getEmergencyAlerts(page: number = 0, size: number = 50): Promise<any[]> {
+  return apiGet<any[]>(`/admin/system/emergency-alerts?page=${page}&size=${size}`)
+}
+
+export async function getNotifications(page: number = 0, size: number = 50): Promise<any[]> {
+  return apiGet<any[]>(`/admin/system/notifications?page=${page}&size=${size}`)
+}
+
+export async function getSystemHealth(): Promise<any> {
+  return apiGet<any>("/admin/system/health")
+}
+
+export async function getSystemStatistics(): Promise<any> {
+  return apiGet<any>("/admin/system/statistics")
+}
+
+export async function resolveEmergencyAlert(alertId: string, resolvedBy: string): Promise<any> {
+  return apiPost<any, any>(`/admin/system/emergency-alerts/${alertId}/resolve?resolvedBy=${encodeURIComponent(resolvedBy)}`)
+}
+
+export async function markNotificationAsRead(notificationId: string): Promise<any> {
+  return apiPost<any, any>(`/admin/system/notifications/${notificationId}/read`)
+}
+
+// Admin Profile Management API functions
+export type AdminProfile = {
+  id: string
+  email: string
+  name: string
+  phone?: string | null
+  role: string
+  is_active: boolean
+  profile_url?: string | null
+  created_at: string
+  updated_at: string
+  access_level: string
+  department?: string | null
+  permissions?: Record<string, any> | null
+  display_title: string
+  is_super_admin: boolean
+  can_manage_users: boolean
+  can_view_reports: boolean
+  can_manage_settings: boolean
+  can_access_patient_data: boolean
+  can_manage_providers: boolean
+  is_profile_complete: boolean
+}
+
+export type AdminProfileUpdate = {
+  name?: string
+  phone?: string | null
+  access_level?: string
+  department?: string | null
+  permissions?: Record<string, any> | null
+}
+
+export type AdminStatistics = {
+  account_created: string
+  last_updated: string
+  access_level: string
+  department?: string | null
+  is_super_admin: boolean
+  permissions_count: number
+  profile_completion: number
+  capabilities: {
+    can_manage_users: boolean
+    can_view_reports: boolean
+    can_manage_settings: boolean
+    can_access_patient_data: boolean
+    can_manage_providers: boolean
+  }
+}
+
+export async function getAdminProfile(): Promise<AdminProfile> {
+  return apiGet<AdminProfile>("/admin/profile")
+}
+
+export async function updateAdminProfile(profileData: AdminProfileUpdate): Promise<{ success: boolean; message: string; profile: AdminProfile }> {
+  return apiPut<{ success: boolean; message: string; profile: AdminProfile }, AdminProfileUpdate>("/admin/profile", profileData)
+}
+
+export async function updateAdminPermissions(permissions: Record<string, any>): Promise<{ success: boolean; message: string; permissions: Record<string, any> }> {
+  return apiPut<{ success: boolean; message: string; permissions: Record<string, any> }, { permissions: Record<string, any> }>("/admin/profile/permissions", { permissions })
+}
+
+export async function getAdminStatistics(): Promise<AdminStatistics> {
+  return apiGet<AdminStatistics>("/admin/profile/statistics")
 }
 

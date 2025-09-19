@@ -27,16 +27,25 @@ export function AdminLayout({
   className 
 }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const isMobile = useIsMobile()
   
   const toggleSidebar = () => {
     setSidebarOpen(!sidebarOpen)
   }
 
+  const handleSidebarCollapseChange = (collapsed: boolean) => {
+    setSidebarCollapsed(collapsed)
+  }
+
   return (
     <ProtectedRoute allowedRoles={["admin"]}>
       <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
-        <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <AdminSidebar 
+          isOpen={sidebarOpen} 
+          onClose={() => setSidebarOpen(false)} 
+          onCollapseChange={handleSidebarCollapseChange}
+        />
         
         {/* Mobile overlay for sidebar */}
         {isMobile && sidebarOpen && (
@@ -47,8 +56,14 @@ export function AdminLayout({
           />
         )}
         
-        <div className={`transition-all duration-300 ${isMobile ? 'pl-0' : 'md:pl-64'}`}>
-          <AdminHeader onMenuClick={toggleSidebar} />
+        <div className={cn(
+          "transition-all duration-300",
+          isMobile ? 'pl-0' : sidebarCollapsed ? 'md:pl-16' : 'md:pl-64'
+        )}>
+          <AdminHeader 
+            onMenuClick={toggleSidebar} 
+            sidebarCollapsed={sidebarCollapsed}
+          />
           <main className="py-4 sm:py-6">
             <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8">
               {/* Page header with breadcrumbs */}

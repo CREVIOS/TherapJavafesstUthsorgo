@@ -149,4 +149,24 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
                "ORDER BY lc.appointment_date DESC\n",
                nativeQuery = true)
        List<Object[]> findProviderPatientRows(@Param("providerId") UUID providerId);
+
+       /**
+        * Count appointments by appointment date.
+        */
+       long countByAppointmentDate(LocalDate appointmentDate);
+
+       /**
+        * Count appointments by appointment date range.
+        */
+       long countByAppointmentDateBetween(LocalDate startDate, LocalDate endDate);
+
+       /**
+        * Count appointments by status.
+        */
+       long countByStatus(AppointmentStatus status);
+
+       /**
+        * Count appointments by status list.
+        */
+       long countByStatusIn(List<AppointmentStatus> statuses);
 }
