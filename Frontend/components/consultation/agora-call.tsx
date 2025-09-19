@@ -33,6 +33,7 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
   const [isClient, setIsClient] = useState(false)
   const localVideoRef = useRef<HTMLDivElement>(null)
   const remoteVideoRef = useRef<HTMLDivElement>(null)
+  const screenVideoRef = useRef<HTMLDivElement>(null)
   const localOverlayRef = useRef<HTMLDivElement>(null)
   const localTracksRef = useRef<{ mic?: IMicrophoneAudioTrack; cam?: ICameraVideoTrack }>({})
   const screenTrackRef = useRef<ILocalVideoTrack | undefined>(undefined)
@@ -237,6 +238,11 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
   const startScreenShare = async () => {
     if (!client || !agora || screenTrackRef.current) return
     try {
+      // Ensure we are not publishing two video tracks at once
+      if (localTracksRef.current.cam) {
+        try { await client.unpublish(localTracksRef.current.cam) } catch {}
+        try { localTracksRef.current.cam.stop() } catch {}
+      }
       // createScreenVideoTrack supports different capture sources; 'auto' lets browser choose
       const screen = await agora.createScreenVideoTrack({}, "auto")
       screenTrackRef.current = screen
@@ -245,6 +251,12 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
       ;(screen as any).on?.("track-ended", async () => {
         await stopScreenShare()
       })
+      // Play local preview of the shared screen in the main canvas
+      try {
+        if (screenVideoRef.current) {
+          screen.play(screenVideoRef.current)
+        }
+      } catch {}
       setScreenSharing(true)
     } catch (e) {
       console.error("Failed to start screen sharing", e)
@@ -256,9 +268,17 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
     try {
       await client.unpublish(screenTrackRef.current)
     } catch {}
+    try { screenTrackRef.current.stop?.() } catch {}
     try { screenTrackRef.current.close() } catch {}
     screenTrackRef.current = undefined
     setScreenSharing(false)
+    // Restore camera publication if available
+    const cam = localTracksRef.current.cam
+    if (cam) {
+      try { await cam.setEnabled(!desiredCameraOffRef.current) } catch {}
+      try { if (localVideoRef.current) cam.play(localVideoRef.current) } catch {}
+      try { await client.publish(cam) } catch {}
+    }
   }
 
   useImperativeHandle(ref, () => ({
@@ -274,8 +294,10 @@ const AgoraCall = forwardRef<AgoraCallHandle, Props>(function AgoraCall(
 
   return (
     <div className="relative w-full aspect-video rounded-xl overflow-hidden">
+      {/* Main canvas: show remote video normally; when screen sharing, show local screen preview instead */}
       <div className="absolute inset-0 bg-black">
-        <div ref={remoteVideoRef} className="w-full h-full" />
+        <div ref={remoteVideoRef} className="w-full h-full" style={{ display: screenSharing ? 'none' : 'block' }} />
+        <div ref={screenVideoRef} className="w-full h-full" style={{ display: screenSharing ? 'block' : 'none' }} />
       </div>
       <div
         ref={localOverlayRef}

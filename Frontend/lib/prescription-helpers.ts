@@ -120,9 +120,9 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
     doctorLicense: (provider as any).licenseNumber ?? (provider as any).license_number,
     doctorPhone: (provider as any).phoneNumber || (provider as any).phone_number || '',
     doctorEmail: (provider as any).email,
-    hospitalName: (provider as any).hospitalAffiliation?.name || 'Medical Practice',
-    hospitalAddress: (provider as any).hospitalAffiliation?.address || '',
-    hospitalPhone: (provider as any).hospitalAffiliation?.phoneNumber || (provider as any).phoneNumber || (provider as any).phone_number || '',
+    hospitalName: (provider as any).hospitalAffiliation?.name || 'Uthsorgo',
+    hospitalAddress: (provider as any).hospitalAffiliation?.address || 'University of Dhaka',
+    hospitalPhone: (provider as any).hospitalAffiliation?.phoneNumber || (provider as any).phoneNumber || (provider as any).phone_number || '+880-1234-567890',
 
     // Patient Information
     patientName: `${(patient as any).firstName ?? (patient as any).first_name ?? ''} ${(patient as any).lastName ?? (patient as any).last_name ?? ''}`.trim(),

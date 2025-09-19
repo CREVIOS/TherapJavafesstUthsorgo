@@ -18,7 +18,7 @@ import { apiGet, getConsultationRecordByAppointment, createConsultationRecord, u
 import { DoctorMedicationsPanel } from "./doctor-medications-panel"
 import { useToast } from "@/hooks/use-toast"
 import { SymptomInputPanel } from "@/components/diagnostics/symptom-input-panel"
-import { EnhancedBodyDiagram } from "@/components/diagnostics/enhanced-body-diagram"
+import EnhancedBodyDiagram from "@/components/diagnostics/enhanced-body-diagram"
 import { PrescriptionPrintButton } from "./prescription-pdf"
 import { transformConsultationToPrescription, validatePrescriptionData } from "@/lib/prescription-helpers"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
