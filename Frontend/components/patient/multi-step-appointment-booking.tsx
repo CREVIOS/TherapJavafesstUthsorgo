@@ -435,7 +435,7 @@ export function MultiStepAppointmentBooking({ prefillDepartment, prefillDoctorId
               </div>
             ) : filteredProviders.length > 0 ? (
               <div className="space-y-4 p-6">
-                {filteredProviders.map((provider) => (
+                {filteredProviders.map((provider, index) => (
                     <motion.div
                     key={provider.id}
                     initial={{ opacity: 0, y: 20 }}
