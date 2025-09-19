@@ -141,7 +141,7 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
         final bytes = await userMessage.image!.readAsBytes();
         fullResponse = await api.analyzeMedicalImageBytes(bytes, context: text);
       } else {
-        fullResponse = await api.analyzeMedicalQuery(text);
+        fullResponse = await api.analyzeTextMultimodal(text);
       }
 
       // Stream the response
@@ -325,10 +325,33 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
   void _showErrorSnackbar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
+        content: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.error_outline_rounded, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFFEF4444),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.all(20),
+        elevation: 8,
       ),
     );
   }
@@ -337,10 +360,11 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (context) => Container(
         decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
           child: Padding(
@@ -352,26 +376,29 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.withOpacity(0.3),
+                    color: const Color(0xFFE5E7EB),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 20),
-                Text(
+                const SizedBox(height: 24),
+                const Text(
                   'Add Medical Image',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF111827),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'Attach X-rays, lab results, symptoms photos, etc.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
+                const Text(
+                  'Attach X-rays, lab results, or symptom photos',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Color(0xFF6B7280),
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
                 Row(
                   children: [
                     Expanded(
@@ -397,6 +424,7 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
                     ),
                   ],
                 ),
+                const SizedBox(height: 16),
               ],
             ),
           ),
@@ -414,28 +442,35 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
+          padding: const EdgeInsets.symmetric(vertical: 24),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.withOpacity(0.2)),
-            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             children: [
               Container(
-                padding: const EdgeInsets.all(16),
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(icon, color: Colors.blue, size: 28),
+                child: Icon(icon, color: Colors.white, size: 28),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Text(
                 label,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                style: const TextStyle(
+                  fontSize: 16,
                   fontWeight: FontWeight.w600,
+                  color: Color(0xFF111827),
                 ),
               ),
             ],
@@ -448,214 +483,154 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
           children: [
-            const Text(
-              'Medical Analysis',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF1A1D29),
-              ),
-            ),
-            Text(
-              'AI-Powered Health Assistant',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (_messages.length >= 2) // Show report button only if there's conversation
+            // Header
             Container(
-              margin: const EdgeInsets.only(right: 8),
-              child: TextButton.icon(
-                onPressed: _isAnalyzing ? null : _generateReport,
-                icon: const Icon(Icons.summarize_rounded, size: 18),
-                label: const Text('Report'),
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.blue,
-                  backgroundColor: Colors.blue.withOpacity(0.1),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              height: 60,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                    ),
+                    child: IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 18,
+                        color: Color(0xFF374151),
+                      ),
+                      padding: EdgeInsets.zero,
+                    ),
                   ),
-                ),
-              ),
-            ),
-          PopupMenuButton(
-            icon: const Icon(Icons.more_vert, color: Color(0xFF1A1D29)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'clear',
-                child: Row(
-                  children: [
-                    Icon(Icons.clear_all, size: 20),
-                    SizedBox(width: 12),
-                    Text('Clear Chat'),
-                  ],
-                ),
-              ),
-            ],
-            onSelected: (value) {
-              if (value == 'clear') _clearChat();
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Chat Messages
-          Expanded(
-            child: _messages.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final message = _messages[index];
-                return _buildMessageBubble(message)
-                    .animate()
-                    .fadeIn(duration: 300.ms, delay: (50 * index).ms)
-                    .slideY(begin: 0.3, end: 0);
-              },
-            ),
-          ),
-
-          // Input Area
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                top: BorderSide(color: Colors.grey.withOpacity(0.1)),
-              ),
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    // Image preview
-                    if (_selectedImage != null) ...[
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Stack(
-                          children: [
-                            Container(
-                              height: 80,
-                              width: 80,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                image: DecorationImage(
-                                  image: FileImage(_selectedImage!),
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
+                  const Expanded(
+                    child: Text(
+                      'Medical Analysis',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                    ),
+                    child: PopupMenuButton(
+                      icon: const Icon(
+                        Icons.more_horiz_rounded,
+                        size: 20,
+                        color: Color(0xFF6B7280),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      itemBuilder: (context) => [
+                        if (_messages.length >= 2)
+                          PopupMenuItem(
+                            value: 'report',
+                            child: const Row(
+                              children: [
+                                Icon(Icons.summarize_rounded, size: 20, color: Color(0xFF6366F1)),
+                                SizedBox(width: 12),
+                                Text('Generate Report'),
+                              ],
                             ),
-                            Positioned(
-                              top: -8,
-                              right: -8,
-                              child: IconButton(
-                                onPressed: () => setState(() => _selectedImage = null),
-                                icon: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.close, color: Colors.white, size: 16),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
+                        PopupMenuItem(
+                          value: 'clear',
+                          child: const Row(
+                            children: [
+                              Icon(Icons.refresh_rounded, size: 20, color: Color(0xFF6B7280)),
+                              SizedBox(width: 12),
+                              Text('Clear Chat'),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                      onSelected: (value) {
+                        if (value == 'clear') _clearChat();
+                        if (value == 'report') _generateReport();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
-                    // Input row
+            // Chat Content
+            Expanded(
+              child: _messages.isEmpty
+                  ? _buildEmptyState()
+                  : ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                itemCount: _messages.length,
+                itemBuilder: (context, index) {
+                  final message = _messages[index];
+                  return _buildMessageBubble(message, index);
+                },
+              ),
+            ),
+
+            // Input Area
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Color(0xFFF3F4F6)),
+                ),
+              ),
+              child: Column(
+                children: [
+                  // Image preview
+                  if (_selectedImage != null) ...[
                     Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: Colors.grey.withOpacity(0.2)),
-                        color: const Color(0xFFF8F9FA),
-                      ),
-                      child: Row(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      child: Stack(
                         children: [
-                          // Image attachment button
-                          IconButton(
-                            onPressed: _isAnalyzing ? null : _showImagePicker,
-                            icon: Icon(
-                              Icons.add_photo_alternate_rounded,
-                              color: _isAnalyzing
-                                  ? Colors.grey
-                                  : const Color(0xFF667EEA),
-                            ),
-                          ),
-
-                          // Text input
-                          Expanded(
-                            child: TextField(
-                              controller: _textController,
-                              focusNode: _textFocusNode,
-                              enabled: !_isAnalyzing,
-                              maxLines: 4,
-                              minLines: 1,
-                              decoration: InputDecoration(
-                                hintText: 'Describe your symptoms or ask about your health...',
-                                hintStyle: TextStyle(
-                                  color: Colors.grey[500],
-                                  fontSize: 14,
-                                ),
-                                border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                  horizontal: 4,
-                                ),
-                              ),
-                              style: const TextStyle(fontSize: 14),
-                              onSubmitted: (_) => _sendMessage(),
-                            ),
-                          ),
-
-                          // Send button
                           Container(
-                            margin: const EdgeInsets.only(right: 8),
-                            child: Material(
-                              color: _isAnalyzing ||
-                                  (_textController.text.trim().isEmpty && _selectedImage == null)
-                                  ? Colors.grey.withOpacity(0.3)
-                                  : const Color(0xFF667EEA),
-                              borderRadius: BorderRadius.circular(20),
-                              child: InkWell(
-                                onTap: _isAnalyzing ? null : _sendMessage,
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: _isAnalyzing
-                                      ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                      : const Icon(
-                                    Icons.send_rounded,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
+                            height: 80,
+                            width: 80,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              image: DecorationImage(
+                                image: FileImage(_selectedImage!),
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: -6,
+                            right: -6,
+                            child: GestureDetector(
+                              onTap: () => setState(() => _selectedImage = null),
+                              child: Container(
+                                width: 24,
+                                height: 24,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFEF4444),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.close_rounded,
+                                  color: Colors.white,
+                                  size: 14,
                                 ),
                               ),
                             ),
@@ -664,11 +639,114 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
                       ),
                     ),
                   ],
-                ),
+
+                  // Input row
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                      color: const Color(0xFFF9FAFB),
+                    ),
+                    child: Row(
+                      children: [
+                        // Attachment button
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            onPressed: _isAnalyzing ? null : _showImagePicker,
+                            icon: Icon(
+                              Icons.add_rounded,
+                              color: _isAnalyzing
+                                  ? const Color(0xFFD1D5DB)
+                                  : const Color(0xFF6B7280),
+                              size: 20,
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+
+                        // Text input
+                        Expanded(
+                          child: TextField(
+                            controller: _textController,
+                            focusNode: _textFocusNode,
+                            enabled: !_isAnalyzing,
+                            maxLines: 4,
+                            minLines: 1,
+                            decoration: const InputDecoration(
+                              hintText: 'Ask me anything...',
+                              hintStyle: TextStyle(
+                                color: Color(0xFF9CA3AF),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w400,
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 8,
+                              ),
+                            ),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: Color(0xFF111827),
+                            ),
+                            onSubmitted: (_) => _sendMessage(),
+                          ),
+                        ),
+
+                        // Send button
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: _isAnalyzing ||
+                                (_textController.text.trim().isEmpty && _selectedImage == null)
+                                ? const Color(0xFFE5E7EB)
+                                : const Color(0xFF111827),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: _isAnalyzing ? null : _sendMessage,
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                child: _isAnalyzing
+                                    ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Color(0xFF6B7280),
+                                  ),
+                                )
+                                    : Icon(
+                                  Icons.arrow_upward_rounded,
+                                  color: _isAnalyzing ||
+                                      (_textController.text.trim().isEmpty && _selectedImage == null)
+                                      ? const Color(0xFF9CA3AF)
+                                      : Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -676,68 +754,104 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(40),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // AI Orb
             Container(
               width: 120,
               height: 120,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF8B5CF6),
+                    Color(0xFF6366F1),
+                  ],
+                  stops: [0.0, 1.0],
                 ),
-                borderRadius: BorderRadius.circular(30),
+                shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF667EEA).withOpacity(0.3),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+                    color: const Color(0xFF8B5CF6).withOpacity(0.3),
+                    offset: const Offset(0, 8),
+                    blurRadius: 24,
                   ),
                 ],
               ),
               child: const Icon(
                 Icons.health_and_safety_rounded,
                 color: Colors.white,
-                size: 60,
+                size: 48,
               ),
-            ).animate().scale(delay: 200.ms, duration: 600.ms),
-            const SizedBox(height: 32),
-            Text(
-              'Start Your Health Analysis',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF1A1D29),
+            ).animate()
+                .scale(delay: 200.ms, duration: 800.ms, curve: Curves.elasticOut),
+
+            const SizedBox(height: 40),
+
+            // Welcome Text
+            const Text(
+              'Hi there, how can I help you today?',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF111827),
+                height: 1.3,
               ),
               textAlign: TextAlign.center,
             ).animate().fadeIn(delay: 400.ms),
-            const SizedBox(height: 16),
-            Text(
-              'Describe your symptoms, attach medical images, or ask health-related questions. Our AI will analyze and provide insights.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Colors.grey[600],
-                height: 1.5,
-              ),
-              textAlign: TextAlign.center,
-            ).animate().fadeIn(delay: 600.ms),
+
             const SizedBox(height: 32),
+
+            // Action Buttons
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                _buildActionButton(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Ask Anything',
+                  color: const Color(0xFF8B5CF6),
+                  onTap: () => _textFocusNode.requestFocus(),
+                ),
+                _buildActionButton(
+                  icon: Icons.add_photo_alternate_outlined,
+                  label: 'Analyze Image',
+                  color: const Color(0xFF10B981),
+                  onTap: () => _showImagePicker(),
+                ),
+              ],
+            ).animate().fadeIn(delay: 600.ms, duration: 400.ms),
+
+            const SizedBox(height: 40),
+
+            // Disclaimer
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.05),
+                color: const Color(0xFFF0F9FF),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.blue.withOpacity(0.1)),
+                border: Border.all(color: const Color(0xFFE0F2FE)),
               ),
-              child: Row(
+              child: const Row(
                 children: [
-                  Icon(Icons.info_outline, color: Colors.blue[700], size: 20),
-                  const SizedBox(width: 12),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: Color(0xFF0369A1),
+                    size: 20,
+                  ),
+                  SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'This AI provides general information. Always consult healthcare professionals for medical advice.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.blue[700],
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF0369A1),
                         fontWeight: FontWeight.w500,
+                        height: 1.4,
                       ),
                     ),
                   ),
@@ -750,9 +864,47 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
     );
   }
 
-  Widget _buildMessageBubble(ChatMessage message) {
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withOpacity(0.2)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessageBubble(ChatMessage message, int index) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Row(
         mainAxisAlignment: message.isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -763,11 +915,22 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
               height: 32,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                  colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
                 ),
-                borderRadius: BorderRadius.circular(16),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF8B5CF6).withOpacity(0.3),
+                    offset: const Offset(0, 2),
+                    blurRadius: 8,
+                  ),
+                ],
               ),
-              child: const Icon(Icons.smart_toy_rounded, color: Colors.white, size: 18),
+              child: const Icon(
+                Icons.auto_awesome_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
             ),
             const SizedBox(width: 12),
           ],
@@ -778,20 +941,14 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
               ),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: message.isUser ? const Color(0xFF667EEA) : Colors.white,
+                color: message.isUser ? const Color(0xFF111827) : const Color(0xFFF9FAFB),
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(20),
                   topRight: const Radius.circular(20),
                   bottomLeft: Radius.circular(message.isUser ? 20 : 4),
                   bottomRight: Radius.circular(message.isUser ? 4 : 20),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+                border: message.isUser ? null : Border.all(color: const Color(0xFFE5E7EB)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -801,7 +958,7 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
                       borderRadius: BorderRadius.circular(12),
                       child: Image.file(
                         message.image!,
-                        height: 150,
+                        height: 200,
                         width: double.infinity,
                         fit: BoxFit.cover,
                       ),
@@ -812,20 +969,34 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
                     Text(
                       message.content,
                       style: TextStyle(
-                        color: message.isUser ? Colors.white : const Color(0xFF1A1D29),
-                        fontSize: 14,
-                        height: 1.4,
+                        color: message.isUser ? Colors.white : const Color(0xFF374151),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w400,
+                        height: 1.5,
                       ),
                     ),
                   if (message.isStreaming) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: message.isUser ? Colors.white : const Color(0xFF667EEA),
-                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: message.isUser ? Colors.white : const Color(0xFF8B5CF6),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Generating...',
+                          style: TextStyle(
+                            color: message.isUser ? Colors.white.withOpacity(0.7) : const Color(0xFF6B7280),
+                            fontSize: 14,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ],
@@ -838,14 +1009,20 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(16),
+                color: const Color(0xFFE5E7EB),
+                shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.person_rounded, color: Colors.grey, size: 18),
+              child: const Icon(
+                Icons.person_rounded,
+                color: Color(0xFF6B7280),
+                size: 16,
+              ),
             ),
           ],
         ],
       ),
-    );
+    ).animate()
+        .fadeIn(duration: 400.ms, delay: (100 * index).ms)
+        .slideY(begin: 0.3, curve: Curves.easeOut);
   }
 }

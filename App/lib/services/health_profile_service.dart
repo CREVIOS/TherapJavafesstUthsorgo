@@ -29,18 +29,20 @@ class HealthProfileService extends ChangeNotifier {
   List<Map<String, dynamic>> get upcomingAppointments => _upcomingAppointments;
   List<Map<String, dynamic>> get patientsList => _patientsList;
 
-  void _setLoading(bool loading) {
+  void _setLoadingSilent(bool loading) {
     _isLoading = loading;
+  }
+
+  void _notify() {
     notifyListeners();
   }
 
   void _setError(String? error) {
     _error = error;
-    notifyListeners();
   }
 
   Future<void> loadPatientProfile() async {
-    _setLoading(true);
+    _setLoadingSilent(true);
     _setError(null);
 
     try {
@@ -91,12 +93,13 @@ class HealthProfileService extends ChangeNotifier {
     } catch (e) {
       _setError('Failed to load patient profile: $e');
     } finally {
-      _setLoading(false);
+      _setLoadingSilent(false);
+      _notify();
     }
   }
 
   Future<void> loadProviderProfile() async {
-    _setLoading(true);
+    _setLoadingSilent(true);
     _setError(null);
 
     try {
@@ -151,12 +154,13 @@ class HealthProfileService extends ChangeNotifier {
     } catch (e) {
       _setError('Failed to load provider profile: $e');
     } finally {
-      _setLoading(false);
+      _setLoadingSilent(false);
+      _notify();
     }
   }
 
   Future<void> updatePatientProfile(Map<String, dynamic> updates) async {
-    _setLoading(true);
+    _setLoadingSilent(true);
     _setError(null);
 
     try {
@@ -174,7 +178,8 @@ class HealthProfileService extends ChangeNotifier {
     } catch (e) {
       _setError('Failed to update profile: $e');
     } finally {
-      _setLoading(false);
+      _setLoadingSilent(false);
+      _notify();
     }
   }
 
@@ -183,7 +188,7 @@ class HealthProfileService extends ChangeNotifier {
     required double value,
     required String unit,
   }) async {
-    _setLoading(true);
+    _setLoadingSilent(true);
     _setError(null);
 
     try {
@@ -204,7 +209,8 @@ class HealthProfileService extends ChangeNotifier {
     } catch (e) {
       _setError('Failed to add health metric: $e');
     } finally {
-      _setLoading(false);
+      _setLoadingSilent(false);
+      _notify();
     }
   }
 
@@ -217,6 +223,6 @@ class HealthProfileService extends ChangeNotifier {
     _upcomingAppointments = [];
     _patientsList = [];
     _error = null;
-    notifyListeners();
+    _notify();
   }
 }
