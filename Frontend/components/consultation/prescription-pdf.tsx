@@ -1,7 +1,7 @@
 "use client"
 
 import React from 'react'
-import { Document, Page, Text, View, StyleSheet, PDFDownloadLink } from '@react-pdf/renderer'
+import { Document, Page, Text, View, StyleSheet, PDFDownloadLink, Image } from '@react-pdf/renderer'
 import { Button } from '@/components/ui/button'
 import { FileText, Download } from 'lucide-react'
 import { format } from 'date-fns'
@@ -56,6 +56,7 @@ export interface PrescriptionData {
   // Additional Instructions
   followUpInstructions?: string
   nextAppointmentDate?: string
+  followUpRequired?: boolean
   diagnosticTests?: string[]
   dietaryAdvice?: string[]
   restrictions?: string[]
@@ -103,6 +104,12 @@ const styles = StyleSheet.create({
 
   doctorDetails: {
     flex: 1,
+  },
+
+  qrBox: {
+    width: 90,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   doctorName: {
@@ -391,7 +398,17 @@ const formatBodyAreas = (areas: string[], painIntensity: Record<string, number>,
 }
 
 // PDF Document Component
-const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => (
+const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => {
+  const qrPayload = {
+    a: data.appointmentId,
+    c: data.consultationId,
+    d: data.doctorName,
+    l: data.doctorLicense,
+    dt: data.consultationDate,
+  }
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(JSON.stringify(qrPayload))}`
+
+  return (
   <Document>
     <Page size="A4" style={styles.page}>
       {/* Header */}
@@ -411,6 +428,9 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => (
               Phone: {data.doctorPhone} | Email: {data.doctorEmail}
             </Text>
           </View>
+          <View style={styles.qrBox}>
+            <Image src={qrUrl} style={{ width: 80, height: 80 }} />
+          </View>
           <View>
             <Text style={styles.fieldLabel}>Date:</Text>
             <Text style={styles.fieldValue}>{format(new Date(data.consultationDate), 'dd/MM/yyyy')}</Text>
@@ -420,7 +440,7 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => (
         </View>
       </View>
 
-      <Text style={styles.prescriptionTitle}>MEDICAL PRESCRIPTION</Text>
+      <Text style={styles.prescriptionTitle}>CONSULTATION SUMMARY & PRESCRIPTION</Text>
 
       {/* Patient Information */}
       <View style={styles.patientSection}>
@@ -570,6 +590,13 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => (
             </View>
           )}
 
+          {typeof data.followUpRequired === 'boolean' && (
+            <View style={styles.mb5}>
+              <Text style={styles.fieldLabel}>Follow-up Required:</Text>
+              <Text style={styles.fieldValue}>{data.followUpRequired ? 'Yes' : 'No'}</Text>
+            </View>
+          )}
+
           {data.nextAppointmentDate && (
             <View style={styles.mb5}>
               <Text style={styles.fieldLabel}>Next Appointment:</Text>
@@ -644,7 +671,7 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => (
       </View>
     </Page>
   </Document>
-)
+)}
 
 // Component Props
 interface PrescriptionPrintButtonProps {
@@ -661,7 +688,7 @@ export const PrescriptionPrintButton: React.FC<PrescriptionPrintButtonProps> = (
   size = 'default',
   className = ''
 }) => {
-  const fileName = `prescription_${prescriptionData.patientName.replace(/\s+/g, '_')}_${format(new Date(prescriptionData.consultationDate), 'yyyy-MM-dd')}.pdf`
+  const fileName = `uthsorgo_consultation_${prescriptionData.patientName.replace(/\s+/g, '_')}_${format(new Date(prescriptionData.consultationDate), 'yyyy-MM-dd')}.pdf`
 
   return (
     <PDFDownloadLink

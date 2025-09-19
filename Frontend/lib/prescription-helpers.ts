@@ -156,6 +156,7 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
     // Additional Instructions
     followUpInstructions: consultation.followUpInstructions,
     nextAppointmentDate: consultation.nextAppointmentRecommended,
+    followUpRequired: (consultation as any).followUpRequired ?? (consultation as any).follow_up_required,
 
     // Parse dietary advice and restrictions from plan or notes
     dietaryAdvice: consultation.plan?.includes('diet')
