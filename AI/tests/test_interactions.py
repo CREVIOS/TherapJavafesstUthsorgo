@@ -6,6 +6,15 @@ import httpx
 from tools.interactions import RxNavInteractions
 
 
+def mock_httpx_response(json_data, status_code=200):
+    """Helper function to create properly mocked httpx response"""
+    mock_response = MagicMock()
+    mock_response.json.return_value = json_data
+    mock_response.status_code = status_code
+    mock_response.raise_for_status.return_value = None
+    return mock_response
+
+
 class TestRxNavInteractions:
     """Test RxNav drug interactions API wrapper"""
 
@@ -23,15 +32,13 @@ class TestRxNavInteractions:
         }
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             result = await rxnav.name_to_rxcui("aspirin")
 
             assert result == "12345"  # Should return first RXCUI
-            mock_get.assert_called_once()
+            mock_client.return_value.__aenter__.return_value.get.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_name_to_rxcui_success_string(self, rxnav):
@@ -43,10 +50,8 @@ class TestRxNavInteractions:
         }
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             result = await rxnav.name_to_rxcui("aspirin")
 
@@ -62,10 +67,8 @@ class TestRxNavInteractions:
         }
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             result = await rxnav.name_to_rxcui("nonexistent")
 
@@ -77,10 +80,8 @@ class TestRxNavInteractions:
         mock_response = {"idGroup": {}}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             result = await rxnav.name_to_rxcui("test")
 
@@ -92,10 +93,8 @@ class TestRxNavInteractions:
         mock_response = {"invalid": "structure"}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             result = await rxnav.name_to_rxcui("test")
 
@@ -107,15 +106,13 @@ class TestRxNavInteractions:
         mock_response = {"idGroup": {"rxnormId": ["12345"]}}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             await rxnav.name_to_rxcui("test drug")
 
-            mock_get.assert_called_once()
-            call_args = mock_get.call_args
+            mock_client.return_value.__aenter__.return_value.get.assert_called_once()
+            call_args = mock_client.return_value.__aenter__.return_value.get.call_args
             assert "rxcui.json" in call_args[0][0]  # URL
             assert call_args[1]["params"]["name"] == "test drug"
             assert call_args[1]["timeout"] == 30
@@ -145,15 +142,13 @@ class TestRxNavInteractions:
         }
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             result = await rxnav.interactions_for_rxcuis(["12345", "67890"])
 
             assert result == mock_response
-            mock_get.assert_called_once()
+            mock_client.return_value.__aenter__.return_value.get.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_interactions_for_rxcuis_params(self, rxnav):
@@ -161,14 +156,12 @@ class TestRxNavInteractions:
         mock_response = {"fullInteractionTypeGroup": []}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.return_value = mock_response
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_response_obj = mock_httpx_response(mock_response)
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             await rxnav.interactions_for_rxcuis(["12345", "67890", "99999"])
 
-            call_args = mock_get.call_args
+            call_args = mock_client.return_value.__aenter__.return_value.get.call_args
             assert "interaction/list.json" in call_args[0][0]
             assert call_args[1]["params"]["rxcuis"] == "12345,67890,99999"
 
@@ -200,15 +193,16 @@ class TestRxNavInteractions:
         }
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.side_effect = rxcui_responses + [interactions_response]
+            mock_responses = []
+            for response_data in rxcui_responses + [interactions_response]:
+                mock_responses.append(mock_httpx_response(response_data))
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=mock_responses)
 
             result = await rxnav.interactions_for_names(["aspirin", "warfarin"])
 
             assert result == interactions_response
-            assert mock_get.call_count == 3  # 2 RXCUI calls + 1 interactions call
+            assert mock_client.return_value.__aenter__.return_value.get.call_count == 3  # 2 RXCUI calls + 1 interactions call
 
     @pytest.mark.asyncio
     async def test_interactions_for_names_no_rxcuis_found(self, rxnav):
@@ -220,15 +214,16 @@ class TestRxNavInteractions:
         ]
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.side_effect = rxcui_responses
+            mock_responses = []
+            for response_data in rxcui_responses:
+                mock_responses.append(mock_httpx_response(response_data))
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=mock_responses)
 
             result = await rxnav.interactions_for_names(["unknown1", "unknown2"])
 
             assert result == {"fullInteractionTypeGroup": []}
-            assert mock_get.call_count == 2  # Only RXCUI calls, no interactions call
+            assert mock_client.return_value.__aenter__.return_value.get.call_count == 2  # Only RXCUI calls, no interactions call
 
     @pytest.mark.asyncio
     async def test_interactions_for_names_partial_rxcuis(self, rxnav):
@@ -241,16 +236,17 @@ class TestRxNavInteractions:
         interactions_response = {"fullInteractionTypeGroup": []}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.side_effect = rxcui_responses + [interactions_response]
+            mock_responses = []
+            for response_data in rxcui_responses + [interactions_response]:
+                mock_responses.append(mock_httpx_response(response_data))
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=mock_responses)
 
             result = await rxnav.interactions_for_names(["aspirin", "unknown"])
 
             assert result == interactions_response
             # Should still call interactions with the one RXCUI found
-            interactions_call = mock_get.call_args_list[-1]
+            interactions_call = mock_client.return_value.__aenter__.return_value.get.call_args_list[-1]
             assert interactions_call[1]["params"]["rxcuis"] == "12345"
 
     @pytest.mark.asyncio
@@ -422,10 +418,7 @@ class TestRxNavInteractions:
     async def test_http_timeout_handling(self, rxnav):
         """Test HTTP timeout handling"""
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.side_effect = httpx.TimeoutException("Request timed out")
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=httpx.TimeoutException("Request timed out"))
 
             with pytest.raises(httpx.TimeoutException):
                 await rxnav.name_to_rxcui("test")
@@ -434,12 +427,9 @@ class TestRxNavInteractions:
     async def test_http_error_handling(self, rxnav):
         """Test HTTP error handling"""
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.side_effect = httpx.HTTPStatusError(
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=httpx.HTTPStatusError(
                 "500 Server Error", request=MagicMock(), response=MagicMock()
-            )
-
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            ))
 
             with pytest.raises(httpx.HTTPStatusError):
                 await rxnav.name_to_rxcui("test")
@@ -485,10 +475,11 @@ class TestIntegrationScenarios:
         }
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.side_effect = rxcui_responses + [interactions_response]
+            mock_responses = []
+            for response_data in rxcui_responses + [interactions_response]:
+                mock_responses.append(mock_httpx_response(response_data))
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=mock_responses)
 
             # Test the full workflow
             result = await rxnav.interactions_for_names(["aspirin", "warfarin"])
@@ -516,10 +507,11 @@ class TestIntegrationScenarios:
         interactions_response = {"fullInteractionTypeGroup": []}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.side_effect = rxcui_responses + [interactions_response]
+            mock_responses = []
+            for response_data in rxcui_responses + [interactions_response]:
+                mock_responses.append(mock_httpx_response(response_data))
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=mock_responses)
 
             result = await rxnav.interactions_for_names(["drug1", "drug2"])
             normalized = rxnav.normalize(result)
@@ -541,10 +533,11 @@ class TestIntegrationScenarios:
         interactions_response = {"fullInteractionTypeGroup": []}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.json.side_effect = rxcui_responses + [interactions_response]
+            mock_responses = []
+            for response_data in rxcui_responses + [interactions_response]:
+                mock_responses.append(mock_httpx_response(response_data))
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(side_effect=mock_responses)
 
             result = await rxnav.interactions_for_names(["found1", "notfound", "found2"])
 
@@ -552,7 +545,7 @@ class TestIntegrationScenarios:
             assert result == interactions_response
 
             # Check that interactions call was made with found RXCUIs only
-            interactions_call = mock_get.call_args_list[-1]
+            interactions_call = mock_client.return_value.__aenter__.return_value.get.call_args_list[-1]
             assert interactions_call[1]["params"]["rxcuis"] == "123,789"
 
 
