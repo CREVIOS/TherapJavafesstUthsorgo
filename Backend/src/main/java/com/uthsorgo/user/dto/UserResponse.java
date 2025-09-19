@@ -1,6 +1,8 @@
 package com.uthsorgo.user.dto;
 
 import com.uthsorgo.user.enums.UserRole;
+import com.uthsorgo.user.enums.Gender;
+import com.uthsorgo.user.enums.BloodType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -8,6 +10,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -15,6 +19,7 @@ import java.util.UUID;
  * 
  * This DTO contains user information that is safe to expose in API responses.
  * Sensitive information like passwords are excluded.
+ * Includes fields from specialized user types (Provider, Patient, Admin).
  * 
  * @author Uthsorgo Team
  */
@@ -45,5 +50,78 @@ public class UserResponse {
 
     @Schema(description = "When the user account was created", example = "2023-12-01T10:30:00Z")
     private Instant createdAt;
+
+    @Schema(description = "Profile picture URL", example = "https://example.com/profile.jpg")
+    private String profileUrl;
+
+    // Provider-specific fields
+    @Schema(description = "Medical specialization (for providers)", example = "Cardiology")
+    private String specialization;
+
+    @Schema(description = "License number (for providers)", example = "MD123456")
+    private String licenseNumber;
+
+    @Schema(description = "Location/Clinic (for providers)", example = "City Hospital")
+    private String location;
+
+    @Schema(description = "Years of experience (for providers)", example = "5")
+    private Integer experienceYears;
+
+    @Schema(description = "Whether provider is verified (for providers)", example = "true")
+    private Boolean isVerified;
+
+    @Schema(description = "Provider bio (for providers)", example = "Experienced cardiologist...")
+    private String bio;
+
+    // Patient-specific fields
+    @Schema(description = "Date of birth (for patients)", example = "1990-01-01")
+    private LocalDate dateOfBirth;
+
+    @Schema(description = "Gender (for patients)", example = "MALE")
+    private Gender gender;
+
+    @Schema(description = "Blood type (for patients)", example = "A_POSITIVE")
+    private BloodType bloodType;
+
+    @Schema(description = "List of allergies (for patients)", example = "[\"Penicillin\", \"Shellfish\"]")
+    private List<String> allergies;
+
+    @Schema(description = "Emergency contact info (for patients)", example = "{\"name\": \"Jane Doe\", \"phone\": \"+1234567890\"}")
+    private String emergencyContact;
+
+    @Schema(description = "Medical history (for patients)", example = "{\"conditions\": [\"Diabetes\"]}")
+    private String medicalHistory;
+
+    @Schema(description = "Height in cm (for patients)", example = "175")
+    private Integer height;
+
+    @Schema(description = "Weight in kg (for patients)", example = "70")
+    private Integer weight;
+
+    @Schema(description = "Occupation (for patients)", example = "Software Engineer")
+    private String occupation;
+
+    @Schema(description = "Marital status (for patients)", example = "Married")
+    private String maritalStatus;
+
+    @Schema(description = "Address (for patients)", example = "123 Main St, City, State")
+    private String address;
+
+    // Admin-specific fields
+    @Schema(description = "Access level (for admins)", example = "SUPER")
+    private String accessLevel;
+
+    @Schema(description = "Department (for admins)", example = "IT")
+    private String department;
+
+    @Schema(description = "Permissions (for admins)", example = "{\"canDeleteUsers\": true}")
+    private String permissions;
+
+    // Notification preferences
+    @Schema(description = "Push notifications enabled", example = "true")
+    private Boolean pushNotificationsEnabled;
+
+    @Schema(description = "Email notifications enabled", example = "true")
+    private Boolean emailNotificationsEnabled;
 
 }

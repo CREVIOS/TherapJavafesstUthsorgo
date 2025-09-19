@@ -79,6 +79,14 @@ export function TimePicker({
     label: string
     max?: number
   }) => {
+    const [inputValue, setInputValue] = React.useState(value.toString().padStart(2, '0'))
+    const [isEditing, setIsEditing] = React.useState(false)
+
+    // Update input value when prop value changes
+    React.useEffect(() => {
+      setInputValue(value.toString().padStart(2, '0'))
+    }, [value])
+
     const increment = () => {
       const newValue = value >= max ? 0 : value + 1
       onChange(newValue)
@@ -87,6 +95,40 @@ export function TimePicker({
     const decrement = () => {
       const newValue = value <= 0 ? max : value - 1
       onChange(newValue)
+    }
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const input = e.target.value
+      // Only allow digits and limit to 2 characters
+      const digitsOnly = input.replace(/\D/g, '').slice(0, 2)
+      setInputValue(digitsOnly)
+    }
+
+    const handleInputBlur = () => {
+      setIsEditing(false)
+      const numValue = parseInt(inputValue, 10)
+      
+      // Validate range and set to 00 if invalid
+      if (isNaN(numValue) || numValue < 0 || numValue > max) {
+        // Reset to 00 for invalid values
+        onChange(0)
+      } else {
+        onChange(numValue)
+      }
+    }
+
+    const handleInputFocus = () => {
+      setIsEditing(true)
+    }
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        handleInputBlur()
+      }
+      if (e.key === 'Escape') {
+        setInputValue(value.toString().padStart(2, '0'))
+        setIsEditing(false)
+      }
     }
 
     return (
@@ -105,11 +147,33 @@ export function TimePicker({
           <ChevronUp className="h-4 w-4" />
         </Button>
         
-        {/* Center display box */}
-        <div className="w-16 h-12 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg flex items-center justify-center">
-          <div className="text-lg font-bold text-blue-600">
-            {value.toString().padStart(2, '0')}
-          </div>
+        {/* Center display box with input */}
+        <div className={`w-16 h-12 rounded-lg flex items-center justify-center relative transition-colors ${
+          isEditing 
+            ? 'bg-white border-2 border-blue-400 shadow-md' 
+            : 'bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 hover:border-blue-300'
+        }`}>
+          {isEditing ? (
+            <input
+              type="text"
+              value={inputValue}
+              onChange={handleInputChange}
+              onBlur={handleInputBlur}
+              onFocus={handleInputFocus}
+              onKeyDown={handleKeyDown}
+              className="w-full h-full text-center text-lg font-bold text-blue-600 bg-transparent border-none outline-none"
+              maxLength={2}
+              autoFocus
+              placeholder="00"
+            />
+          ) : (
+            <div 
+              className="text-lg font-bold text-blue-600 cursor-pointer w-full h-full flex items-center justify-center hover:text-blue-700 transition-colors"
+              onClick={() => setIsEditing(true)}
+            >
+              {value.toString().padStart(2, '0')}
+            </div>
+          )}
         </div>
         
         {/* Down button */}

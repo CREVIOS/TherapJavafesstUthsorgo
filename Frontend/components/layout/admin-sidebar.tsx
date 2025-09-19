@@ -11,12 +11,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   LayoutDashboard,
-  BarChart3,
   Users,
-  Building2,
-  BriefcaseMedical,
   Settings,
-  ShieldAlert,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -27,14 +23,20 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { Badge } from "@/components/ui/badge"
 
 const adminNavigation = [
-  { name: "Reports", href: "/admin/reports", icon: BarChart3, badge: "New" },
+  { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { name: "Users", href: "/admin/users", icon: Users },
-  { name: "Departments", href: "/admin/departments", icon: Building2 },
-  { name: "Audit Logs", href: "/admin/audit-logs", icon: ShieldAlert },
-  { name: "Settings", href: "/admin/settings", icon: Settings },
+  { name: "System", href: "/admin/system", icon: Settings },
 ]
 
-export function AdminSidebar({ isOpen = true, onClose }: { isOpen?: boolean; onClose?: () => void }) {
+export function AdminSidebar({ 
+  isOpen = true, 
+  onClose, 
+  onCollapseChange 
+}: { 
+  isOpen?: boolean; 
+  onClose?: () => void;
+  onCollapseChange?: (collapsed: boolean) => void;
+}) {
   const [collapsed, setCollapsed] = useState(false)
   const pathname = usePathname()
   const { state, logout } = useAuth()
@@ -46,6 +48,11 @@ export function AdminSidebar({ isOpen = true, onClose }: { isOpen?: boolean; onC
       setCollapsed(true)
     }
   }, [isMobile])
+
+  // Notify parent of collapse state changes
+  useEffect(() => {
+    onCollapseChange?.(collapsed)
+  }, [collapsed, onCollapseChange])
 
   if (!state.user || state.user.role !== "admin") {
     return null

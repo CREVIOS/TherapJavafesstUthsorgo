@@ -67,13 +67,23 @@ export function TimeSlotSelector({
 
   if (!selectedDate) {
     return (
-      <div className="text-center py-8">
-        <Clock className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-        <h3 className="text-lg font-medium text-gray-700 mb-2">Select a Date First</h3>
-        <p className="text-gray-500">
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.5 }}
+        className="text-center py-12 bg-gradient-to-br from-white to-blue-50/30 rounded-xl border border-blue-100/30 shadow-inner"
+      >
+        <motion.div
+          animate={{ rotate: [0, -10, 10, -10, 10, 0] }}
+          transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
+        >
+          <Clock className="h-16 w-16 text-blue-300 mx-auto mb-6 drop-shadow-md" />
+        </motion.div>
+        <h3 className="text-xl font-semibold text-gray-800 mb-3">Select a Date First</h3>
+        <p className="text-gray-600 max-w-sm mx-auto">
           Please choose an appointment date to view available time slots
         </p>
-      </div>
+      </motion.div>
     )
   }
 
@@ -89,7 +99,7 @@ export function TimeSlotSelector({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
           {Array.from({ length: 8 }).map((_, index) => (
-            <Skeleton key={index} className="h-20 w-full rounded-xl" />
+            <Skeleton key={index} className="h-24 w-full rounded-2xl animate-pulse" />
           ))}
         </div>
       </div>
@@ -114,7 +124,7 @@ export function TimeSlotSelector({
             Retry
           </Button>
         </div>
-        <Alert className="border-red-200 bg-red-50 rounded-xl">
+        <Alert className="border-red-200 bg-red-50/80 backdrop-blur-sm rounded-xl shadow-md">
           <AlertCircle className="h-4 w-4 text-red-600" />
           <AlertDescription className="text-red-700">
             {error}
@@ -123,6 +133,15 @@ export function TimeSlotSelector({
       </div>
     )
   }
+
+  // Filter out any malformed/dummy slots without a valid start time
+  const cleanedSlots = timeSlots.filter((s) => {
+    const start = (s as any).start_time || (s as any).startTime || (s as any).slot_time
+    if (!start || typeof start !== 'string') return false
+    // Drop obvious dummy midnight placeholders
+    if (start === '00:00' || start === '00:00:00') return false
+    return /^\d{2}:\d{2}(:\d{2})?$/.test(start)
+  })
 
   if (timeSlots.length === 0) {
     return (
@@ -142,53 +161,64 @@ export function TimeSlotSelector({
             Refresh
           </Button>
         </div>
-        <div className="text-center py-12 border border-dashed border-gray-200 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100/50">
-          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Clock className="h-8 w-8 text-gray-400" />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-700 mb-2">No Available Slots</h3>
+        <motion.div 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5 }}
+          className="text-center py-16 border border-dashed border-gray-200/80 rounded-2xl bg-gradient-to-br from-gray-50/60 to-gray-100/30 backdrop-blur-sm shadow-inner"
+        >
+          <motion.div 
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 2, repeat: Infinity, repeatDelay: 1 }}
+            className="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg"
+          >
+            <Clock className="h-10 w-10 text-gray-400" />
+          </motion.div>
+          <h3 className="text-xl font-semibold text-gray-700 mb-3">No Available Slots</h3>
           <p className="text-gray-500 max-w-md mx-auto">
             No time slots are available for the selected date. Please try another date or contact the clinic directly.
           </p>
-        </div>
+        </motion.div>
       </div>
     )
   }
 
-  // Filter out any malformed/dummy slots without a valid start time
-  const cleanedSlots = timeSlots.filter((s) => {
-    const start = (s as any).start_time || (s as any).startTime || (s as any).slot_time
-    if (!start || typeof start !== 'string') return false
-    // Drop obvious dummy midnight placeholders
-    if (start === '00:00' || start === '00:00:00') return false
-    return /^\d{2}:\d{2}(:\d{2})?$/.test(start)
-  })
-
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="flex items-center justify-between"
+      >
         <div className="space-y-1">
-          <h3 className="text-xl font-semibold text-gray-800">Available Time Slots</h3>
-          <p className="text-sm text-gray-500">Choose your preferred appointment time</p>
+          <h3 className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-blue-800 to-blue-600">Available Time Slots</h3>
+          <p className="text-sm text-gray-600">Choose your preferred appointment time</p>
         </div>
         <div className="flex items-center gap-3">
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 px-3 py-1.5 text-sm font-medium">
-            <div className="w-2 h-2 bg-emerald-500 rounded-full mr-2 animate-pulse"></div>
-            {cleanedSlots.length} slot{cleanedSlots.length !== 1 ? 's' : ''} available
+          <Badge variant="outline" className="bg-emerald-50/90 text-emerald-700 border-emerald-200/80 px-3.5 py-2 text-sm font-medium shadow-sm backdrop-blur-sm">
+            <div className="flex items-center">
+              <div className="w-2.5 h-2.5 bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full mr-2.5 animate-pulse shadow-inner"></div>
+              {cleanedSlots.length} slot{cleanedSlots.length !== 1 ? 's' : ''} available
+            </div>
           </Badge>
           <Button
             variant="outline"
             size="sm"
             onClick={refetch}
-            className="h-9 px-4 border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all duration-200"
+            className="h-9 px-4 border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all duration-300 shadow-sm hover:shadow rounded-lg"
           >
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
         </div>
-      </div>
+      </motion.div>
 
-      <div className="flex flex-wrap gap-4">
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.4 }}
+        className="flex flex-wrap gap-4">
         {cleanedSlots.map((slot, index) => {
           const start = (slot as any).start_time || slot.startTime || (slot as any).slot_time || "00:00:00"
           const end = (slot as any).end_time || (slot as any).endTime
@@ -213,10 +243,10 @@ export function TimeSlotSelector({
               <Button
                 variant="outline"
                 className={cn(
-                  "h-auto p-4 w-32 flex flex-col items-center justify-center gap-2 transition-all duration-300 group relative overflow-hidden",
+                  "h-auto p-4 w-32 flex flex-col items-center justify-center gap-3 transition-all duration-300 group relative overflow-hidden rounded-xl backdrop-blur-sm",
                   isSelected
-                    ? "bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-lg shadow-blue-500/25 border-blue-500"
-                    : "border-gray-200 hover:border-blue-300 hover:bg-gradient-to-br hover:from-blue-50 hover:to-blue-100 hover:text-blue-700 hover:shadow-md hover:shadow-blue-500/10"
+                    ? "bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-xl shadow-blue-500/25 border-blue-500 scale-105"
+                    : "border-gray-200/80 hover:border-blue-300/80 hover:bg-gradient-to-br hover:from-blue-50/80 hover:to-blue-100/80 hover:text-blue-700 hover:shadow-lg hover:shadow-blue-500/10 bg-white/70"
                 )}
                 onClick={() => onTimeSlotSelect(start)}
               >
@@ -243,10 +273,10 @@ export function TimeSlotSelector({
                 <Badge
                   variant="outline"
                   className={cn(
-                    "text-xs px-3 py-1 font-medium transition-all duration-200",
+                    "text-xs px-3 py-1.5 font-medium transition-all duration-300 shadow-sm",
                     isSelected
-                      ? "bg-white/20 text-white border-white/30 backdrop-blur-sm"
-                      : "bg-gray-100 text-gray-600 border-gray-200 group-hover:bg-blue-100 group-hover:text-blue-600 group-hover:border-blue-200"
+                      ? "bg-white/30 text-white border-white/40 backdrop-blur-sm ring-2 ring-white/10"
+                      : "bg-gray-100/80 text-gray-600 border-gray-200/80 group-hover:bg-blue-100/90 group-hover:text-blue-600 group-hover:border-blue-200/90 backdrop-blur-sm"
                   )}
                 >
                   {duration} min
@@ -255,34 +285,7 @@ export function TimeSlotSelector({
             </motion.div>
           )
         })}
-      </div>
-
-      {/* {selectedTimeSlot && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 shadow-sm"
-        >
-          <div className="flex items-center gap-2 mb-2">
-            <div className="p-1 bg-blue-100 rounded-full">
-              <CheckCircle className="h-5 w-5 text-blue-600" />
-            </div>
-            <h4 className="font-semibold text-blue-900">Selected Time Slot</h4>
-          </div>
-          <div className="space-y-2 space-x-4 text-sm text-blue-800">
-            <div className="flex items-center gap-3">
-              <Clock className="h-4 w-4" />
-              <span><strong>Time:</strong> {formatTimeSlot(selectedTimeSlot)} - {getSlotEndTime(selectedTimeSlot)}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-blue-200 rounded-full flex items-center justify-center">
-                <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-              </div>
-              <span><strong>Duration:</strong> {slotDuration} minutes</span>
-            </div>
-          </div>
-        </motion.div>
-      )} */}
+      </motion.div>
     </div>
   )
 }

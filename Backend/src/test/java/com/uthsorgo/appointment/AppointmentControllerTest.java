@@ -120,6 +120,7 @@ class AppointmentControllerTest {
                                 ConsultationType.VIDEO,
                                 null,
                                 "Follow up",
+                                null,
                                 null);
 
                 mockMvc.perform(post("/appointments")

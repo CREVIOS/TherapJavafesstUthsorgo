@@ -48,6 +48,14 @@ public class MedicationReminder {
     @Builder.Default
     private Boolean reminderActive = true;
 
+    @Column(name = "medication_active")
+    @Builder.Default
+    private Boolean medicationActive = true;
+
+    @Column(name = "days_of_week", columnDefinition = "integer[]")
+    @Builder.Default
+    private Integer[] daysOfWeek = {1, 2, 3, 4, 5, 6, 7}; // Default to all days
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

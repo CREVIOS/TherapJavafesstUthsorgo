@@ -42,4 +42,19 @@ public interface EmergencyAlertRepository extends JpaRepository<EmergencyAlert, 
 
        // Prefer parameterized count to avoid enum literal typing issues on PostgreSQL
        long countByUrgencyLevelAndResolvedAtIsNull(UrgencyLevel urgencyLevel);
+
+       /**
+        * Count emergency alerts by resolved status.
+        */
+       long countByResolvedAtIsNull();
+
+       /**
+        * Count emergency alerts created between dates.
+        */
+       long countByCreatedAtBetween(Instant startDate, Instant endDate);
+
+       /**
+        * Count emergency alerts resolved between dates.
+        */
+       long countByResolvedAtBetween(Instant startDate, Instant endDate);
 }

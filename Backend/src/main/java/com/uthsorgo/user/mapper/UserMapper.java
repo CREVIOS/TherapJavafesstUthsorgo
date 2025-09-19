@@ -1,10 +1,14 @@
 package com.uthsorgo.user.mapper;
 
 import com.uthsorgo.user.User;
+import com.uthsorgo.user.ProviderUser;
+import com.uthsorgo.user.PatientUser;
+import com.uthsorgo.user.AdminUser;
 import com.uthsorgo.user.dto.UserCreateRequest;
 import com.uthsorgo.user.dto.UserResponse;
 import com.uthsorgo.user.dto.UserUpdateRequest;
 import org.mapstruct.*;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 
@@ -13,6 +17,7 @@ import java.util.List;
  * 
  * This mapper handles the conversion between User entities and their
  * corresponding Data Transfer Objects (DTOs) for API requests and responses.
+ * Includes support for specialized user types (Provider, Patient, Admin).
  * 
  * @author Uthsorgo Team
  */
@@ -21,7 +26,30 @@ public interface UserMapper {
 
     /**
      * Convert User entity to UserResponse DTO.
+     * This method handles the base User fields and delegates to specialized methods
+     * for user-specific fields.
      */
+    @Mapping(target = "specialization", ignore = true)
+    @Mapping(target = "licenseNumber", ignore = true)
+    @Mapping(target = "location", ignore = true)
+    @Mapping(target = "experienceYears", ignore = true)
+    @Mapping(target = "isVerified", ignore = true)
+    @Mapping(target = "bio", ignore = true)
+    @Mapping(target = "dateOfBirth", ignore = true)
+    @Mapping(target = "gender", ignore = true)
+    @Mapping(target = "bloodType", ignore = true)
+    @Mapping(target = "allergies", ignore = true)
+    @Mapping(target = "emergencyContact", ignore = true)
+    @Mapping(target = "medicalHistory", ignore = true)
+    @Mapping(target = "height", ignore = true)
+    @Mapping(target = "weight", ignore = true)
+    @Mapping(target = "occupation", ignore = true)
+    @Mapping(target = "maritalStatus", ignore = true)
+    @Mapping(target = "address", ignore = true)
+    @Mapping(target = "accessLevel", ignore = true)
+    @Mapping(target = "department", ignore = true)
+    @Mapping(target = "permissions", ignore = true)
+    @Mapping(target = "profileUrl", ignore = true)
     UserResponse toResponse(User user);
 
     /**
@@ -58,3 +86,4 @@ public interface UserMapper {
      */
     UserUpdateRequest toUpdateRequest(User user);
 }
+

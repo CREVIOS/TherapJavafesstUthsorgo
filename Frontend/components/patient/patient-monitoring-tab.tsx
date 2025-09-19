@@ -54,8 +54,9 @@ export function PatientMonitoringTab({ monitoringSchedule }: PatientMonitoringTa
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {monitoringSchedule.parameters.map((p: any, i: number) => (
+          <ScrollArea className="max-h-[400px] w-full pr-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {monitoringSchedule.parameters.map((p: any, i: number) => (
               <motion.div 
                 key={i}
                 initial={{ opacity: 0, scale: 0.9, y: 20 }}
@@ -75,8 +76,9 @@ export function PatientMonitoringTab({ monitoringSchedule }: PatientMonitoringTa
                   </div>
                 </div>
               </motion.div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </ScrollArea>
         </CardContent>
       </Card>
 

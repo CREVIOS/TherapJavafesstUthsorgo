@@ -245,42 +245,44 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="flex w-[100vw] sm:w-full max-w-none sm:max-w-5xl h-[100dvh] sm:h-[90vh] p-0 rounded-none sm:rounded-3xl overflow-hidden border-0 shadow-2xl bg-white">
+      <DialogContent className="flex w-[100vw] sm:w-full max-w-none sm:max-w-5xl h-[100dvh] sm:h-[90vh] p-0 rounded-none sm:rounded-3xl overflow-hidden border-0 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.25)] bg-white animate-in fade-in-0 zoom-in-95 duration-300">
         {/* Animated gradient header */}
-        <div className="h-1 bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-600 animate-gradient-x flex-shrink-0" />
+        <div className="h-1.5 bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-600 animate-gradient-x flex-shrink-0 animate-pulse" />
         
-        <ScrollArea className="flex-1">
-        <div className="bg-gradient-to-br from-white via-blue-50/30 to-indigo-50/20 pb-24 sm:pb-10">
+        <ScrollArea className="flex-1 overflow-x-hidden">
+        <div className="bg-gradient-to-br from-white via-blue-50/30 to-indigo-50/20 pb-24 sm:pb-10 transition-all duration-500">
           {/* Enhanced Header with smooth animations */}
           <div className="px-4 sm:px-6 pt-4 pb-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-4 group">
               <div className="relative">
-                <Avatar className="h-10 w-10 sm:h-12 sm:w-12 ring-2 ring-white shadow-lg group-hover:scale-105 transition-transform duration-300">
+                <Avatar className="h-10 w-10 sm:h-12 sm:w-12 ring-4 ring-white shadow-xl group-hover:scale-110 transition-all duration-300 drop-shadow-lg">
                 <AvatarImage src={provider.avatar || "/placeholder.svg"} />
-                  <AvatarFallback className="text-sm font-semibold bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
+                  <AvatarFallback className="text-sm font-semibold bg-gradient-to-br from-blue-500 to-indigo-600 text-white animate-gradient-x">
                     {provider.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
                   </AvatarFallback>
               </Avatar>
-                <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white flex items-center justify-center">
-                  <div className="w-1.5 h-1.5 bg-white rounded-full" />
+                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-green-500 rounded-full border-2 border-white flex items-center justify-center animate-pulse shadow-md">
+                  <div className="w-2 h-2 bg-white rounded-full" />
                 </div>
               </div>
-              <div className="space-y-0.5">
-                <DialogTitle className="text-lg sm:text-xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors duration-300">
+              <div className="space-y-1">
+                <DialogTitle className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-gray-900 to-blue-800 group-hover:from-blue-600 group-hover:to-indigo-700 transition-all duration-300">
                   {provider.name}
                 </DialogTitle>
-                <DialogDescription className="text-sm sm:text-base text-blue-600 font-medium">
+                <DialogDescription className="text-sm sm:text-base text-blue-600 font-medium transform origin-left group-hover:scale-105 transition-all duration-300">
                   {provider.specialty || 'General Medicine'}
                 </DialogDescription>
                 {provider.email && (
-                  <div className="text-sm text-gray-600 flex items-center gap-1">
-                    <span className="w-1 h-1 bg-gray-400 rounded-full" />
+                  <div className="text-sm text-gray-600 flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity">
+                    <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-ping absolute inline-flex"></span>
+                    <span className="w-1.5 h-1.5 bg-blue-400 rounded-full relative inline-flex"></span>
                     {provider.email}
                   </div>
                 )}
                 {provider.location && (
-                  <div className="text-sm text-gray-600 flex items-center gap-1">
-                    <span className="w-1 h-1 bg-gray-400 rounded-full" />
+                  <div className="text-sm text-gray-600 flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity">
+                    <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-ping absolute inline-flex"></span>
+                    <span className="w-1.5 h-1.5 bg-green-400 rounded-full relative inline-flex"></span>
                     {provider.location}
                   </div>
                 )}
@@ -288,48 +290,49 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
             </div>
             <Badge 
               variant="outline" 
-              className={`capitalize px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-300 ${
+              className={`capitalize px-4 py-2 text-sm font-semibold shadow-md transition-all duration-300 transform hover:scale-105 ${
                 isCompleted 
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100" 
-                  : "bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100"
+                  ? "bg-gradient-to-r from-emerald-50 to-emerald-100 text-emerald-700 border-emerald-300 hover:from-emerald-100 hover:to-emerald-200" 
+                  : "bg-gradient-to-r from-blue-50 to-blue-100 text-blue-700 border-blue-300 hover:from-blue-100 hover:to-blue-200"
               }`}
             >
+              <span className={`inline-block mr-1.5 w-2 h-2 rounded-full ${isCompleted ? 'bg-emerald-500' : 'bg-blue-500'} ${isCompleted ? '' : 'animate-pulse'}`}></span>
               {isCompleted ? 'Completed' : 'In Progress'}
             </Badge>
           </div>
           
-          <Separator className="mx-4 sm:mx-6 bg-gradient-to-r from-transparent via-gray-200 to-transparent flex-shrink-0" />
+          <Separator className="mx-4 sm:mx-6 h-[1px] bg-gradient-to-r from-transparent via-gray-300 to-transparent flex-shrink-0 animate-in fade-in duration-700" />
 
           {/* Enhanced Tabs with smooth transitions */}
           <div className="px-4 sm:px-6 pt-3 sm:pt-4 flex-shrink-0">
             <Tabs defaultValue="overview" className="w-full h-full flex flex-col">
-              <TabsList className="grid grid-cols-1 sm:grid-cols-4 w-full h-auto bg-gray-100/50 p-1 rounded-xl gap-1">
+              <TabsList className="grid grid-cols-1 sm:grid-cols-4 w-full h-auto bg-gradient-to-r from-gray-50 to-gray-100/70 p-1.5 rounded-xl gap-1.5 shadow-inner animate-in fade-in-50 duration-700">
                 <TabsTrigger 
                   value="overview" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-300 rounded-lg text-sm py-2"
+                  className="data-[state=active]:bg-white data-[state=active]:shadow-md data-[state=active]:scale-[1.02] transition-all duration-300 rounded-lg text-sm py-2.5 hover:bg-white/80 hover:text-blue-700 hover:scale-[1.01] data-[state=active]:text-blue-700 data-[state=active]:font-medium"
                 >
-                  <Stethoscope className="w-4 h-4 mr-2" />
+                  <Stethoscope className="w-4 h-4 mr-2 transition-transform group-hover:scale-110" />
                   Overview
                 </TabsTrigger>
                 <TabsTrigger 
                   value="notes" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-300 rounded-lg text-sm py-2"
+                  className="data-[state=active]:bg-white data-[state=active]:shadow-md data-[state=active]:scale-[1.02] transition-all duration-300 rounded-lg text-sm py-2.5 hover:bg-white/80 hover:text-indigo-700 hover:scale-[1.01] data-[state=active]:text-indigo-700 data-[state=active]:font-medium"
                 >
-                  <FileText className="w-4 h-4 mr-2" />
+                  <FileText className="w-4 h-4 mr-2 transition-transform group-hover:scale-110" />
                   Notes
                 </TabsTrigger>
                 <TabsTrigger 
                   value="reports" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-300 rounded-lg text-sm py-2"
+                  className="data-[state=active]:bg-white data-[state=active]:shadow-md data-[state=active]:scale-[1.02] transition-all duration-300 rounded-lg text-sm py-2.5 hover:bg-white/80 hover:text-purple-700 hover:scale-[1.01] data-[state=active]:text-purple-700 data-[state=active]:font-medium"
                 >
-                  <TestTube className="w-4 h-4 mr-2" />
+                  <TestTube className="w-4 h-4 mr-2 transition-transform group-hover:scale-110" />
                   Reports & Tests
                 </TabsTrigger>
                 <TabsTrigger 
                   value="medicines" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-300 rounded-lg text-sm py-2"
+                  className="data-[state=active]:bg-white data-[state=active]:shadow-md data-[state=active]:scale-[1.02] transition-all duration-300 rounded-lg text-sm py-2.5 hover:bg-white/80 hover:text-green-700 hover:scale-[1.01] data-[state=active]:text-green-700 data-[state=active]:font-medium"
                 >
-                  <Pill className="w-4 h-4 mr-2" />
+                  <Pill className="w-4 h-4 mr-2 transition-transform group-hover:scale-110" />
                   Medicines
                 </TabsTrigger>
               </TabsList>
@@ -338,44 +341,44 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                 <TabsContent value="overview" className="px-2 space-y-4">
                   {/* Consultation Details Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <Card className="p-3 hover:shadow-md transition-shadow duration-300 border-l-4 border-l-blue-500">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-blue-100 rounded-lg">
-                          <Calendar className="w-4 h-4 text-blue-600" />
-                </div>
-                <div>
-                          <p className="text-xs text-gray-600 font-medium">Date</p>
-                          <p className="text-sm font-semibold text-gray-900">
+                    <Card className="p-4 hover:shadow-lg transition-all duration-300 border-l-4 border-l-blue-500 hover:-translate-y-1 rounded-xl bg-gradient-to-br from-white to-blue-50/30 group">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2.5 bg-blue-100 rounded-lg group-hover:bg-blue-200 transition-colors duration-300 shadow-sm">
+                          <Calendar className="w-4 h-4 text-blue-600 group-hover:text-blue-700 group-hover:scale-110 transition-all duration-300" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-blue-600 font-medium uppercase tracking-wider">Date</p>
+                          <p className="text-sm font-semibold text-gray-900 group-hover:text-blue-800 transition-colors">
                             {format(new Date(c.createdAt || c.consultationStart || Date.now()), "MMM dd, yyyy")}
                           </p>
                         </div>
-                </div>
+                      </div>
                     </Card>
 
-                    <Card className="p-3 hover:shadow-md transition-shadow duration-300 border-l-4 border-l-green-500">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-green-100 rounded-lg">
-                          <Clock className="w-4 h-4 text-green-600" />
-                </div>
-                <div>
-                          <p className="text-xs text-gray-600 font-medium">Duration</p>
-                          <p className="text-sm font-semibold text-gray-900">
+                    <Card className="p-4 hover:shadow-lg transition-all duration-300 border-l-4 border-l-green-500 hover:-translate-y-1 rounded-xl bg-gradient-to-br from-white to-green-50/30 group">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2.5 bg-green-100 rounded-lg group-hover:bg-green-200 transition-colors duration-300 shadow-sm">
+                          <Clock className="w-4 h-4 text-green-600 group-hover:text-green-700 group-hover:scale-110 transition-all duration-300" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-green-600 font-medium uppercase tracking-wider">Duration</p>
+                          <p className="text-sm font-semibold text-gray-900 group-hover:text-green-800 transition-colors">
                             {typeof c.durationMinutes === 'number' ? `${c.durationMinutes} min` : '-'}
                           </p>
-                </div>
-              </div>
+                        </div>
+                      </div>
                     </Card>
 
                     {/* Type removed from consultation records */}
 
-                    <Card className="p-3 hover:shadow-md transition-shadow duration-300 border-l-4 border-l-orange-500">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-orange-100 rounded-lg">
-                          <Stethoscope className="w-4 h-4 text-orange-600" />
+                    <Card className="p-4 hover:shadow-lg transition-all duration-300 border-l-4 border-l-orange-500 hover:-translate-y-1 rounded-xl bg-gradient-to-br from-white to-orange-50/30 group">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2.5 bg-orange-100 rounded-lg group-hover:bg-orange-200 transition-colors duration-300 shadow-sm">
+                          <Stethoscope className="w-4 h-4 text-orange-600 group-hover:text-orange-700 group-hover:scale-110 transition-all duration-300" />
                         </div>
                         <div>
-                          <p className="text-xs text-gray-600 font-medium">Follow-up</p>
-                          <p className="text-sm font-semibold text-gray-900">
+                          <p className="text-xs text-orange-600 font-medium uppercase tracking-wider">Follow-up</p>
+                          <p className="text-sm font-semibold text-gray-900 group-hover:text-orange-800 transition-colors">
                             {c.nextAppointmentRecommended 
                               ? format(new Date(c.nextAppointmentRecommended), 'MMM dd') 
                               : (typeof c.followUpRequired === 'boolean' ? (c.followUpRequired ? 'Yes' : 'No') : '-')
@@ -387,25 +390,25 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                   </div>
 
                   {/* Consultation Timeline */}
-                  <Card className="p-4">
-                    <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-blue-600" />
+                  <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-blue-50/10 to-indigo-50/20">
+                    <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-600 mb-4 flex items-center gap-2.5">
+                      <Clock className="w-5 h-5 text-blue-600" />
                       Consultation Timeline
                     </h3>
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-4">
-                        <div className="w-3 h-3 bg-blue-500 rounded-full" />
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">Consultation Started</p>
-                          <p className="text-sm text-gray-600">{safeDate(c.consultationStart || c.consultation_start)}</p>
+                    <div className="space-y-5 relative before:absolute before:content-[''] before:left-[6px] before:top-2 before:w-0.5 before:h-[calc(100%-24px)] before:bg-gradient-to-b before:from-blue-300 before:to-green-300 before:opacity-50 ml-1.5">
+                      <div className="flex items-start gap-5 group">
+                        <div className="w-3 h-3 bg-blue-500 rounded-full shadow-md shadow-blue-200 ring-4 ring-blue-100 group-hover:scale-125 transition-all duration-300 mt-1.5" />
+                        <div className="bg-blue-50/50 p-3 rounded-lg hover:bg-blue-50 transition-all duration-300 hover:shadow-sm flex-1">
+                          <p className="text-sm font-medium text-blue-800">Consultation Started</p>
+                          <p className="text-sm text-blue-600/80">{safeDate(c.consultationStart || c.consultation_start)}</p>
                         </div>
                       </div>
                       {(c.consultationEnd || c.consultation_end) && (
-                        <div className="flex items-center gap-4">
-                          <div className="w-3 h-3 bg-green-500 rounded-full" />
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">Consultation Ended</p>
-                            <p className="text-sm text-gray-600">{safeDate(c.consultationEnd || c.consultation_end)}</p>
+                        <div className="flex items-start gap-5 group">
+                          <div className="w-3 h-3 bg-green-500 rounded-full shadow-md shadow-green-200 ring-4 ring-green-100 group-hover:scale-125 transition-all duration-300 mt-1.5" />
+                          <div className="bg-green-50/50 p-3 rounded-lg hover:bg-green-50 transition-all duration-300 hover:shadow-sm flex-1">
+                            <p className="text-sm font-medium text-green-800">Consultation Ended</p>
+                            <p className="text-sm text-green-600/80">{safeDate(c.consultationEnd || c.consultation_end)}</p>
                           </div>
                         </div>
                       )}
@@ -414,21 +417,27 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
 
                   {/* Vital Signs */}
                   {(c.vitalSigns || c.vital_signs) && typeof (c.vitalSigns || c.vital_signs) === 'object' && Object.keys(c.vitalSigns || c.vital_signs || {}).length > 0 && (
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <Stethoscope className="w-4 h-4 text-red-600" />
+                    <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-red-50/10 to-pink-50/20">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-pink-500 mb-4 flex items-center gap-2.5">
+                        <Stethoscope className="w-5 h-5 text-red-600" />
                         Vital Signs
                       </h3>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        {Object.entries(c.vitalSigns || c.vital_signs || {}).map(([key, value]) => (
-                          <div key={key} className="bg-gray-50 p-3 rounded-lg text-center hover:bg-gray-100 transition-colors duration-200">
-                            <p className="text-xs text-gray-600 font-medium mb-1 capitalize">
-                              {key.replace(/([A-Z])/g, ' $1').trim()}
-                            </p>
-                            <p className="text-lg font-bold text-gray-900">{String(value)}</p>
+                        {Object.entries(c.vitalSigns || c.vital_signs || {}).map(([key, value], index) => (
+                          <div 
+                            key={key} 
+                            className="bg-gradient-to-br from-white to-red-50/30 p-4 rounded-xl text-center shadow-sm hover:shadow-md transition-all duration-300 transform hover:-translate-y-1 hover:bg-red-50/50 border border-red-100/50 group animate-in fade-in-50 slide-in-from-bottom-3"
+                            style={{ animationDelay: `${index * 75}ms` }}
+                          >
+                            <div className="flex flex-col items-center">
+                              <p className="text-xs text-red-600 font-medium mb-1 uppercase tracking-wider">
+                                {key.replace(/([A-Z])/g, ' $1').trim()}
+                              </p>
+                              <p className="text-lg font-bold text-gray-900 group-hover:text-red-700 transition-colors">{String(value)}</p>
+                            </div>
                           </div>
                         ))}
-                </div>
+                      </div>
                     </Card>
                   )}
                 </TabsContent>
@@ -436,82 +445,94 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                 <TabsContent value="notes" className="px-2 space-y-4">
                   {/* Medical Notes */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-blue-600" />
+                    <Card className="p-4.5 hover:shadow-md transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-blue-50/10 to-blue-50/20">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-blue-500 mb-3.5 flex items-center gap-2">
+                        <div className="p-2 bg-blue-100/80 rounded-lg shadow-sm">
+                          <FileText className="w-4 h-4 text-blue-600" />
+                        </div>
                         Chief Complaint
                       </h3>
-                      <div className="bg-gray-50 p-3 rounded-lg">
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                      <div className="bg-white border border-blue-100 p-4 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 hover:border-blue-200">
+                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
                           {c.chiefComplaint || c.chief_complaint || 'No chief complaint recorded'}
                         </p>
                       </div>
                     </Card>
 
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <Stethoscope className="w-4 h-4 text-green-600" />
+                    <Card className="p-4.5 hover:shadow-md transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-green-50/10 to-green-50/20">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-green-700 to-green-500 mb-3.5 flex items-center gap-2">
+                        <div className="p-2 bg-green-100/80 rounded-lg shadow-sm">
+                          <Stethoscope className="w-4 h-4 text-green-600" />
+                        </div>
                         Physical Examination
                       </h3>
-                      <div className="bg-gray-50 p-3 rounded-lg">
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                      <div className="bg-white border border-green-100 p-4 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 hover:border-green-200">
+                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
                           {c.physicalExamination || c.physical_examination || 'No physical examination notes recorded'}
                         </p>
                       </div>
                     </Card>
 
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-purple-600" />
+                    <Card className="p-4.5 hover:shadow-md transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-purple-50/10 to-purple-50/20">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-purple-700 to-purple-500 mb-3.5 flex items-center gap-2">
+                        <div className="p-2 bg-purple-100/80 rounded-lg shadow-sm">
+                          <FileText className="w-4 h-4 text-purple-600" />
+                        </div>
                         History of Present Illness
                       </h3>
-                      <div className="bg-gray-50 p-3 rounded-lg">
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                      <div className="bg-white border border-purple-100 p-4 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 hover:border-purple-200">
+                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
                           {c.historyPresentIllness || c.history_present_illness || 'No history recorded'}
                         </p>
                       </div>
                     </Card>
 
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-orange-600" />
+                    <Card className="p-4.5 hover:shadow-md transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-orange-50/10 to-orange-50/20">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-orange-700 to-orange-500 mb-3.5 flex items-center gap-2">
+                        <div className="p-2 bg-orange-100/80 rounded-lg shadow-sm">
+                          <FileText className="w-4 h-4 text-orange-600" />
+                        </div>
                         Assessment
                       </h3>
-                      <div className="bg-gray-50 p-3 rounded-lg">
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                      <div className="bg-white border border-orange-100 p-4 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 hover:border-orange-200">
+                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
                           {c.assessment || 'No assessment recorded'}
                         </p>
                       </div>
                     </Card>
               </div>
 
-                  {/* Treatment Plan */}
-                  <Card className="p-4">
-                    <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                      <Stethoscope className="w-4 h-4 text-indigo-600" />
+                  {/* Treatment Plan
+                  <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-indigo-50/10 to-indigo-50/20">
+                    <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-indigo-500 mb-3.5 flex items-center gap-2.5">
+                      <div className="p-2.5 bg-indigo-100/80 rounded-lg shadow-sm">
+                        <Stethoscope className="w-4 h-4 text-indigo-600" />
+                      </div>
                       Treatment Plan
                     </h3>
-                      <div className="bg-gray-50 p-3 rounded-lg">
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
-                          {c.plan || 'No treatment plan recorded'}
-                        </p>
-                      </div>
-                    </Card>
+                    <div className="bg-white border border-indigo-100 p-4 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 hover:border-indigo-200">
+                      <p className="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
+                        {c.plan || 'No treatment plan recorded'}
+                      </p>
+                    </div>
+                  </Card> */}
 
-                  {/* Prescription Notes */}
+                  {/* Prescription Notes
                   {typeof (c.prescription || '') === 'string' && (c.prescription || '').trim().length > 0 && (
-                    <Card className="p-4 border-l-4 border-l-green-500">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <Pill className="w-4 h-4 text-green-600" />
+                    <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-green-50/20 to-emerald-50/30 border-l-[6px] border-l-green-500 animate-in fade-in slide-in-from-right-5 duration-700">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-green-700 to-emerald-500 mb-3.5 flex items-center gap-2.5">
+                        <div className="p-2.5 bg-green-100/80 rounded-lg shadow-sm flex items-center justify-center">
+                          <Pill className="w-4 h-4 text-green-600" />
+                        </div>
                         Prescription Notes
                       </h3>
-                      <div className="bg-green-50 p-3 rounded-lg">
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                      <div className="bg-gradient-to-r from-green-50/80 to-green-50/50 p-4 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 border border-green-100 hover:border-green-200">
+                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
                           {c.prescription || ''}
                         </p>
                       </div>
                     </Card>
-                  )}
+                  )} */}
 
                   {/* Medications
                   {Array.isArray(medicationsByConsultation[c.id]) && medicationsByConsultation[c.id].length > 0 && (
@@ -540,13 +561,15 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
 
                   {/* Consultation Notes */}
                   {(c.consultationNotes || c.consultation_notes) && (
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-gray-600" />
+                    <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-gray-50/10 to-slate-50/20 animate-in fade-in slide-in-from-bottom-5 duration-700">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-gray-800 to-slate-600 mb-3.5 flex items-center gap-2.5">
+                        <div className="p-2.5 bg-gray-100 rounded-lg shadow-sm flex items-center justify-center">
+                          <FileText className="w-4 h-4 text-gray-600" />
+                        </div>
                         Additional Notes
                       </h3>
-                      <div className="bg-gray-50 p-3 rounded-lg">
-                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                      <div className="bg-white p-4 rounded-lg shadow-sm hover:shadow-md transition-all duration-300 border border-gray-200 hover:border-gray-300">
+                        <p className="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
                           {c.consultationNotes || c.consultation_notes}
                         </p>
                       </div>
@@ -556,14 +579,19 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
 
                 <TabsContent value="reports" className="px-2 space-y-4">
                   {/* Quick Upload */}
-                  <Card className="p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <h3 className="text-base font-semibold text-gray-900">Upload a Report</h3>
+                  <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-blue-50/10 to-purple-50/10 animate-in fade-in-50 duration-700">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-purple-600 flex items-center gap-2">
+                        <UploadIcon className="w-5 h-5 text-blue-600" />
+                        Upload a Report
+                      </h3>
                     </div>
                     <div
                       className={
-                        "relative border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors " +
-                        (qIsDragging ? "border-blue-400 bg-blue-50/40" : "border-gray-200 hover:border-blue-300")
+                        "relative border-3 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-300 shadow-sm " +
+                        (qIsDragging ? 
+                          "border-blue-400 bg-gradient-to-br from-blue-50/60 to-purple-50/40 scale-[1.02] shadow-md" : 
+                          "border-gray-200 hover:border-blue-300 hover:bg-gradient-to-br hover:from-blue-50/20 hover:to-purple-50/10 hover:scale-[1.01]")
                       }
                       onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(true) }}
                       onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(true) }}
@@ -579,28 +607,36 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                         onChange={handleQuickSelect}
                         disabled={qIsUploading}
                       />
-                      <div className="flex flex-col items-center gap-2">
-                        <UploadIcon className={qIsDragging ? "w-12 h-12 text-blue-500" : "w-10 h-10 text-gray-400"} />
-                        <div className="text-sm text-gray-700">Drag & Drop to Upload</div>
-                        <div className="text-xs text-gray-500">or click anywhere in this area</div>
-                        <div className="mt-2 flex flex-wrap gap-1 justify-center">
-                          <Badge variant="outline" className="text-xs">PDF</Badge>
-                          <Badge variant="outline" className="text-xs">JPG</Badge>
-                          <Badge variant="outline" className="text-xs">PNG</Badge>
-                          <Badge variant="outline" className="text-xs">GIF</Badge>
-                          <Badge variant="outline" className="text-xs">DOC</Badge>
-                          <Badge variant="outline" className="text-xs">DOCX</Badge>
+                      <div className="flex flex-col items-center gap-3">
+                        <div className={`p-4 rounded-full ${qIsDragging ? "bg-blue-100" : "bg-blue-50"} transition-all duration-300`}>
+                          <UploadIcon className={qIsDragging ? 
+                            "w-14 h-14 text-blue-600 animate-bounce" : 
+                            "w-12 h-12 text-blue-500/80 group-hover:text-blue-600 transition-all duration-300"} 
+                          />
+                        </div>
+                        <div className="text-base font-medium text-blue-800">Drag & Drop to Upload</div>
+                        <div className="text-sm text-blue-600/70">or click anywhere in this area</div>
+                        <div className="mt-2 flex flex-wrap gap-1.5 justify-center">
+                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">PDF</Badge>
+                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">JPG</Badge>
+                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">PNG</Badge>
+                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">GIF</Badge>
+                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">DOC</Badge>
+                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">DOCX</Badge>
                         </div>
                         {qFile && (
-                          <div className="mt-4 w-full max-w-md text-left">
-                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                              <div className="text-sm font-medium text-gray-900 break-words">{qFile.name}</div>
-                              <div className="text-xs text-gray-500 mt-0.5">{(qFile.size/1024).toFixed(1)} KB</div>
-                              <div className="mt-2 h-2 w-full bg-gray-200 rounded">
-                                <div className="h-2 bg-blue-600 rounded" style={{ width: `${qProgress}%` }} />
+                          <div className="mt-6 w-full max-w-md text-left animate-in fade-in-0 slide-in-from-top-3 duration-300">
+                            <div className="bg-white shadow-md border border-blue-200 rounded-lg p-4">
+                              <div className="text-sm font-medium text-blue-800 break-words">{qFile.name}</div>
+                              <div className="text-xs text-blue-600/70 mt-1">{(qFile.size/1024).toFixed(1)} KB</div>
+                              <div className="mt-3 h-2.5 w-full bg-gray-100 rounded-full overflow-hidden">
+                                <div className="h-2.5 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300 ease-out" style={{ width: `${qProgress}%` }} />
                               </div>
-                              {qError && <div className="text-xs text-red-600 mt-2 break-words">{qError}</div>}
-                              {qIsUploading && <div className="text-xs text-gray-600 mt-1">Uploading... {qProgress}%</div>}
+                              {qError && <div className="text-xs text-red-600 mt-2 break-words bg-red-50 p-2 rounded border border-red-200">{qError}</div>}
+                              {qIsUploading && <div className="text-xs text-blue-600 mt-2 flex items-center justify-between">
+                                <span>Uploading...</span>
+                                <span className="font-medium">{qProgress}%</span>
+                              </div>}
                             </div>
                           </div>
                         )}
@@ -610,40 +646,56 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
 
                   {/* Assigned Tests with Upload Functionality */}
                   {(Array.isArray(rpcTestsByConsultation[c.id]) && rpcTestsByConsultation[c.id].length > 0) && (
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <TestTube className="w-4 h-4 text-blue-600" />
-                    Assigned Tests
+                    <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-blue-50/10 to-indigo-50/10 animate-in fade-in slide-in-from-bottom-5 duration-700">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-600 mb-4 flex items-center gap-2.5">
+                        <div className="p-2 bg-blue-100 rounded-lg shadow-sm flex items-center justify-center">
+                          <TestTube className="w-4 h-4 text-blue-600" />
+                        </div>
+                        Assigned Tests
                       </h3>
                     
                   
                   {/* RPC Tests */}
                   {Array.isArray(rpcTestsByConsultation[c.id]) && rpcTestsByConsultation[c.id].length > 0 && (
-                        <div className="space-y-2">
-                      {rpcTestsByConsultation[c.id].map((t) => (
-                            <div key={(t as any).test_id || `${t.consultation_id}-${t.test_code}-${t.test_name}`} 
-                                 className="bg-blue-50 p-3 rounded-lg hover:bg-blue-100 transition-colors duration-200">
-                              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-1 gap-3 sm:gap-4">
+                        <div className="space-y-3">
+                      {rpcTestsByConsultation[c.id].map((t, index) => (
+                            <div 
+                              key={(t as any).test_id || `${t.consultation_id}-${t.test_code}-${t.test_name}`} 
+                              className="bg-gradient-to-r from-blue-50/80 to-indigo-50/50 p-4 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 hover:translate-x-1 border border-blue-100/50 group"
+                              style={{ animationDelay: `${index * 100}ms` }}
+                            >
+                              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 gap-3 sm:gap-4">
                                 <div className="flex-1 min-w-0">
-                                  <p className="font-medium text-gray-900 truncate">{t.test_name || 'Test'}</p>
-                                  <p className="text-sm text-gray-600">Test Code: {t.test_code || 'N/A'}</p>
+                                  <div className="flex items-center gap-2">
+                                    <div className="p-1.5 bg-blue-100 rounded-lg shadow-sm group-hover:bg-blue-200 transition-all duration-300">
+                                      <TestTube className="w-3.5 h-3.5 text-blue-700 group-hover:scale-110 transition-transform" />
+                                    </div>
+                                    <p className="font-medium text-blue-900 group-hover:text-blue-700 truncate transition-colors">
+                                      {t.test_name || 'Test'}
+                                    </p>
+                                  </div>
+                                  <p className="text-sm text-blue-700/70 ml-7">Test Code: {t.test_code || 'N/A'}</p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                                  <Badge variant="outline" className="bg-white">
+                                  <Badge variant="outline" className="bg-white shadow-sm border-blue-200">
                                     {t.test_code || 'TEST'}
                                   </Badge>
-                                  <FileUpload
-                                    onUpload={handleFileUpload}
-                                    testName={t.test_name || 'Test'}
-                                    testId={(t as any).test_id}
-                                    disabled={isLoadingReports}
-                                  />
+                                  <div className="transform transition-transform duration-300 hover:scale-105">
+                                    <FileUpload
+                                      onUpload={handleFileUpload}
+                                      testName={t.test_name || 'Test'}
+                                      testId={(t as any).test_id}
+                                      disabled={isLoadingReports}
+                                    />
+                                  </div>
                                 </div>
-                          </div>
+                              </div>
                               {t.test_description && (
-                                <p className="text-xs text-gray-600 mt-1">{t.test_description}</p>
+                                <div className="ml-7 bg-blue-50/70 p-2 rounded-lg border-l-2 border-blue-300">
+                                  <p className="text-xs text-blue-700/80 whitespace-pre-wrap">{t.test_description}</p>
+                                </div>
                               )}
-                        </div>
+                            </div>
                       ))}
                     </div>
                   )}
@@ -651,33 +703,39 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                   )}
 
                   {/* Uploaded Reports */}
-                  <Card className="p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-                        <Download className="w-4 h-4 text-purple-600" />
+                  <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-purple-50/10 to-pink-50/10 animate-in fade-in-50 duration-700">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-purple-700 to-pink-600 flex items-center gap-2.5">
+                        <div className="p-2 bg-purple-100/80 rounded-lg shadow-sm flex items-center justify-center">
+                          <Download className="w-4 h-4 text-purple-600" />
+                        </div>
                         Uploaded Test Reports
                       </h3>
                       {(isLoadingReports || isLoadingDetails) && (
-                        <div className="flex items-center gap-2 text-sm text-gray-500">
-                          <div className="w-4 h-4 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+                        <div className="flex items-center gap-2 text-sm text-purple-500 bg-purple-50 px-3 py-1.5 rounded-full shadow-sm animate-pulse">
+                          <div className="w-4 h-4 border-2 border-purple-200 border-t-purple-600 rounded-full animate-spin" />
                           Loading...
                         </div>
                       )}
-                </div>
+                    </div>
                     
                     {uploadedReports.length > 0 ? (
-                      <div className="space-y-2">
-                        {uploadedReports.map((report) => (
-                          <div key={report.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-purple-50 p-3 rounded-lg hover:bg-purple-100 transition-colors duration-200 group">
-                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                              <div className="p-1.5 bg-purple-100 rounded-lg">
-                                <FileText className="w-3 h-3 text-purple-600" />
+                      <div className="space-y-3">
+                        {uploadedReports.map((report, index) => (
+                          <div 
+                            key={report.id} 
+                            className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-gradient-to-r from-purple-50/80 to-pink-50/50 p-4 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 border border-purple-100/50 group animate-in fade-in-50 slide-in-from-right-3"
+                            style={{ animationDelay: `${index * 100}ms` }}
+                          >
+                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                              <div className="p-2.5 bg-purple-100 rounded-lg shadow-sm group-hover:bg-purple-200 transition-all duration-300">
+                                <FileText className="w-4 h-4 text-purple-600 group-hover:scale-110 transition-transform" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-medium text-gray-900 truncate">
+                                <p className="font-medium text-purple-900 group-hover:text-purple-700 truncate transition-colors">
                                   {report.title || report.file_name || 'Report'}
                                 </p>
-                                <p className="text-sm text-gray-600">
+                                <p className="text-sm text-purple-700/70">
                                   {report.file_type && (
                                     <span className="capitalize">{report.file_type.split('/')[1]}</span>
                                   )}
@@ -695,7 +753,7 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                                 variant="default"
                                 size="sm"
                                 onClick={() => setViewerReport(report)}
-                                className="bg-purple-600 text-white hover:bg-purple-700"
+                                className="bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700 shadow-sm hover:shadow transition-all duration-300 hover:scale-105"
                               >
                                 View
                               </Button>
@@ -703,16 +761,16 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => window.open(report.file_url, '_blank')}
-                                className="bg-white hover:bg-gray-50"
+                                className="bg-white shadow-sm hover:shadow hover:bg-purple-50/50 hover:border-purple-200 transition-all duration-300"
                               >
-                                <Download className="w-3 h-3 mr-1" />
+                                <Download className="w-3 h-3 mr-1.5" />
                                 Download
                               </Button>
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleDeleteReport(report.id)}
-                                className="bg-white hover:bg-red-50 hover:border-red-300 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                                className="bg-white hover:bg-red-50 hover:border-red-300 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-sm hover:shadow"
                               >
                                 <X className="w-3 h-3" />
                               </Button>
@@ -721,12 +779,12 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                         ))}
                       </div>
                     ) : (
-                      <div className="text-center py-6">
-                        <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                          <UploadIcon className="w-6 h-6 text-gray-400" />
+                      <div className="text-center py-8 bg-white/50 rounded-xl border border-purple-100/50">
+                        <div className="w-16 h-16 bg-gradient-to-br from-purple-50 to-pink-50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                          <UploadIcon className="w-8 h-8 text-purple-400" />
                         </div>
-                        <h4 className="text-base font-medium text-gray-900 mb-1">No reports uploaded yet</h4>
-                        <p className="text-sm text-gray-600">
+                        <h4 className="text-base font-medium text-purple-800 mb-2">No reports uploaded yet</h4>
+                        <p className="text-sm text-purple-600/80">
                           Upload your test reports using the upload buttons above
                         </p>
                       </div>
@@ -770,29 +828,50 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                     </TabsContent>
 
                   <TabsContent value="medicines" className="px-2 space-y-4">
-                    <Card className="p-4">
-                      <h3 className="text-base font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                        <Pill className="w-4 h-4 text-green-600" />
+                    <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-green-50/10 to-emerald-50/20 animate-in fade-in slide-in-from-bottom-5 duration-700">
+                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-green-700 to-emerald-600 mb-4 flex items-center gap-2.5">
+                        <div className="p-2.5 bg-green-100/80 rounded-lg shadow-sm flex items-center justify-center">
+                          <Pill className="w-4 h-4 text-green-600" />
+                        </div>
                         Prescribed Medicines
                       </h3>
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         {(() => {
                           const combined = Array.isArray(medicationsByConsultation[c.id]) ? medicationsByConsultation[c.id] : []
                           if (combined.length === 0) {
-                            return <div className="text-sm text-gray-600">No medicines recorded for this consultation.</div>
+                            return (
+                              <div className="text-center py-8 bg-white/50 rounded-xl border border-green-100/50">
+                                <div className="w-16 h-16 bg-gradient-to-br from-green-50 to-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                                  <Pill className="w-8 h-8 text-green-400" />
+                                </div>
+                                <h4 className="text-base font-medium text-green-800 mb-2">No medicines prescribed</h4>
+                                <p className="text-sm text-green-600/80">
+                                  No medications were recorded for this consultation
+                                </p>
+                              </div>
+                            )
                           }
                           return combined.map((m: any, idx: number) => (
-                            <div key={`${m.id || m.medicationName || idx}`} className="flex items-center justify-between bg-green-50 p-3 rounded-lg hover:bg-green-100 transition-colors duration-200">
-                              <div className="flex-1 min-w-0">
-                                <p className="font-medium text-gray-900 truncate">{m.medicationName || m.medication_name || 'Medication'}</p>
-                                {(m.dosage || m.frequency) && (
-                                  <p className="text-sm text-gray-600 truncate px-3">
-                                    {m.dosage ? `Dosage: ${m.dosage}` : ''}
-                                  </p>
-                                )}
+                            <div 
+                              key={`${m.id || m.medicationName || idx}`} 
+                              className="flex items-center justify-between bg-gradient-to-r from-green-50/80 to-emerald-50/50 p-4 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 border border-green-100/50 group"
+                              style={{ animationDelay: `${idx * 100}ms` }}
+                            >
+                              <div className="flex-1 min-w-0 flex items-start gap-3">
+                                <div className="p-2 bg-green-100 rounded-lg shadow-sm group-hover:bg-green-200 transition-all duration-300 mt-0.5">
+                                  <Pill className="w-4 h-4 text-green-700 group-hover:scale-110 transition-transform" />
+                                </div>
+                                <div>
+                                  <p className="font-medium text-green-900 group-hover:text-green-700 transition-colors">{m.medicationName || m.medication_name || 'Medication'}</p>
+                                  {(m.dosage || m.frequency) && (
+                                    <p className="text-sm text-green-700/70">
+                                      {m.dosage ? `Dosage: ${m.dosage}` : ''}
+                                    </p>
+                                  )}
+                                </div>
                               </div>
                               {(m.frequency || m.dosage) && (
-                                <Badge variant="outline" className="bg-white">{m.frequency || m.dosage}</Badge>
+                                <Badge variant="outline" className="bg-white shadow-sm border-green-200 px-3 py-1.5">{m.frequency || m.dosage}</Badge>
                               )}
                             </div>
                           ))

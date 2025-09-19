@@ -111,4 +111,40 @@ public class EmergencyAlertService {
         // Use parameterized repository method to avoid enum literal issues
         return emergencyAlertRepository.countByUrgencyLevelAndResolvedAtIsNull(UrgencyLevel.CRITICAL);
     }
+
+    /**
+     * Get active emergency alert count.
+     */
+    @Transactional(readOnly = true)
+    public long getActiveEmergencyAlertCount() {
+        return emergencyAlertRepository.countByResolvedAtIsNull();
+    }
+
+    /**
+     * Get emergency alert count for a specific date.
+     */
+    @Transactional(readOnly = true)
+    public long getEmergencyAlertCountForDate(java.time.LocalDate date) {
+        Instant startOfDay = date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+        Instant endOfDay = date.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+        return emergencyAlertRepository.countByCreatedAtBetween(startOfDay, endOfDay);
+    }
+
+    /**
+     * Get critical emergency alert count.
+     */
+    @Transactional(readOnly = true)
+    public long getCriticalEmergencyAlertCount() {
+        return emergencyAlertRepository.countByUrgencyLevelAndResolvedAtIsNull(UrgencyLevel.CRITICAL);
+    }
+
+    /**
+     * Get resolved emergency alert count for a specific date.
+     */
+    @Transactional(readOnly = true)
+    public long getResolvedEmergencyAlertCountForDate(java.time.LocalDate date) {
+        Instant startOfDay = date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+        Instant endOfDay = date.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+        return emergencyAlertRepository.countByResolvedAtBetween(startOfDay, endOfDay);
+    }
 }

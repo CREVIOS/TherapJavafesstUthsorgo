@@ -39,18 +39,12 @@ const bloodTypeOptions = ["A_POSITIVE", "A_NEGATIVE", "B_POSITIVE", "B_NEGATIVE"
 
 interface PersonalInfoTabProps {
   profileData: PatientProfile;
-  isEditing: boolean;
-  handleInputChange: (field: keyof PatientProfile, value: PatientProfile[keyof PatientProfile]) => void;
-  handleAllergyAdd: (allergy: string) => void;
-  handleAllergyRemove: (allergy: string) => void;
+  formatBloodTypeForDisplay: (bloodType: string | null) => string;
 }
 
 export function PersonalInfoTab({ 
   profileData, 
-  isEditing, 
-  handleInputChange, 
-  handleAllergyAdd,
-  handleAllergyRemove
+  formatBloodTypeForDisplay
 }: PersonalInfoTabProps) {
   console.log("🎨 [PERSONAL INFO TAB] Rendering with data:", {
     hasData: !!profileData,
@@ -60,8 +54,7 @@ export function PersonalInfoTab({
     gender: profileData?.gender,
     bloodType: profileData?.bloodType,
     dateOfBirth: profileData?.dateOfBirth,
-    maritalStatus: profileData?.maritalStatus,
-    isEditing
+    maritalStatus: profileData?.maritalStatus
   });
   
   return (
@@ -78,139 +71,88 @@ export function PersonalInfoTab({
           {/* Personal Details */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <Label htmlFor="name">Full Name</Label>
-              <Input
-                id="name"
-                value={profileData.name}
-                onChange={(e) => handleInputChange("name", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Full Name</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.name || "Not provided"}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={profileData.email}
-                onChange={(e) => handleInputChange("email", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Email</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.email || "Not provided"}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone Number</Label>
-              <Input
-                id="phone"
-                value={profileData.phone ?? ''}
-                onChange={(e) => handleInputChange("phone", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Phone Number</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.phone || "Not provided"}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="dateOfBirth">Date of Birth</Label>
-              <Input
-                id="dateOfBirth"
-                type="date"
-                value={profileData.dateOfBirth || ""}
-                onChange={(e) => handleInputChange("dateOfBirth", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Date of Birth</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">
+                  {profileData.dateOfBirth 
+                    ? new Date(profileData.dateOfBirth).toLocaleDateString('en-US', { 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric' 
+                      })
+                    : "Not provided"
+                  }
+                </p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="gender">Gender</Label>
-              <Select
-                value={profileData.gender || ""}
-                onValueChange={(value) => handleInputChange("gender", value)}
-                disabled={!isEditing}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select gender" />
-                </SelectTrigger>
-                <SelectContent>
-                  {genderOptions.map(option => (
-                    <SelectItem key={option} value={option}>
-                      {option === "MALE" ? "Male" : 
-                      option === "FEMALE" ? "Female" : 
-                      option === "OTHER" ? "Other" : "Prefer not to say"}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>Gender</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">
+                  {profileData.gender 
+                    ? (profileData.gender === "MALE" ? "Male" : 
+                       profileData.gender === "FEMALE" ? "Female" : 
+                       profileData.gender === "OTHER" ? "Other" : "Prefer not to say")
+                    : "Not provided"
+                  }
+                </p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="bloodType">Blood Type</Label>
-              <Select
-                value={profileData.bloodType || ""}
-                onValueChange={(value) => handleInputChange("bloodType", value)}
-                disabled={!isEditing}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select blood type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {bloodTypeOptions.map(option => (
-                    <SelectItem key={option} value={option}>
-                      {formatBloodTypeForDisplay(option)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>Blood Type</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{formatBloodTypeForDisplay(profileData.bloodType ?? null)}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="height">Height (cm)</Label>
-              <Input
-                id="height"
-                value={profileData.height || ""}
-                onChange={(e) => handleInputChange("height", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Height (cm)</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.height || "Not provided"}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="weight">Weight (kg)</Label>
-              <Input
-                id="weight"
-                value={profileData.weight || ""}
-                onChange={(e) => handleInputChange("weight", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Weight (kg)</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.weight || "Not provided"}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="occupation">Occupation</Label>
-              <Input
-                id="occupation"
-                value={profileData.occupation || ""}
-                onChange={(e) => handleInputChange("occupation", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Occupation</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.occupation || "Not provided"}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="maritalStatus">Marital Status</Label>
-              <Select
-                value={profileData.maritalStatus || ""}
-                onValueChange={(value) => handleInputChange("maritalStatus", value)}
-                disabled={!isEditing}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select marital status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Single">Single</SelectItem>
-                  <SelectItem value="Married">Married</SelectItem>
-                  <SelectItem value="Divorced">Divorced</SelectItem>
-                  <SelectItem value="Widowed">Widowed</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label>Marital Status</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.maritalStatus || "Not provided"}</p>
+              </div>
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="address">Address</Label>
-            <Textarea
-              id="address"
-              value={profileData.address || ""}
-              onChange={(e) => handleInputChange("address", e.target.value)}
-              disabled={!isEditing}
-              rows={3}
-            />
+            <Label>Address</Label>
+            <div className="p-3 bg-gray-50 rounded-md border">
+              <p className="text-sm font-medium">{profileData.address || "Not provided"}</p>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -246,30 +188,10 @@ export function PersonalInfoTab({
                   profileData.allergies.map((allergy: string, index: number) => (
                     <Badge key={index} variant="outline" className="bg-white">
                       {allergy}
-                      {isEditing && (
-                        <button 
-                          className="ml-1 text-red-500 hover:text-red-700"
-                          onClick={() => handleAllergyRemove(allergy)}
-                        >
-                          ×
-                        </button>
-                      )}
                     </Badge>
                   ))
                 ) : (
                   <span className="text-gray-400 text-sm">No allergies recorded</span>
-                )}
-                {isEditing && (
-                  <Input 
-                    className="mt-2 w-full"
-                    placeholder="Add new allergy and press Enter"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleAllergyAdd((e.target as HTMLInputElement).value);
-                        (e.target as HTMLInputElement).value = '';
-                      }
-                    }}
-                  />
                 )}
               </div>
             </div>

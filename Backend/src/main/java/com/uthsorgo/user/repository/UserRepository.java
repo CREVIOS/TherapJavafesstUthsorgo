@@ -153,4 +153,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
         */
        @Query("SELECT u FROM User u WHERE u.createdAt < :date AND u.isActive = true")
        List<User> findInactiveUsers(@Param("date") Instant date);
+
+       /**
+        * Count users created after a specific date.
+        */
+       long countByCreatedAtAfter(Instant date);
+
+       /**
+        * Count users by role created after a specific date.
+        */
+       long countByRoleAndCreatedAtAfter(UserRole role, Instant date);
 }

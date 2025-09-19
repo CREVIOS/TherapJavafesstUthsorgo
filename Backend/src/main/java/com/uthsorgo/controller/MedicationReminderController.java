@@ -4,6 +4,7 @@ import com.uthsorgo.entity.MedicationReminder;
 import com.uthsorgo.entity.PatientMedication;
 import com.uthsorgo.repository.MedicationReminderRepository;
 import com.uthsorgo.repository.PatientMedicationRepository;
+import com.uthsorgo.service.MedicationReminderService;
 import com.uthsorgo.user.PatientUser;
 import com.uthsorgo.user.repository.PatientUserRepository;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetTime;
 import java.util.List;
@@ -35,6 +37,7 @@ public class MedicationReminderController {
     private final MedicationReminderRepository reminderRepository;
     private final PatientMedicationRepository medicationRepository;
     private final PatientUserRepository patientRepository;
+    private final MedicationReminderService medicationReminderService;
 
     @GetMapping
     // Permit GET as per SecurityConfig patient GET allowance
@@ -48,7 +51,7 @@ public class MedicationReminderController {
     }
 
     public record CreateReminderRequest(UUID medicationId, UUID medication_id, String scheduledTime, String timeOfDay,
-            Boolean reminderActive) {
+            Boolean reminderActive, Integer[] daysOfWeek) {
     }
 
     @PostMapping
@@ -73,6 +76,7 @@ public class MedicationReminderController {
                 .scheduledTime(scheduled)
                 .timeOfDay(body.timeOfDay() == null ? "custom" : body.timeOfDay())
                 .reminderActive(Boolean.TRUE.equals(body.reminderActive()))
+                .daysOfWeek(body.daysOfWeek() != null ? body.daysOfWeek() : new Integer[]{1, 2, 3, 4, 5, 6, 7})
                 .build());
         return ResponseEntity.ok(saved);
     }
@@ -105,6 +109,15 @@ public class MedicationReminderController {
             @PathVariable UUID patientId,
             @RequestParam UUID medicationId) {
         return ResponseEntity.ok(reminderRepository.findByPatientAndMedication(patientId, medicationId));
+    }
+
+    @GetMapping("/today")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get today's medication schedule for a patient")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<MedicationReminder>> getTodaysSchedule(@PathVariable UUID patientId) {
+        List<MedicationReminder> todaysSchedule = medicationReminderService.getTodaysSchedule(patientId);
+        return ResponseEntity.ok(todaysSchedule);
     }
 
     public record ToggleRequest(Boolean reminderActive) {

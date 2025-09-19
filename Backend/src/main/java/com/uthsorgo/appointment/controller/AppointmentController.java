@@ -61,6 +61,7 @@ public class AppointmentController {
                                                 : com.uthsorgo.entity.enums.UrgencyLevel.LOW)
                                 .notes(req.getNotes())
                                 .videoRoom(randomRoom)
+                                .relatedConsultationId(req.getRelatedConsultationId())
                                 .build();
 
                 Appointment saved = appointmentService.createAppointment(appointment);

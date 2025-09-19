@@ -182,4 +182,14 @@ public class NotificationService {
     public List<Notification> getNotificationsByReference(UUID referenceId, String referenceType) {
         return notificationRepository.findByReferenceIdAndReferenceType(referenceId, referenceType);
     }
+
+    /**
+     * Get notification count for a specific date.
+     */
+    @Transactional(readOnly = true)
+    public long getNotificationCountForDate(java.time.LocalDate date) {
+        Instant startOfDay = date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+        Instant endOfDay = date.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+        return notificationRepository.countByCreatedAtBetween(startOfDay, endOfDay);
+    }
 }

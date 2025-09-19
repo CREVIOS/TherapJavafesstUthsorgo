@@ -1,9 +1,8 @@
 "use client"
 
-import { Bell, Search, Menu, LogOut, Settings, HelpCircle, UserCircle } from "lucide-react"
+import { Bell, Menu, LogOut, Settings, HelpCircle, UserCircle } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +21,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 
-export function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
+export function AdminHeader({ 
+  onMenuClick, 
+  sidebarCollapsed = false 
+}: { 
+  onMenuClick?: () => void;
+  sidebarCollapsed?: boolean;
+}) {
   const { state } = useMedical()
   const { state: authState, logout } = useAuth()
   const isMobile = useIsMobile()
@@ -56,25 +61,10 @@ export function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
             <Menu className="h-5 w-5" />
             <span className="sr-only">Toggle menu</span>
           </Button>
+      
         </div>
 
-        <div className="flex-1 flex items-center justify-center px-2 sm:px-4 md:px-6">
-          <div className={cn(
-            "w-full relative group",
-            isMobile ? 'max-w-[180px] sm:max-w-xs' : 'max-w-md'
-          )}>
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4 group-focus-within:text-blue-500 transition-colors" />
-            <Input
-              placeholder={isMobile ? "Search..." : "Search users, reports, settings..."}
-              className={cn(
-                "pl-10 bg-slate-50 border-slate-200",
-                "transition-all focus-visible:ring-blue-500",
-                "rounded-full",
-                "placeholder:text-slate-400"
-              )}
-            />
-          </div>
-        </div>
+        <div className="flex-1" />
 
         <div className="flex items-center gap-2 sm:gap-4">
           <TooltipProvider>

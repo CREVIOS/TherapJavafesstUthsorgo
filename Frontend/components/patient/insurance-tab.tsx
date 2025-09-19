@@ -9,14 +9,10 @@ import { PatientProfile } from "./patient-profile-types"
 
 interface InsuranceTabProps {
   profileData: PatientProfile;
-  isEditing: boolean;
-  handleInputChange: (field: keyof PatientProfile, value: PatientProfile[keyof PatientProfile]) => void;
 }
 
 export function InsuranceTab({ 
-  profileData, 
-  isEditing, 
-  handleInputChange 
+  profileData
 }: InsuranceTabProps) {
   return (
     <div className="space-y-6">
@@ -31,22 +27,16 @@ export function InsuranceTab({
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <Label htmlFor="insuranceProvider">Insurance Provider</Label>
-              <Input
-                id="insuranceProvider"
-                value={profileData.insuranceProvider || ""}
-                onChange={(e) => handleInputChange("insuranceProvider", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Insurance Provider</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.insuranceProvider || "Not provided"}</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="insuranceNumber">Policy Number</Label>
-              <Input
-                id="insuranceNumber"
-                value={profileData.insuranceNumber || ""}
-                onChange={(e) => handleInputChange("insuranceNumber", e.target.value)}
-                disabled={!isEditing}
-              />
+              <Label>Policy Number</Label>
+              <div className="p-3 bg-gray-50 rounded-md border">
+                <p className="text-sm font-medium">{profileData.insuranceNumber || "Not provided"}</p>
+              </div>
             </div>
           </div>
 
