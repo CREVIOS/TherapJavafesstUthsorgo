@@ -19,47 +19,43 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
   }
 
   // Parse prescription text into medication objects
-  const parsePrescriptionText = (prescriptionText?: string) => {
-    if (!prescriptionText) return []
-
-    try {
-      // Try to parse as JSON first (in case it's structured)
-      const parsed = JSON.parse(prescriptionText)
-      if (Array.isArray(parsed)) return parsed
-    } catch {
-      // If not JSON, parse as plain text
-      const medications = []
-      const lines = prescriptionText.split('\n').filter(line => line.trim())
-
-      for (const line of lines) {
-        // Simple parsing for common prescription formats
-        // Format: "Medication Name - Dosage - Frequency - Duration"
-        // Or: "1. Medication Name 500mg twice daily for 7 days"
-        if (line.includes('-')) {
-          const parts = line.split('-').map(p => p.trim())
-          if (parts.length >= 3) {
-            medications.push({
-              name: parts[0].replace(/^\d+\.?\s*/, ''),
-              dosage: parts[1],
-              frequency: parts[2],
-              duration: parts[3] || 'As prescribed',
-              instructions: parts[4] || ''
-            })
-          }
-        } else {
-          // Try to extract basic info from free text
-          const cleanLine = line.replace(/^\d+\.?\s*/, '').trim()
+  const parsePlainPrescription = (text: string) => {
+    const medications: any[] = []
+    const lines = text.split('\n').filter(line => line.trim())
+    for (const line of lines) {
+      if (line.includes('-')) {
+        const parts = line.split('-').map(p => p.trim())
+        if (parts.length >= 3) {
           medications.push({
-            name: cleanLine.split(' ')[0] || cleanLine,
-            dosage: 'As prescribed',
-            frequency: 'As prescribed',
-            duration: 'As prescribed',
-            instructions: cleanLine
+            name: parts[0].replace(/^\d+\.?\s*/, ''),
+            dosage: parts[1],
+            frequency: parts[2],
+            duration: parts[3] || 'As prescribed',
+            instructions: parts[4] || ''
           })
         }
+      } else {
+        const cleanLine = line.replace(/^\d+\.?\s*/, '').trim()
+        medications.push({
+          name: cleanLine.split(' ')[0] || cleanLine,
+          dosage: 'As prescribed',
+          frequency: 'As prescribed',
+          duration: 'As prescribed',
+          instructions: cleanLine
+        })
       }
+    }
+    return medications
+  }
 
-      return medications
+  const parsePrescriptionText = (prescriptionText?: string) => {
+    if (!prescriptionText) return []
+    try {
+      const parsed = JSON.parse(prescriptionText)
+      if (Array.isArray(parsed)) return parsed
+      return parsePlainPrescription(prescriptionText)
+    } catch {
+      return parsePlainPrescription(prescriptionText)
     }
   }
 
@@ -75,41 +71,69 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
     return text.split('\n').filter(line => line.trim()).map(line => line.trim())
   }
 
-  // Get current medications for context
-  const currentMedications = patient.currentMedications?.filter(med => med.isActive) || []
+  // Get current medications for context (support camelCase and snake_case)
+  const currentMedications: any[] = (patient as any).currentMedications
+    ?? (patient as any).current_medications
+    ?? []
 
-  // Build medications list: prefer consultation.prescription; fallback to active current medications
+  // Determine if a medication is currently active using flags and dates
+  const isCurrentlyActiveMed = (m: any): boolean => {
+    if (typeof m?.isActive === 'boolean') return m.isActive
+    if (typeof m?.is_active === 'boolean') return m.is_active
+    try {
+      const today = new Date()
+      const startVal = m?.startDate ?? m?.start_date
+      const endVal = m?.endDate ?? m?.end_date
+      const startOk = startVal ? new Date(startVal) <= today : true
+      const endOk = endVal ? new Date(endVal) >= today : true
+      return startOk && endOk
+    } catch {
+      return true
+    }
+  }
+
   const parsedFromText = parsePrescriptionText(consultation.prescription)
-  const fallbackFromCurrentMeds = (currentMedications || []).filter(m => m.isActive).map(m => ({
-    name: m.medicationName,
+  const fallbackFromCurrentMeds = (currentMedications || [])
+    .filter((m: any) => isCurrentlyActiveMed(m))
+    .map((m: any) => ({
+      name: m.medicationName ?? m.medication_name,
+      dosage: m.dosage,
+      frequency: m.frequency,
+      duration: (m.endDate ?? m.end_date) ? `until ${m.endDate ?? m.end_date}` : 'As prescribed',
+      instructions: m.notes || ''
+    }))
+
+  // Absolute fallback: if active inference fails but there are meds, include them all
+  const allCurrentMeds = (currentMedications || []).map((m: any) => ({
+    name: m.medicationName ?? m.medication_name,
     dosage: m.dosage,
     frequency: m.frequency,
-    duration: m.endDate ? `until ${m.endDate}` : 'As prescribed',
+    duration: (m.endDate ?? m.end_date) ? `until ${m.endDate ?? m.end_date}` : 'As prescribed',
     instructions: m.notes || ''
   }))
 
   // Transform to prescription format
   const prescriptionData: PrescriptionData = {
     // Doctor Information
-    doctorName: `${provider.firstName} ${provider.lastName}`,
-    doctorSpecialty: provider.specialization,
-    doctorLicense: provider.licenseNumber,
-    doctorPhone: provider.phoneNumber || '',
-    doctorEmail: provider.email,
-    hospitalName: provider.hospitalAffiliation?.name || 'Medical Practice',
-    hospitalAddress: provider.hospitalAffiliation?.address || '',
-    hospitalPhone: provider.hospitalAffiliation?.phoneNumber || provider.phoneNumber || '',
+    doctorName: `${(provider as any).firstName ?? (provider as any).first_name ?? ''} ${(provider as any).lastName ?? (provider as any).last_name ?? ''}`.trim(),
+    doctorSpecialty: (provider as any).specialization,
+    doctorLicense: (provider as any).licenseNumber ?? (provider as any).license_number,
+    doctorPhone: (provider as any).phoneNumber || (provider as any).phone_number || '',
+    doctorEmail: (provider as any).email,
+    hospitalName: (provider as any).hospitalAffiliation?.name || 'Medical Practice',
+    hospitalAddress: (provider as any).hospitalAffiliation?.address || '',
+    hospitalPhone: (provider as any).hospitalAffiliation?.phoneNumber || (provider as any).phoneNumber || (provider as any).phone_number || '',
 
     // Patient Information
-    patientName: `${patient.firstName} ${patient.lastName}`,
-    patientAge: calculateAge(patient.dateOfBirth),
-    patientGender: patient.gender || 'Not specified',
-    patientAddress: patient.address || '',
-    patientPhone: patient.phoneNumber || '',
-    patientId: patient.id,
+    patientName: `${(patient as any).firstName ?? (patient as any).first_name ?? ''} ${(patient as any).lastName ?? (patient as any).last_name ?? ''}`.trim(),
+    patientAge: calculateAge((patient as any).dateOfBirth ?? (patient as any).date_of_birth),
+    patientGender: (patient as any).gender || 'Not specified',
+    patientAddress: (patient as any).address || '',
+    patientPhone: (patient as any).phoneNumber || (patient as any).phone_number || '',
+    patientId: (patient as any).id,
 
     // Consultation Details
-    consultationDate: appointment.appointment_date,
+    consultationDate: (appointment as any)?.appointment_date ?? (appointment as any)?.appointmentDate,
     consultationId: consultation.id,
     appointmentId: appointment.id,
     chiefComplaint: consultation.chiefComplaint,
@@ -125,7 +149,9 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
     areaSymptoms,
 
     // Prescription Details
-    medications: parsedFromText.length > 0 ? parsedFromText : fallbackFromCurrentMeds,
+    medications: (parsedFromText?.length ?? 0) > 0
+      ? parsedFromText
+      : ((fallbackFromCurrentMeds?.length ?? 0) > 0 ? fallbackFromCurrentMeds : allCurrentMeds),
 
     // Additional Instructions
     followUpInstructions: consultation.followUpInstructions,

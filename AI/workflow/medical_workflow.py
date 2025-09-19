@@ -38,6 +38,9 @@ class MedicalWorkflow:
             ("Gastroenterology", [
                 "abdominal pain", "vomiting", "diarrhea", "acid reflux", "bloody stool"
             ]),
+            ("Pediatrics", [
+                "child", "toddler", "infant", "newborn"
+            ]),
             ("Infectious Diseases", [
                 "fever", "infection", "flu", "covid", "pneumonia"
             ]),
@@ -52,9 +55,6 @@ class MedicalWorkflow:
             ]),
             ("Obstetrics & Gynecology", [
                 "pregnancy", "vaginal bleeding", "pelvic pain", "pregnant"
-            ]),
-            ("Pediatrics", [
-                "child", "toddler", "infant", "newborn"
             ]),
             ("Dermatology", [
                 "rash", "itching", "hives", "eczema", "acne", "psoriasis"
@@ -117,6 +117,12 @@ class MedicalWorkflow:
         for trig in emer_triggers:
             if trig in text:
                 return "Emergency Medicine"
+
+        # Additional emergency patterns (flexible matching)
+        if ("chest pain" in text and "severe" in text) or ("severe" in text and "chest pain" in text):
+            return "Emergency Medicine"
+        if ("shortness of breath" in text and "severe" in text) or ("severe" in text and "shortness of breath" in text):
+            return "Emergency Medicine"
 
         for dept, keywords in self._dept_rules:
             hits = sum(1 for k in keywords if k in text)

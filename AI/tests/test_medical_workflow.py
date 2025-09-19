@@ -50,5 +50,5 @@ def test_triage_department_uses_llm_fallback_when_needed():
 
     assert result.department == "Cardiology"
     assert result.first_aid == "Call emergency services"
-    assert result.links and str(result.links[0].url) == "https://www.nhs.uk"
+    assert result.links and str(result.links[0].url) == "https://www.nhs.uk/"
     assert len(llm.calls) == 2

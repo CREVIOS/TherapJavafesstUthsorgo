@@ -3,6 +3,7 @@ package com.uthsorgo.controller;
 import com.uthsorgo.entity.Appointment;
 import com.uthsorgo.entity.ConsultationRecord;
 import com.uthsorgo.service.AppointmentService;
+import com.uthsorgo.service.MedicationService;
 import com.uthsorgo.service.ConsultationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +32,7 @@ public class ConsultationRecordController {
     private final ConsultationService consultationService;
     private final AppointmentService appointmentService;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final MedicationService medicationService;
 
     @GetMapping("/by-appointment/{appointmentId}")
     @PreAuthorize("permitAll()")
@@ -50,7 +52,10 @@ public class ConsultationRecordController {
         Appointment appt = rec.getAppointment() != null
                 ? appointmentService.findById(rec.getAppointment().getId()).orElse(rec.getAppointment())
                 : null;
-        CompleteResponse resp = CompleteResponse.from(rec, appt);
+        java.util.List<com.uthsorgo.entity.PatientMedication> meds = appt != null && appt.getPatient() != null
+                ? medicationService.getCurrentlyActiveMedications(appt.getPatient().getId())
+                : java.util.List.of();
+        CompleteResponse resp = CompleteResponse.from(rec, appt, meds);
         return ResponseEntity.ok(resp);
     }
 
@@ -65,7 +70,10 @@ public class ConsultationRecordController {
         }
         ConsultationRecord rec = found.get();
         Appointment appt = appointmentService.findById(appointmentId).orElse(rec.getAppointment());
-        CompleteResponse resp = CompleteResponse.from(rec, appt);
+        java.util.List<com.uthsorgo.entity.PatientMedication> meds = appt != null && appt.getPatient() != null
+                ? medicationService.getCurrentlyActiveMedications(appt.getPatient().getId())
+                : java.util.List.of();
+        CompleteResponse resp = CompleteResponse.from(rec, appt, meds);
         return ResponseEntity.ok(resp);
     }
 
@@ -311,10 +319,12 @@ public class ConsultationRecordController {
             PatientDTO patient,
             ProviderDTO provider) {
 
-        public static CompleteResponse from(ConsultationRecord rec, Appointment appt) {
+        public static CompleteResponse from(ConsultationRecord rec, Appointment appt,
+                java.util.List<com.uthsorgo.entity.PatientMedication> medications) {
             ConsultationDTO c = ConsultationDTO.from(rec, appt);
             AppointmentDTO a = appt != null ? AppointmentDTO.from(appt) : null;
-            PatientDTO p = appt != null && appt.getPatient() != null ? PatientDTO.from(appt.getPatient()) : null;
+            PatientDTO p = appt != null && appt.getPatient() != null ? PatientDTO.from(appt.getPatient(), medications)
+                    : null;
             ProviderDTO d = appt != null && appt.getProvider() != null ? ProviderDTO.from(appt.getProvider()) : null;
             return new CompleteResponse(c, a, p, d);
         }
@@ -435,12 +445,22 @@ public class ConsultationRecordController {
             String firstName,
             String lastName,
             String email,
-            String phoneNumber) {
-        public static PatientDTO from(com.uthsorgo.user.PatientUser p) {
+            String phoneNumber,
+            java.time.LocalDate dateOfBirth,
+            String gender,
+            String address,
+            java.util.List<String> allergies,
+            java.util.List<MedicationDTO> currentMedications) {
+        public static PatientDTO from(com.uthsorgo.user.PatientUser p,
+                java.util.List<com.uthsorgo.entity.PatientMedication> meds) {
             String name = p.getName();
             String first = name != null ? name.split(" ", 2)[0] : null;
             String last = name != null && name.contains(" ") ? name.split(" ", 2)[1] : null;
-            return new PatientDTO(p.getId(), first, last, p.getEmail(), p.getPhone());
+            java.util.List<MedicationDTO> mapped = meds == null ? java.util.List.of()
+                    : meds.stream().map(MedicationDTO::from).toList();
+            String gender = p.getGender() != null ? p.getGender().name() : null;
+            return new PatientDTO(p.getId(), first, last, p.getEmail(), p.getPhone(), p.getDateOfBirth(), gender,
+                    p.getAddress(), p.getAllergies(), mapped);
         }
     }
 
@@ -449,12 +469,37 @@ public class ConsultationRecordController {
             String firstName,
             String lastName,
             String email,
-            String phoneNumber) {
+            String phoneNumber,
+            String specialization,
+            String licenseNumber) {
         public static ProviderDTO from(com.uthsorgo.user.ProviderUser d) {
             String name = d.getName();
             String first = name != null ? name.split(" ", 2)[0] : null;
             String last = name != null && name.contains(" ") ? name.split(" ", 2)[1] : null;
-            return new ProviderDTO(d.getId(), first, last, d.getEmail(), d.getPhone());
+            return new ProviderDTO(d.getId(), first, last, d.getEmail(), d.getPhone(), d.getSpecialization(),
+                    d.getLicenseNumber());
+        }
+    }
+
+    public record MedicationDTO(
+            UUID id,
+            String medicationName,
+            String dosage,
+            String frequency,
+            java.time.LocalDate startDate,
+            java.time.LocalDate endDate,
+            Boolean isActive,
+            String notes) {
+        public static MedicationDTO from(com.uthsorgo.entity.PatientMedication m) {
+            return new MedicationDTO(
+                    m.getId(),
+                    m.getMedicationName(),
+                    m.getDosage(),
+                    m.getFrequency(),
+                    m.getStartDate(),
+                    m.getEndDate(),
+                    m.getIsActive(),
+                    m.getNotes());
         }
     }
 }

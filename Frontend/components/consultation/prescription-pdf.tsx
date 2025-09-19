@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     backgroundColor: '#FFFFFF',
     padding: 30,
-    fontFamily: 'Roboto',
+    fontFamily: 'Helvetica',
     fontSize: 10,
     lineHeight: 1.4,
   },
@@ -253,7 +253,8 @@ const styles = StyleSheet.create({
 
   medicationItem: {
     backgroundColor: '#ffffff',
-    border: '1 solid #e5e7eb',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
     borderRadius: 4,
     padding: 10,
     marginBottom: 8,

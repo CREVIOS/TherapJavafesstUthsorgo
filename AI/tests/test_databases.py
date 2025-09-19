@@ -15,29 +15,29 @@ class TestHttpGetJson:
         mock_response = {"status": "success", "data": "test"}
 
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.request.url = "https://test.com"
-            mock_get.status_code = 200
-            mock_get.json.return_value = mock_response
-            mock_get.raise_for_status.return_value = None
+            mock_response_obj = MagicMock()
+            mock_response_obj.request.url = "https://test.com"
+            mock_response_obj.status_code = 200
+            mock_response_obj.json.return_value = mock_response
+            mock_response_obj.raise_for_status.return_value = None
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             result = await http_get_json("https://test.com", params={"q": "test"})
 
             assert result == mock_response
-            mock_get.assert_called_once()
+            mock_client.return_value.__aenter__.return_value.get.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_http_error_handling(self):
         """Test HTTP error handling"""
         with patch('httpx.AsyncClient') as mock_client:
-            mock_get = AsyncMock()
-            mock_get.raise_for_status.side_effect = httpx.HTTPStatusError(
+            mock_response_obj = MagicMock()
+            mock_response_obj.raise_for_status.side_effect = httpx.HTTPStatusError(
                 "404 Not Found", request=MagicMock(), response=MagicMock()
             )
 
-            mock_client.return_value.__aenter__.return_value.get = mock_get
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(return_value=mock_response_obj)
 
             with pytest.raises(httpx.HTTPStatusError):
                 await http_get_json("https://test.com")
