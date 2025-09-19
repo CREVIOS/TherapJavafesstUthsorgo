@@ -13,52 +13,36 @@ class ModernCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets? padding;
   final Gradient? gradient;
+  final Color? color;
+  final List<BoxShadow>? boxShadow;
 
   const ModernCard({
     super.key,
     required this.child,
     this.padding,
     this.gradient,
+    this.color,
+    this.boxShadow,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         gradient: gradient,
-        boxShadow: [
+        color: color ?? Colors.white,
+        boxShadow: boxShadow ?? [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: Colors.black.withOpacity(0.04),
+            offset: const Offset(0, 4),
+            blurRadius: 16,
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            padding: padding ?? const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: gradient ?? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withOpacity(0.9),
-                  Colors.white.withOpacity(0.7),
-                ],
-              ),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.3),
-                width: 1,
-              ),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: child,
-          ),
-        ),
+      child: Container(
+        padding: padding ?? const EdgeInsets.all(24),
+        child: child,
       ),
     );
   }
@@ -81,24 +65,27 @@ class DepartmentCard extends StatelessWidget {
 
   IconData _getIcon() {
     final lower = department.toLowerCase();
-    if (lower.contains('cardio') || lower.contains('heart')) return Icons.favorite;
-    if (lower.contains('neuro') || lower.contains('brain')) return Icons.psychology;
-    if (lower.contains('pediatric') || lower.contains('child')) return Icons.child_care;
-    if (lower.contains('ortho') || lower.contains('bone')) return Icons.accessibility_new;
-    if (lower.contains('derm') || lower.contains('skin')) return Icons.face;
-    if (lower.contains('emergency')) return Icons.emergency;
-    if (lower.contains('dental') || lower.contains('tooth')) return Icons.sentiment_satisfied;
-    if (lower.contains('eye') || lower.contains('ophthal')) return Icons.visibility;
-    return Icons.medical_services;
+    if (lower.contains('cardio') || lower.contains('heart')) return Icons.favorite_rounded;
+    if (lower.contains('neuro') || lower.contains('brain')) return Icons.psychology_rounded;
+    if (lower.contains('pediatric') || lower.contains('child')) return Icons.child_care_rounded;
+    if (lower.contains('ortho') || lower.contains('bone')) return Icons.accessibility_new_rounded;
+    if (lower.contains('derm') || lower.contains('skin')) return Icons.face_rounded;
+    if (lower.contains('emergency')) return Icons.emergency_rounded;
+    if (lower.contains('dental') || lower.contains('tooth')) return Icons.sentiment_satisfied_rounded;
+    if (lower.contains('eye') || lower.contains('ophthal')) return Icons.visibility_rounded;
+    return Icons.medical_services_rounded;
   }
 
   List<Color> _getGradient() {
     final gradients = [
-      [const Color(0xFF667EEA), const Color(0xFF764BA2)],
-      [const Color(0xFF11998E), const Color(0xFF38EF7D)],
-      [const Color(0xFFFF6B6B), const Color(0xFFFFE66D)],
-      [const Color(0xFF4ECDC4), const Color(0xFF44A08D)],
-      [const Color(0xFFF093FB), const Color(0xFFF5576C)],
+      [const Color(0xFF6366F1), const Color(0xFF8B5CF6)],
+      [const Color(0xFF10B981), const Color(0xFF059669)],
+      [const Color(0xFFF59E0B), const Color(0xFFEF4444)],
+      [const Color(0xFF3B82F6), const Color(0xFF1D4ED8)],
+      [const Color(0xFFEC4899), const Color(0xBE185D)],
+      [const Color(0xFF8B5CF6), const Color(0xFF7C3AED)],
+      [const Color(0xFF06B6D4), const Color(0xFF0891B2)],
+      [const Color(0xFFEF4444), const Color(0xFFDC2626)],
     ];
     return gradients[index % gradients.length];
   }
@@ -111,7 +98,7 @@ class DepartmentCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -120,68 +107,93 @@ class DepartmentCard extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: gradient[0].withOpacity(0.3),
-              blurRadius: 15,
               offset: const Offset(0, 8),
+              blurRadius: 24,
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            if (isRecommended)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.9),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.auto_awesome, size: 14, color: Colors.amber),
-                      SizedBox(width: 4),
-                      Text(
-                        'AI Pick',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          child: Stack(
+            children: [
+              if (isRecommended)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFBBF24), Color(0xFFF59E0B)],
                       ),
-                    ],
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFFBBF24).withOpacity(0.3),
+                          offset: const Offset(0, 2),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.auto_awesome_rounded, size: 14, color: Colors.white),
+                        SizedBox(width: 4),
+                        Text(
+                          'AI Pick',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                ).animate().scale(begin: const Offset(0.8, 0.8)).fadeIn(duration: 500.ms),
+
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.25),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            offset: const Offset(0, 4),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        _getIcon(),
+                        size: 32,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      department,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        height: 1.2,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.25),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      _getIcon(),
-                      size: 32,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    department,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -204,33 +216,42 @@ class ProviderCard extends StatelessWidget {
     return ModernCard(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         child: Column(
           children: [
             Row(
               children: [
                 // Avatar
                 Container(
-                  width: 60,
-                  height: 60,
+                  width: 64,
+                  height: 64,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
                     ),
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF6366F1).withOpacity(0.3),
+                        offset: const Offset(0, 4),
+                        blurRadius: 12,
+                      ),
+                    ],
                   ),
                   child: Center(
                     child: Text(
                       provider.initials,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 22,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 20),
 
                 // Provider info
                 Expanded(
@@ -244,30 +265,32 @@ class ProviderCard extends StatelessWidget {
                               provider.name,
                               style: const TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w700,
                                 color: Color(0xFF1A1D29),
+                                height: 1.2,
                               ),
                             ),
                           ),
                           if (provider.isVerified)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: Colors.green.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.green.withOpacity(0.3)),
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF10B981), Color(0xFF059669)],
+                                ),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.verified, size: 12, color: Colors.green),
+                                  Icon(Icons.verified_rounded, size: 14, color: Colors.white),
                                   SizedBox(width: 4),
                                   Text(
                                     'Verified',
                                     style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.green,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
@@ -275,39 +298,77 @@ class ProviderCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Text(
                         provider.specialization,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
                           color: Colors.grey[600],
+                          height: 1.3,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Row(
                         children: [
                           if (provider.experienceYears != null) ...[
-                            Icon(Icons.work_outline, size: 14, color: Colors.grey[500]),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${provider.experienceYears} years',
-                              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF3B82F6).withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.work_outline_rounded, size: 14, color: const Color(0xFF3B82F6)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${provider.experienceYears} years',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF3B82F6),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(width: 12),
                           ],
                           if (provider.rating != null) ...[
-                            Icon(Icons.star, size: 14, color: Colors.amber[600]),
-                            const SizedBox(width: 4),
-                            Text(
-                              provider.rating!.toStringAsFixed(1),
-                              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                            ),
-                            if (provider.totalReviews != null) ...[
-                              Text(
-                                ' (${provider.totalReviews})',
-                                style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B).withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8),
                               ),
-                            ],
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.star_rounded, size: 14, color: const Color(0xFFF59E0B)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    provider.rating!.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFFF59E0B),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (provider.totalReviews != null) ...[
+                                    Text(
+                                      ' (${provider.totalReviews})',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFFF59E0B),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ],
                         ],
                       ),
@@ -317,32 +378,44 @@ class ProviderCard extends StatelessWidget {
 
                 // Arrow
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF667EEA).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFF6366F1).withOpacity(0.1),
+                        const Color(0xFF8B5CF6).withOpacity(0.1),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
-                    Icons.arrow_forward_ios,
+                    Icons.arrow_forward_ios_rounded,
                     size: 16,
-                    color: Color(0xFF667EEA),
+                    color: Color(0xFF6366F1),
                   ),
                 ),
               ],
             ),
 
             if (provider.bio != null && provider.bio!.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(12),
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFFF8FAFB),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
                 ),
                 child: Text(
                   provider.bio!,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-                  maxLines: 2,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.grey[700],
+                    height: 1.4,
+                  ),
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -364,26 +437,35 @@ class ProviderSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ModernCard(
       gradient: const LinearGradient(
-        colors: [Color(0xFFE3F2FD), Color(0xFFF8F9FA)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFF8FAFB), Colors.white],
       ),
       child: Row(
         children: [
           Container(
-            width: 50,
-            height: 50,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
               ),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF6366F1).withOpacity(0.25),
+                  offset: const Offset(0, 4),
+                  blurRadius: 12,
+                ),
+              ],
             ),
             child: Center(
               child: Text(
                 provider.initials,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
                 ),
               ),
             ),
@@ -396,23 +478,34 @@ class ProviderSummaryCard extends StatelessWidget {
                 Text(
                   provider.name,
                   style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
                     color: Color(0xFF1A1D29),
+                    height: 1.2,
                   ),
                 ),
+                const SizedBox(height: 4),
                 Text(
                   provider.specialization,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
                     color: Colors.grey[600],
+                    height: 1.3,
                   ),
                 ),
               ],
             ),
           ),
           if (provider.isVerified)
-            const Icon(Icons.verified, color: Colors.green, size: 20),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 20),
+            ),
         ],
       ),
     );
@@ -464,47 +557,79 @@ class _DateSelectionCardState extends State<DateSelectionCard> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF667EEA).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.calendar_today, color: Color(0xFF667EEA)),
+                child: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 20),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               const Text(
                 'Select Date',
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
                   color: Color(0xFF1A1D29),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
           if (_isLoading)
-            const Center(child: CircularProgressIndicator())
+            Container(
+              height: 120,
+              child: const Center(
+                child: CircularProgressIndicator(
+                  color: Color(0xFF6366F1),
+                  strokeWidth: 3,
+                ),
+              ),
+            )
           else if (_availableDates.isEmpty)
-            Center(
-              child: Column(
-                children: [
-                  Icon(Icons.event_busy, size: 48, color: Colors.grey[400]),
-                  const SizedBox(height: 8),
-                  Text(
-                    'No available dates in the next 30 days',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
-                ],
+            Container(
+              height: 120,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFB),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.event_busy_rounded, size: 32, color: Colors.grey[400]),
+                    const SizedBox(height: 8),
+                    Text(
+                      'No available dates',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                    Text(
+                      'in the next 30 days',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.grey[500],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             )
           else
             SizedBox(
-              height: 100,
+              height: 120,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: _availableDates.length,
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 itemBuilder: (context, index) {
                   final date = _availableDates[index];
                   final isSelected = widget.selectedDate != null &&
@@ -513,27 +638,35 @@ class _DateSelectionCardState extends State<DateSelectionCard> {
                       date.year == widget.selectedDate!.year;
 
                   return Padding(
-                    padding: const EdgeInsets.only(right: 12),
+                    padding: const EdgeInsets.only(right: 16),
                     child: InkWell(
                       onTap: () => widget.onDateSelected(date),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 75,
-                        padding: const EdgeInsets.all(12),
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                        width: 80,
+                        padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           gradient: isSelected
                               ? const LinearGradient(
-                            colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                            colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
                           )
                               : null,
-                          color: isSelected ? null : Colors.grey[100],
-                          borderRadius: BorderRadius.circular(16),
+                          color: isSelected ? null : const Color(0xFFF8FAFB),
+                          borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: isSelected
                                 ? Colors.transparent
-                                : Colors.grey[300]!,
+                                : const Color(0xFFE5E7EB),
                           ),
+                          boxShadow: isSelected ? [
+                            BoxShadow(
+                              color: const Color(0xFF3B82F6).withOpacity(0.3),
+                              offset: const Offset(0, 4),
+                              blurRadius: 12,
+                            ),
+                          ] : [],
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -542,6 +675,7 @@ class _DateSelectionCardState extends State<DateSelectionCard> {
                               DateFormat('MMM').format(date),
                               style: TextStyle(
                                 fontSize: 12,
+                                fontWeight: FontWeight.w600,
                                 color: isSelected ? Colors.white : Colors.grey[600],
                               ),
                             ),
@@ -549,8 +683,8 @@ class _DateSelectionCardState extends State<DateSelectionCard> {
                             Text(
                               date.day.toString(),
                               style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
                                 color: isSelected ? Colors.white : const Color(0xFF1A1D29),
                               ),
                             ),
@@ -559,6 +693,7 @@ class _DateSelectionCardState extends State<DateSelectionCard> {
                               DateFormat('EEE').format(date),
                               style: TextStyle(
                                 fontSize: 12,
+                                fontWeight: FontWeight.w600,
                                 color: isSelected ? Colors.white : Colors.grey[600],
                               ),
                             ),
@@ -566,8 +701,8 @@ class _DateSelectionCardState extends State<DateSelectionCard> {
                         ),
                       ),
                     ).animate()
-                        .fadeIn(duration: 400.ms, delay: (50 * index).ms)
-                        .slideX(begin: 0.2),
+                        .fadeIn(duration: 400.ms, delay: (100 * index).ms)
+                        .slideX(begin: 0.3, curve: Curves.easeOutCubic),
                   );
                 },
               ),
@@ -637,79 +772,112 @@ class _TimeSlotSelectionCardState extends State<TimeSlotSelectionCard> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF11998E).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF10B981), Color(0xFF059669)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.access_time, color: Color(0xFF11998E)),
+                child: const Icon(Icons.access_time_rounded, color: Colors.white, size: 20),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               const Text(
                 'Select Time',
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
                   color: Color(0xFF1A1D29),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
           if (_isLoading)
-            const Center(child: CircularProgressIndicator())
+            Container(
+              height: 80,
+              child: const Center(
+                child: CircularProgressIndicator(
+                  color: Color(0xFF6366F1),
+                  strokeWidth: 3,
+                ),
+              ),
+            )
           else if (_availableSlots.isEmpty)
-            Center(
-              child: Column(
-                children: [
-                  Icon(Icons.schedule, size: 48, color: Colors.grey[400]),
-                  const SizedBox(height: 8),
-                  Text(
-                    'No available time slots for this date',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
-                ],
+            Container(
+              height: 80,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFB),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.schedule_rounded, size: 28, color: Colors.grey[400]),
+                    const SizedBox(height: 6),
+                    Text(
+                      'No available time slots for this date',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             )
           else
             Wrap(
               spacing: 12,
               runSpacing: 12,
-              children: _availableSlots.map((slot) {
+              children: _availableSlots.asMap().entries.map((entry) {
+                final index = entry.key;
+                final slot = entry.value;
                 final isSelected = widget.selectedTimeSlot == slot;
-                final index = _availableSlots.indexOf(slot);
 
                 return InkWell(
                   onTap: () => widget.onTimeSlotSelected(slot),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     decoration: BoxDecoration(
                       gradient: isSelected
                           ? const LinearGradient(
-                        colors: [Color(0xFF11998E), Color(0xFF38EF7D)],
+                        colors: [Color(0xFF10B981), Color(0xFF059669)],
                       )
                           : null,
-                      color: isSelected ? null : Colors.grey[100],
-                      borderRadius: BorderRadius.circular(12),
+                      color: isSelected ? null : const Color(0xFFF8FAFB),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isSelected
                             ? Colors.transparent
-                            : Colors.grey[300]!,
+                            : const Color(0xFFE5E7EB),
                       ),
+                      boxShadow: isSelected ? [
+                        BoxShadow(
+                          color: const Color(0xFF10B981).withOpacity(0.3),
+                          offset: const Offset(0, 2),
+                          blurRadius: 8,
+                        ),
+                      ] : [],
                     ),
                     child: Text(
                       slot.displayText,
                       style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                         color: isSelected ? Colors.white : const Color(0xFF1A1D29),
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       ),
                     ),
                   ).animate()
-                      .fadeIn(duration: 400.ms, delay: (30 * index).ms)
-                      .scale(begin: const Offset(0.8, 0.8)),
+                      .fadeIn(duration: 400.ms, delay: (50 * index).ms)
+                      .scale(begin: const Offset(0.9, 0.9), curve: Curves.easeOutBack),
                 );
               }).toList(),
             ),
@@ -739,63 +907,75 @@ class ConsultationTypeSelector extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFF6B6B).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEC4899), Color(0xFFBE185D)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.video_settings, color: Color(0xFFFF6B6B)),
+                child: const Icon(Icons.video_settings_rounded, color: Colors.white, size: 20),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               const Text(
                 'Consultation Type',
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
                   color: Color(0xFF1A1D29),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
-          ...consultationTypes.map((type) {
+          ...consultationTypes.asMap().entries.map((entry) {
+            final index = entry.key;
+            final type = entry.value;
             final isSelected = selectedType == type.id;
-            final index = consultationTypes.indexOf(type);
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: InkWell(
                 onTap: () => onTypeSelected(type.id),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(20),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(16),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: isSelected
                         ? LinearGradient(colors: type.gradientColors)
                         : null,
-                    color: isSelected ? null : Colors.grey[50],
-                    borderRadius: BorderRadius.circular(16),
+                    color: isSelected ? null : const Color(0xFFF8FAFB),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isSelected
                           ? Colors.transparent
-                          : Colors.grey[200]!,
+                          : const Color(0xFFE5E7EB),
                       width: 2,
                     ),
+                    boxShadow: isSelected ? [
+                      BoxShadow(
+                        color: type.gradientColors[0].withOpacity(0.3),
+                        offset: const Offset(0, 4),
+                        blurRadius: 12,
+                      ),
+                    ] : [],
                   ),
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? Colors.white.withOpacity(0.3)
+                              ? Colors.white.withOpacity(0.25)
                               : type.color.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Icon(
                           type.icon,
+                          size: 24,
                           color: isSelected ? Colors.white : type.color,
                         ),
                       ),
@@ -807,30 +987,41 @@ class ConsultationTypeSelector extends StatelessWidget {
                             Text(
                               type.label,
                               style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
                                 color: isSelected ? Colors.white : const Color(0xFF1A1D29),
+                                height: 1.2,
                               ),
                             ),
+                            const SizedBox(height: 4),
                             Text(
                               type.description,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
                                 color: isSelected
                                     ? Colors.white.withOpacity(0.9)
                                     : Colors.grey[600],
+                                height: 1.3,
                               ),
                             ),
                           ],
                         ),
                       ),
                       if (isSelected)
-                        const Icon(Icons.check_circle, color: Colors.white),
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                        ),
                     ],
                   ),
                 ).animate()
-                    .fadeIn(duration: 400.ms, delay: (50 * index).ms)
-                    .slideX(begin: 0.1),
+                    .fadeIn(duration: 400.ms, delay: (100 * index).ms)
+                    .slideX(begin: 0.2, curve: Curves.easeOutCubic),
               ),
             );
           }).toList(),
@@ -853,23 +1044,23 @@ class AppointmentCard extends StatelessWidget {
 
   IconData _getConsultationIcon() {
     switch (appointment.consultationType.toUpperCase()) {
-      case 'VIDEO': return Icons.videocam;
-      case 'AUDIO': return Icons.phone;
-      case 'CHAT': return Icons.chat;
-      case 'PERSON': return Icons.person;
-      case 'EMERGENCY': return Icons.emergency;
-      default: return Icons.medical_services;
+      case 'VIDEO': return Icons.videocam_rounded;
+      case 'AUDIO': return Icons.phone_rounded;
+      case 'CHAT': return Icons.chat_bubble_rounded;
+      case 'PERSON': return Icons.person_rounded;
+      case 'EMERGENCY': return Icons.emergency_rounded;
+      default: return Icons.medical_services_rounded;
     }
   }
 
   Color _getStatusColor() {
     switch (appointment.status.toUpperCase()) {
-      case 'SCHEDULED': return Colors.blue;
-      case 'CONFIRMED': return Colors.green;
-      case 'IN_PROGRESS': return Colors.orange;
-      case 'COMPLETED': return Colors.grey;
-      case 'CANCELLED': return Colors.red;
-      default: return Colors.grey;
+      case 'SCHEDULED': return const Color(0xFF3B82F6);
+      case 'CONFIRMED': return const Color(0xFF10B981);
+      case 'IN_PROGRESS': return const Color(0xFFF59E0B);
+      case 'COMPLETED': return const Color(0xFF6B7280);
+      case 'CANCELLED': return const Color(0xFFEF4444);
+      default: return const Color(0xFF6B7280);
     }
   }
 
@@ -882,13 +1073,22 @@ class AppointmentCard extends StatelessWidget {
             children: [
               // Date container
               Container(
-                width: 70,
-                padding: const EdgeInsets.all(12),
+                width: 80,
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
                   ),
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF6366F1).withOpacity(0.3),
+                      offset: const Offset(0, 4),
+                      blurRadius: 12,
+                    ),
+                  ],
                 ),
                 child: Column(
                   children: [
@@ -897,27 +1097,31 @@ class AppointmentCard extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       appointment.date.day.toString(),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       DateFormat('EEE').format(appointment.date),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 20),
 
               // Appointment details
               Expanded(
@@ -928,34 +1132,70 @@ class AppointmentCard extends StatelessWidget {
                       Text(
                         appointment.provider!.name,
                         style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
                           color: Color(0xFF1A1D29),
+                          height: 1.2,
                         ),
                       ),
+                      const SizedBox(height: 4),
                       Text(
                         appointment.provider!.specialization,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
                           color: Colors.grey[600],
+                          height: 1.3,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
-                        Icon(Icons.access_time, size: 14, color: Colors.grey[500]),
-                        const SizedBox(width: 4),
-                        Text(
-                          appointment.startTime.format(context),
-                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF3B82F6).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.access_time_rounded, size: 14, color: const Color(0xFF3B82F6)),
+                              const SizedBox(width: 4),
+                              Text(
+                                appointment.startTime.format(context),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF3B82F6),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: 12),
-                        Icon(_getConsultationIcon(), size: 14, color: Colors.grey[500]),
-                        const SizedBox(width: 4),
-                        Text(
-                          appointment.consultationType,
-                          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(_getConsultationIcon(), size: 14, color: const Color(0xFF10B981)),
+                              const SizedBox(width: 4),
+                              Text(
+                                appointment.consultationType,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF10B981),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -967,27 +1207,38 @@ class AppointmentCard extends StatelessWidget {
               Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: _getStatusColor().withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _getStatusColor().withOpacity(0.2),
+                      ),
                     ),
                     child: Text(
                       appointment.status,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         color: _getStatusColor(),
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   if (appointment.status.toUpperCase() == 'SCHEDULED') ...[
-                    const SizedBox(height: 8),
-                    IconButton(
-                      onPressed: onCancel,
-                      icon: const Icon(Icons.cancel_outlined),
-                      color: Colors.red,
-                      iconSize: 20,
+                    const SizedBox(height: 12),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: IconButton(
+                        onPressed: onCancel,
+                        icon: const Icon(Icons.cancel_outlined),
+                        color: const Color(0xFFEF4444),
+                        iconSize: 20,
+                        padding: const EdgeInsets.all(8),
+                        constraints: const BoxConstraints(),
+                      ),
                     ),
                   ],
                 ],
@@ -996,17 +1247,23 @@ class AppointmentCard extends StatelessWidget {
           ),
 
           if (appointment.notes != null && appointment.notes!.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFFF8FAFB),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
               ),
               child: Text(
                 appointment.notes!,
-                style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey[700],
+                  height: 1.4,
+                ),
               ),
             ),
           ],

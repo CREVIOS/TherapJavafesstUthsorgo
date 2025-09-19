@@ -65,6 +65,8 @@ dependencies:
   mobile_scanner: ^6.0.2
   firebase_messaging: ^16.0.1
   intl: ^0.20.2
+  file_picker: ^8.0.3
+  crypto: ^3.0.5
 
 dev_dependencies:
   flutter_test:

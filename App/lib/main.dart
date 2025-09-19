@@ -9,6 +9,7 @@ import 'services/auth_service.dart';
 import 'screens/auth_gate.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'services/patient_health_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ApiService()),
         ChangeNotifierProvider(create: (_) => HealthProfileService()),
         ChangeNotifierProvider(create: (_) => AppointmentService()),
+        ChangeNotifierProvider(create: (_) => PatientHealthService()),
       ],
       child: MaterialApp(
         title: 'Medical AI Assistant',

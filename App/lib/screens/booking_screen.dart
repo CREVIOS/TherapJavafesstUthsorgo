@@ -212,10 +212,25 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red.shade600,
+        content: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.error_outline, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message, style: const TextStyle(fontWeight: FontWeight.w500))),
+          ],
+        ),
+        backgroundColor: const Color(0xFFDC2626),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.all(20),
+        elevation: 6,
       ),
     );
   }
@@ -223,10 +238,25 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
   void _showSuccess(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.green.shade600,
+        content: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message, style: const TextStyle(fontWeight: FontWeight.w500))),
+          ],
+        ),
+        backgroundColor: const Color(0xFF10B981),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.all(20),
+        elevation: 6,
       ),
     );
   }
@@ -234,72 +264,76 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      body: Stack(
-        children: [
-          // Background gradient
-          Container(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment.topRight,
-                radius: 1.2,
-                colors: [Color(0xFFE3F2FD), Color(0xFFF8F9FA)],
-              ),
-            ),
+      backgroundColor: const Color(0xFFF8FAFB),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFFF8FAFB),
+              Color(0xFFEDF2F7),
+            ],
+            stops: [0.0, 1.0],
           ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Modern App Bar
+              _buildModernAppBar(),
 
-          SafeArea(
-            child: Column(
-              children: [
-                // Modern App Bar
-                _buildModernAppBar(),
+              // Tab Bar
+              _buildTabBar(),
 
-                // Tab Bar
-                _buildTabBar(),
-
-                // Content
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildBookingTab(),
-                      _buildUpcomingTab(),
-                    ],
-                  ),
+              // Content
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildBookingTab(),
+                    _buildUpcomingTab(),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildModernAppBar() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0A000000),
+            offset: Offset(0, 1),
+            blurRadius: 3,
+          ),
+        ],
+      ),
       child: Row(
         children: [
           if (_currentStep > 1) ...[
-            IconButton(
-              onPressed: _goBack,
-              icon: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.9),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(Icons.arrow_back_ios_new, size: 18),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
               ),
-            ),
-            const SizedBox(width: 12),
+              child: IconButton(
+                onPressed: _goBack,
+                icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+                color: const Color(0xFF374151),
+                padding: const EdgeInsets.all(12),
+                constraints: const BoxConstraints(),
+              ),
+            ).animate().scale(begin: const Offset(0.8, 0.8)).fadeIn(duration: 300.ms),
+            const SizedBox(width: 16),
           ],
           Expanded(
             child: Column(
@@ -307,89 +341,111 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
               children: [
                 Text(
                   _getStepTitle(),
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  style: const TextStyle(
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1A1D29),
+                    color: Color(0xFF1A1D29),
+                    height: 1.2,
                   ),
-                ),
+                ).animate().fadeIn(duration: 400.ms).slideX(begin: -0.1),
+                const SizedBox(height: 4),
                 Text(
                   _getStepSubtitle(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF6B7280),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF6B7280),
+                    height: 1.3,
                   ),
-                ),
+                ).animate().fadeIn(duration: 400.ms, delay: 100.ms).slideX(begin: -0.1),
               ],
             ),
           ),
           _buildStepIndicator(),
         ],
       ),
-    ).animate().fadeIn(duration: 400.ms);
+    );
   }
 
   String _getStepTitle() {
     switch (_currentStep) {
-      case 1: return 'Select Department';
+      case 1: return 'Choose Department';
       case 2: return _selectedDepartment ?? 'Select Doctor';
-      case 3: return 'Schedule Appointment';
+      case 3: return 'Schedule Time';
       default: return 'Book Appointment';
     }
   }
 
   String _getStepSubtitle() {
     switch (_currentStep) {
-      case 1: return 'Choose your medical specialty';
+      case 1: return 'Select your medical specialty';
       case 2: return 'Pick your preferred doctor';
-      case 3: return 'Select date and time';
+      case 3: return 'Choose date and time';
       default: return '';
     }
   }
 
   Widget _buildStepIndicator() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.9),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+        ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
+            color: const Color(0xFF6366F1).withOpacity(0.25),
             offset: const Offset(0, 4),
+            blurRadius: 12,
           ),
         ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: List.generate(3, (index) {
-          final step = index + 1;
-          final isActive = step <= _currentStep;
-          return Container(
-            margin: EdgeInsets.only(left: index > 0 ? 8 : 0),
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isActive ? Theme.of(context).primaryColor : Colors.grey.shade300,
+        children: [
+          Text(
+            'Step $_currentStep',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
-          );
-        }),
+          ),
+          const SizedBox(width: 8),
+          ...List.generate(3, (index) {
+            final step = index + 1;
+            final isActive = step <= _currentStep;
+            return Container(
+              margin: EdgeInsets.only(left: index > 0 ? 6 : 0),
+              width: isActive ? 16 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: isActive ? Colors.white : Colors.white.withOpacity(0.4),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ).animate().scale(
+              duration: 300.ms,
+              curve: Curves.easeOutBack,
+            );
+          }),
+        ],
       ),
-    );
+    ).animate().scale(begin: const Offset(0.9, 0.9)).fadeIn(duration: 500.ms);
   }
 
   Widget _buildTabBar() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      padding: const EdgeInsets.all(4),
+      margin: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.9),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withOpacity(0.04),
+            offset: const Offset(0, 2),
+            blurRadius: 8,
           ),
         ],
       ),
@@ -398,44 +454,108 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
         indicator: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           gradient: const LinearGradient(
-            colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+            colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
           ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF6366F1).withOpacity(0.3),
+              offset: const Offset(0, 4),
+              blurRadius: 8,
+            ),
+          ],
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         labelColor: Colors.white,
         unselectedLabelColor: const Color(0xFF6B7280),
-        tabs: const [
-          Tab(text: 'Book New', icon: Icon(Icons.add_circle_outline)),
-          Tab(text: 'Upcoming', icon: Icon(Icons.calendar_today)),
+        labelStyle: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+        tabs: [
+          Tab(
+            height: 48,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.add_circle_outline_rounded, size: 20),
+                const SizedBox(width: 8),
+                const Text('Book New'),
+              ],
+            ),
+          ),
+          Tab(
+            height: 48,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.calendar_today_rounded, size: 20),
+                const SizedBox(width: 8),
+                const Text('Upcoming'),
+              ],
+            ),
+          ),
         ],
       ),
-    );
+    ).animate().fadeIn(duration: 600.ms).slideY(begin: -0.1);
   }
 
   Widget _buildBookingTab() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: [
           // AI Triage Card
-          if (_currentStep == 1) _buildTriageCard(),
-
-          const SizedBox(height: 20),
+          if (_currentStep == 1) ...[
+            _buildTriageCard(),
+            const SizedBox(height: 24),
+          ],
 
           // Multi-step content
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
+            duration: const Duration(milliseconds: 400),
+            switchInCurve: Curves.easeInOut,
+            switchOutCurve: Curves.easeInOut,
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return SlideTransition(
+                position: animation.drive(
+                  Tween<Offset>(
+                    begin: const Offset(0.3, 0),
+                    end: Offset.zero,
+                  ).chain(CurveTween(curve: Curves.easeInOut)),
+                ),
+                child: FadeTransition(opacity: animation, child: child),
+              );
+            },
             child: _buildStepContent(),
           ),
+
+          const SizedBox(height: 32),
         ],
       ),
     );
   }
 
   Widget _buildTriageCard() {
-    return ModernCard(
-      gradient: const LinearGradient(
-        colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF6366F1).withOpacity(0.3),
+            offset: const Offset(0, 8),
+            blurRadius: 24,
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,12 +563,12 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(Icons.psychology, color: Colors.white, size: 24),
+                child: const Icon(Icons.psychology_rounded, color: Colors.white, size: 28),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -457,15 +577,21 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
                   children: [
                     Text(
                       'AI Doctor Matching',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
                         color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                        height: 1.2,
                       ),
                     ),
+                    const SizedBox(height: 4),
                     Text(
-                      'Describe symptoms for personalized recommendations',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      'Describe your symptoms for personalized recommendations',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                         color: Colors.white.withOpacity(0.9),
+                        height: 1.4,
                       ),
                     ),
                   ],
@@ -473,98 +599,132 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
 
-          TextField(
-            controller: _symptomsController,
-            maxLines: 3,
-            style: const TextStyle(color: Colors.white),
-            decoration: InputDecoration(
-              hintText: 'e.g., Chest pain for 2 days, shortness of breath...',
-              hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-              filled: true,
-              fillColor: Colors.white.withOpacity(0.1),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.white.withOpacity(0.3)),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withOpacity(0.2)),
+            ),
+            child: TextField(
+              controller: _symptomsController,
+              maxLines: 4,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
               ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.white.withOpacity(0.3)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Colors.white, width: 2),
+              decoration: InputDecoration(
+                hintText: 'e.g., Chest pain for 2 days, shortness of breath, feeling dizzy...',
+                hintStyle: TextStyle(
+                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 15,
+                ),
+                filled: false,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.all(16),
               ),
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 56,
             child: ElevatedButton(
               onPressed: _isAnalyzing ? null : _analyzeSymptomsWithTriage,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF667EEA),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                foregroundColor: const Color(0xFF6366F1),
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shadowColor: Colors.black.withOpacity(0.1),
               ),
               child: _isAnalyzing
-                  ? const SizedBox(
+                  ? SizedBox(
                 width: 24,
                 height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor: AlwaysStoppedAnimation<Color>(const Color(0xFF6366F1)),
+                ),
               )
                   : const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.search),
-                  SizedBox(width: 8),
-                  Text('Find Matching Doctors', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Icon(Icons.auto_awesome_rounded, size: 22),
+                  SizedBox(width: 12),
+                  Text(
+                    'Find Matching Doctors',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
 
           if (_firstAid != null && _firstAid!.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.withOpacity(0.5)),
+                color: const Color(0xFFFBBF24).withOpacity(0.2),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFBBF24).withOpacity(0.4)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, color: Colors.amber.shade300, size: 20),
-                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBBF24).withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.warning_amber_rounded,
+                          color: const Color(0xFFFBBF24),
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Text(
                         'Immediate First Aid',
                         style: TextStyle(
-                          color: Colors.amber.shade300,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFFFBBF24),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Text(
                     _firstAid!,
-                    style: TextStyle(color: Colors.white.withOpacity(0.9)),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withOpacity(0.95),
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
-            ),
+            ).animate().scale(begin: const Offset(0.95, 0.95)).fadeIn(duration: 400.ms),
           ],
         ],
       ),
-    ).animate().fadeIn(duration: 400.ms).scale(begin: const Offset(0.95, 0.95));
+    ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1);
   }
 
   Widget _buildStepContent() {
@@ -589,7 +749,7 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
         crossAxisCount: 2,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 1.2,
+        childAspectRatio: 1.1,
       ),
       itemCount: _departments.length,
       itemBuilder: (context, index) {
@@ -600,31 +760,49 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
           isRecommended: dept == _recommendedDepartment,
           onTap: () => _selectDepartment(dept),
         ).animate()
-            .fadeIn(duration: 400.ms, delay: (50 * index).ms)
-            .scale(begin: const Offset(0.8, 0.8));
+            .fadeIn(duration: 400.ms, delay: (100 * index).ms)
+            .scale(begin: const Offset(0.8, 0.8), curve: Curves.easeOutBack);
       },
     );
   }
 
   Widget _buildProviderList() {
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(),
+      return Container(
+        padding: const EdgeInsets.all(60),
+        child: Column(
+          children: [
+            const CircularProgressIndicator(
+              color: Color(0xFF6366F1),
+              strokeWidth: 3,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Loading doctors...',
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
     return Column(
       key: const ValueKey('providers'),
-      children: _providers.map((provider) {
-        final index = _providers.indexOf(provider);
+      children: _providers.asMap().entries.map((entry) {
+        final index = entry.key;
+        final provider = entry.value;
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: ProviderCard(
             provider: provider,
             onTap: () => _selectProvider(provider),
           ).animate()
-              .fadeIn(duration: 400.ms, delay: (50 * index).ms)
-              .slideX(begin: 0.2),
+              .fadeIn(duration: 400.ms, delay: (100 * index).ms)
+              .slideX(begin: 0.3, curve: Curves.easeOutCubic),
         );
       }).toList(),
     );
@@ -670,39 +848,114 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
         const SizedBox(height: 32),
 
         // Confirm Button
-        SizedBox(
+        Container(
           width: double.infinity,
           height: 56,
+          decoration: BoxDecoration(
+            gradient: (_selectedDate != null && _selectedTimeSlot != null)
+                ? const LinearGradient(
+              colors: [Color(0xFF10B981), Color(0xFF059669)],
+            )
+                : null,
+            color: (_selectedDate != null && _selectedTimeSlot != null)
+                ? null
+                : Colors.grey[300],
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: (_selectedDate != null && _selectedTimeSlot != null)
+                ? [
+              BoxShadow(
+                color: const Color(0xFF10B981).withOpacity(0.3),
+                offset: const Offset(0, 4),
+                blurRadius: 12,
+              ),
+            ]
+                : [],
+          ),
           child: ElevatedButton(
             onPressed: (_selectedDate != null && _selectedTimeSlot != null)
                 ? _confirmBooking
                 : null,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
+              backgroundColor: Colors.transparent,
               foregroundColor: Colors.white,
+              elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              elevation: 4,
             ),
             child: _isLoading
-                ? const CircularProgressIndicator(color: Colors.white)
+                ? const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2.5,
+              ),
+            )
                 : const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.check_circle, size: 24),
+                Icon(Icons.check_circle_rounded, size: 24),
                 SizedBox(width: 12),
                 Text(
                   'Confirm Appointment',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
           ),
         ),
       ],
-    ).animate().fadeIn(duration: 400.ms);
+    ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1);
   }
 
   Widget _buildUpcomingTab() {
+    if (_upcomingAppointments.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Icon(
+                  Icons.calendar_today_rounded,
+                  size: 48,
+                  color: Colors.grey[400],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'No upcoming appointments',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A1D29),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Book your first appointment to get started',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey[600],
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ).animate().fadeIn(duration: 600.ms).scale(begin: const Offset(0.9, 0.9));
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.all(20),
       itemCount: _upcomingAppointments.length,
@@ -715,11 +968,11 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
             onCancel: () async {
               await _appointmentService.cancelAppointment(appointment.id);
               await _loadUpcomingAppointments();
-              _showSuccess('Appointment cancelled');
+              _showSuccess('Appointment cancelled successfully');
             },
           ).animate()
-              .fadeIn(duration: 400.ms, delay: (50 * index).ms)
-              .slideY(begin: 0.2),
+              .fadeIn(duration: 400.ms, delay: (100 * index).ms)
+              .slideY(begin: 0.2, curve: Curves.easeOutCubic),
         );
       },
     );

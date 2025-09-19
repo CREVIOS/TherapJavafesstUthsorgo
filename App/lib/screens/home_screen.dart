@@ -1,13 +1,13 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'medical_analysis_screen.dart';
-import 'medicine_identification_screen.dart';
 import 'booking_screen.dart';
 import 'health_profile_screen.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import 'provider_appointments_screen.dart';
+import 'patient_health_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -111,13 +111,13 @@ class HomeScreen extends StatelessWidget {
 
                     _buildModernFeatureCard(
                       context,
-                      title: 'Medicine ID',
-                      subtitle: 'Identify medicines instantly',
-                      icon: Icons.medication_liquid,
+                      title: 'Health',
+                      subtitle: 'Manage medications and tests',
+                      icon: Icons.health_and_safety,
                       gradient: const LinearGradient(
                         colors: [Color(0xFF11998E), Color(0xFF38EF7D)],
                       ),
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicineIdentificationScreen())),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PatientHealthScreen())),
                     ).animate().fadeIn(duration: 400.ms, delay: 200.ms).slideX(begin: 0.3),
 
                     const SizedBox(height: 16),
@@ -231,41 +231,44 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _ModernBottomItem(
-                        icon: Icons.favorite,
-                        label: 'Analysis',
-                        color: const Color(0xFF667EEA),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicalAnalysisScreen())),
-                      ),
-                      _ModernBottomItem(
-                        icon: isProvider ? Icons.qr_code_scanner : Icons.calendar_today_rounded,
-                        label: isProvider ? 'Appointments' : 'Booking',
-                        color: const Color(0xFFFF6B6B),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => isProvider
-                                ? const ProviderAppointmentsScreen()
-                                : const BookingScreen(),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _ModernBottomItem(
+                          icon: Icons.favorite,
+                          label: 'Analysis',
+                          color: const Color(0xFF667EEA),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicalAnalysisScreen())),
+                        ),
+                        _ModernBottomItem(
+                          icon: isProvider ? Icons.qr_code_scanner : Icons.calendar_today_rounded,
+                          label: isProvider ? 'Appointments' : 'Booking',
+                          color: const Color(0xFFFF6B6B),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => isProvider
+                                  ? const ProviderAppointmentsScreen()
+                                  : const BookingScreen(),
+                            ),
                           ),
                         ),
-                      ),
-                      _ModernBottomItem(
-                        icon: Icons.medication_liquid,
-                        label: 'Identify',
-                        color: const Color(0xFF11998E),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicineIdentificationScreen())),
-                      ),
-                      _ModernBottomItem(
-                        icon: Icons.person_pin_rounded,
-                        label: 'Profile',
-                        color: const Color(0xFF4ECDC4),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthProfileScreen())),
-                      ),
-                    ],
+                        _ModernBottomItem(
+                          icon: Icons.health_and_safety,
+                          label: 'Health',
+                          color: const Color(0xFF11998E),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PatientHealthScreen())),
+                        ),
+                        _ModernBottomItem(
+                          icon: Icons.person_pin_rounded,
+                          label: 'Profile',
+                          color: const Color(0xFF4ECDC4),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthProfileScreen())),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

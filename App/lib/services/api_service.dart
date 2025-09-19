@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -96,6 +96,57 @@ class ApiService extends ChangeNotifier {
       final text = b.toString().trim();
       _lastResponse = text;
       return text;
+    } catch (e) {
+      _error = 'Error analyzing query: $e';
+      return _error!;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<String> analyzeTextMultimodal(String text) async {
+    _setLoading(true);
+    _error = null;
+    try {
+      final url = _uri('/multimodal/analyze');
+      final res = await http
+          .post(url, headers: {'Content-Type': 'application/json'}, body: jsonEncode({'text': text}))
+          .timeout(const Duration(seconds: 60));
+
+      if (res.statusCode != 200) {
+        throw Exception('Server responded with ${res.statusCode}: ${res.body}');
+      }
+
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final findings = (data['findings'] ?? '').toString();
+      final risks = (data['risks'] as List?)?.cast<dynamic>() ?? const [];
+      final recs = (data['recommendations'] as List?)?.cast<dynamic>() ?? const [];
+      final citations = (data['citations'] as List?)?.cast<dynamic>() ?? const [];
+
+      final b = StringBuffer();
+      if (findings.isNotEmpty) b.writeln(findings.trim());
+      if (risks.isNotEmpty) {
+        b.writeln('\nPotential risks:');
+        for (final r in risks) {
+          b.writeln('• ${r.toString()}');
+        }
+      }
+      if (recs.isNotEmpty) {
+        b.writeln('\nRecommendations:');
+        for (final r in recs) {
+          b.writeln('• ${r.toString()}');
+        }
+      }
+      final linksText = _formatLinks(citations);
+      if (linksText.isNotEmpty) {
+        b.writeln('\n$linksText');
+      }
+
+      b.writeln('\nNote: This is general information only. Consult a healthcare professional.');
+
+      final textOut = b.toString().trim();
+      _lastResponse = textOut;
+      return textOut;
     } catch (e) {
       _error = 'Error analyzing query: $e';
       return _error!;
