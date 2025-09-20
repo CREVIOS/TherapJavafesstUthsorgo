@@ -19,6 +19,8 @@ public interface PatientMedicationRepository extends JpaRepository<PatientMedica
     
     List<PatientMedication> findByPatientIdAndIsActiveTrue(UUID patientId);
     
+    List<PatientMedication> findByPatientId(UUID patientId);
+    
     List<PatientMedication> findByPrescribedBy(ProviderUser provider);
     
     @Query("SELECT m FROM PatientMedication m WHERE m.patient = :patient AND m.isActive = true " +

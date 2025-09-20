@@ -125,39 +125,7 @@ CREATE TABLE provider_unavailable (                     -- one-off unavailabilit
     reason VARCHAR(255)                                 -- optional reason
 );
 
--- -----------------------------
--- HEALTH MANAGEMENT
--- -----------------------------
--- Health Plans JSONB Structure Documentation:
--- dietary_plan: {
---   plan_goals: string[],
---   general_guidelines: { maintain: string[], avoid: string[] },
---   nutritional_targets: [{ nutrient: string, target_value: number, unit: string }]
--- }
--- exercise_plan: {
---   plan_goals: string[],
---   goals: string[],  -- UI also expects this field
---   general_guidelines: { warm_up: string, cool_down: string, avoid: string[] },
---   weekly_schedule: [{ 
---     focus: string, 
---     activities: [{ name: string, type: string, intensity: string, notes: string }],
---     no_of_day_in_week: string 
---   }]
--- }
--- monitoring_schedule: {
---   parameters: [{
---     metric_name: string,
---     unit: string,
---     timing: string,
---     frequency: string,
---     instructions: string,
---     target_range: [{ component: string, min?: number, max?: number }],
---     critical_range: {  -- Required for emergency alerts
---       thresholds: [{ component: string, min?: number, max?: number }],
---       action: string
---     }
---   }]
--- }
+
 CREATE TABLE health_plans (                             -- diet/exercise plan for a patient
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
@@ -225,15 +193,37 @@ CREATE TABLE patient_medications (                      -- medications for a pat
     consultation_id UUID REFERENCES consultation_records(id) -- tie to consult -- newly added
 );
 
-CREATE TABLE medication_reminders (                     -- one reminder per med/time
+-- Create single ultra-simple medication_reminders table
+CREATE TABLE medication_reminders (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     medication_id UUID NOT NULL REFERENCES patient_medications(id) ON DELETE CASCADE,
     patient_id UUID NOT NULL REFERENCES patient_users(user_id) ON DELETE CASCADE,
-    scheduled_time TIME,                                -- time to remind
-    time_of_day VARCHAR(50),                            -- e.g., morning
-    reminder_active BOOLEAN DEFAULT TRUE,               -- is active
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    
+    -- Reminder scheduling
+    scheduled_time TIME NOT NULL,                    -- When to send (08:00, 14:00, 20:00)
+    time_of_day VARCHAR(50) NOT NULL,               -- morning, afternoon, evening, night
+    days_of_week INTEGER[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6,7] CHECK (
+        array_length(days_of_week, 1) > 0
+    ),
+    
+    -- Status
+    is_active BOOLEAN DEFAULT TRUE,
+    medication_active BOOLEAN DEFAULT TRUE,
+    
+    -- ALL LOGGING IN ONE PLACE - No separate tables needed!
+    last_sent_at TIMESTAMP WITH TIME ZONE,          -- When reminder was last sent
+    last_taken_at TIMESTAMP WITH TIME ZONE,         -- When medication was last taken
+    last_missed_at TIMESTAMP WITH TIME ZONE,        -- When medication was last missed
+    total_sent_count INTEGER DEFAULT 0,             -- Total reminders sent
+    total_taken_count INTEGER DEFAULT 0,            -- Total times taken
+    total_missed_count INTEGER DEFAULT 0,           -- Total times missed
+    last_notes TEXT,                                -- Last notes from patient
+    
+    -- Timestamps
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
 
 -- -----------------------------
 -- APPOINTMENTS & TELEMEDICINE
@@ -456,6 +446,8 @@ CREATE INDEX idx_diagnostic_patient_date
     ON diagnostic_assessments(patient_id, assessment_date DESC);
 CREATE INDEX idx_medications_patient_active
     ON patient_medications(patient_id) WHERE is_active = TRUE;
+CREATE INDEX idx_medication_reminders_notification_tracking
+    ON medication_reminders(last_notification_sent, notification_count_today);
 CREATE INDEX idx_emergency_active
     ON emergency_alerts(patient_id, severity, created_at DESC)
     WHERE status != 'RESOLVED';
@@ -844,3 +836,217 @@ END $$;
 -- To migrate existing health plans to include missing UI fields, run:
 -- SELECT migrate_health_plans_for_ui();
 -- This will add 'goals' field to exercise_plan and 'critical_range' to monitoring parameters
+
+-- Create simple indexes
+CREATE INDEX idx_medication_reminders_patient_active 
+    ON medication_reminders(patient_id, is_active) 
+    WHERE is_active = TRUE;
+
+CREATE INDEX idx_medication_reminders_scheduled_time 
+    ON medication_reminders(scheduled_time, days_of_week);
+
+CREATE INDEX idx_medication_reminders_medication 
+    ON medication_reminders(medication_id);
+
+-- Function to send a reminder (updates all tracking in one go)
+CREATE OR REPLACE FUNCTION send_medication_reminder(reminder_uuid UUID)
+RETURNS BOOLEAN AS $$
+DECLARE
+    reminder_exists BOOLEAN;
+BEGIN
+    -- Update the reminder with sent timestamp and increment count
+    UPDATE medication_reminders 
+    SET 
+        last_sent_at = NOW(),
+        total_sent_count = total_sent_count + 1,
+        updated_at = NOW()
+    WHERE id = reminder_uuid 
+      AND is_active = TRUE
+    RETURNING TRUE INTO reminder_exists;
+    
+    RETURN COALESCE(reminder_exists, FALSE);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Function to log medication taken (updates all tracking in one go)
+CREATE OR REPLACE FUNCTION log_medication_taken(reminder_uuid UUID, notes TEXT DEFAULT NULL)
+RETURNS BOOLEAN AS $$
+DECLARE
+    reminder_exists BOOLEAN;
+BEGIN
+    -- Update the reminder with taken timestamp and increment count
+    UPDATE medication_reminders 
+    SET 
+        last_taken_at = NOW(),
+        total_taken_count = total_taken_count + 1,
+        last_notes = COALESCE(notes, last_notes),
+        updated_at = NOW()
+    WHERE id = reminder_uuid 
+      AND is_active = TRUE
+    RETURNING TRUE INTO reminder_exists;
+    
+    RETURN COALESCE(reminder_exists, FALSE);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Function to log medication missed (updates all tracking in one go)
+CREATE OR REPLACE FUNCTION log_medication_missed(reminder_uuid UUID, notes TEXT DEFAULT NULL)
+RETURNS BOOLEAN AS $$
+DECLARE
+    reminder_exists BOOLEAN;
+BEGIN
+    -- Update the reminder with missed timestamp and increment count
+    UPDATE medication_reminders 
+    SET 
+        last_missed_at = NOW(),
+        total_missed_count = total_missed_count + 1,
+        last_notes = COALESCE(notes, last_notes),
+        updated_at = NOW()
+    WHERE id = reminder_uuid 
+      AND is_active = TRUE
+    RETURNING TRUE INTO reminder_exists;
+    
+    RETURN COALESCE(reminder_exists, FALSE);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Function to get all active reminders for a patient
+CREATE OR REPLACE FUNCTION get_patient_medication_reminders(patient_uuid UUID)
+RETURNS TABLE(
+    reminder_id UUID,
+    medication_name VARCHAR(255),
+    dosage VARCHAR(100),
+    scheduled_time TIME,
+    time_of_day VARCHAR(50),
+    days_of_week INTEGER[],
+    last_sent_at TIMESTAMP WITH TIME ZONE,
+    last_taken_at TIMESTAMP WITH TIME ZONE,
+    last_missed_at TIMESTAMP WITH TIME ZONE,
+    total_sent_count INTEGER,
+    total_taken_count INTEGER,
+    total_missed_count INTEGER,
+    compliance_rate DECIMAL(5,2),
+    last_notes TEXT
+)
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        mr.id as reminder_id,
+        pm.medication_name,
+        pm.dosage,
+        mr.scheduled_time,
+        mr.time_of_day,
+        mr.days_of_week,
+        mr.last_sent_at,
+        mr.last_taken_at,
+        mr.last_missed_at,
+        mr.total_sent_count,
+        mr.total_taken_count,
+        mr.total_missed_count,
+        CASE 
+            WHEN mr.total_sent_count > 0 THEN 
+                ROUND((mr.total_taken_count::DECIMAL / mr.total_sent_count) * 100, 2)
+            ELSE 0 
+        END as compliance_rate,
+        mr.last_notes
+    FROM medication_reminders mr
+    JOIN patient_medications pm ON mr.medication_id = pm.id
+    WHERE mr.patient_id = patient_uuid
+      AND mr.is_active = TRUE
+      AND pm.is_active = TRUE
+    ORDER BY mr.scheduled_time;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Function to get reminders due now
+CREATE OR REPLACE FUNCTION get_reminders_due_now()
+RETURNS TABLE(
+    reminder_id UUID,
+    patient_id UUID,
+    medication_name VARCHAR(255),
+    scheduled_time TIME,
+    time_of_day VARCHAR(50),
+    fcm_token TEXT
+)
+AS $$
+DECLARE
+    current_dow INTEGER;
+BEGIN
+    current_dow := EXTRACT(DOW FROM CURRENT_DATE);
+    
+    RETURN QUERY
+    SELECT 
+        mr.id as reminder_id,
+        mr.patient_id,
+        pm.medication_name,
+        mr.scheduled_time,
+        mr.time_of_day,
+        u.fcm_token
+    FROM medication_reminders mr
+    JOIN patient_medications pm ON mr.medication_id = pm.id
+    JOIN users u ON mr.patient_id = u.id
+    WHERE mr.is_active = TRUE
+      AND pm.is_active = TRUE
+      AND mr.scheduled_time = CURRENT_TIME
+      AND current_dow = ANY(mr.days_of_week)
+      AND u.fcm_token IS NOT NULL
+      AND u.push_notifications_enabled = TRUE;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Create trigger for updated_at
+CREATE TRIGGER update_medication_reminders_updated_at
+    BEFORE UPDATE ON medication_reminders
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Migration function for existing data
+CREATE OR REPLACE FUNCTION migrate_to_ultra_simple_reminders()
+RETURNS INTEGER AS $$
+DECLARE
+    med_record RECORD;
+    reminder_count INTEGER := 0;
+    time_slots TEXT[] := ARRAY['morning', 'afternoon', 'evening'];
+    time_values TIME[] := ARRAY['08:00'::TIME, '14:00'::TIME, '20:00'::TIME];
+    i INTEGER;
+BEGIN
+    -- Migrate medications that had reminder fields
+    FOR med_record IN 
+        SELECT id, patient_id, morning_time, afternoon_time, night_time, 
+               time_of_day, frequency_per_day, reminder_enabled
+        FROM patient_medications 
+        WHERE reminder_enabled = TRUE
+    LOOP
+        -- Create reminders based on the time fields that were set
+        IF med_record.morning_time IS NOT NULL THEN
+            INSERT INTO medication_reminders (medication_id, patient_id, scheduled_time, time_of_day)
+            VALUES (med_record.id, med_record.patient_id, med_record.morning_time, 'morning');
+            reminder_count := reminder_count + 1;
+        END IF;
+        
+        IF med_record.afternoon_time IS NOT NULL THEN
+            INSERT INTO medication_reminders (medication_id, patient_id, scheduled_time, time_of_day)
+            VALUES (med_record.id, med_record.patient_id, med_record.afternoon_time, 'afternoon');
+            reminder_count := reminder_count + 1;
+        END IF;
+        
+        IF med_record.night_time IS NOT NULL THEN
+            INSERT INTO medication_reminders (medication_id, patient_id, scheduled_time, time_of_day)
+            VALUES (med_record.id, med_record.patient_id, med_record.night_time, 'evening');
+            reminder_count := reminder_count + 1;
+        END IF;
+        
+        -- If no specific times but had frequency_per_day, create default reminders
+        IF med_record.morning_time IS NULL AND med_record.afternoon_time IS NULL AND med_record.night_time IS NULL 
+           AND med_record.frequency_per_day IS NOT NULL THEN
+            FOR i IN 1..LEAST(med_record.frequency_per_day, 3) LOOP
+                INSERT INTO medication_reminders (medication_id, patient_id, scheduled_time, time_of_day)
+                VALUES (med_record.id, med_record.patient_id, time_values[i], time_slots[i]);
+                reminder_count := reminder_count + 1;
+            END LOOP;
+        END IF;
+    END LOOP;
+    
+    RETURN reminder_count;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

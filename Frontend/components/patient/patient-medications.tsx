@@ -24,7 +24,8 @@ import {
   User,
   Bell,
   Activity,
-  Info
+  Info,
+  RefreshCw
 } from "lucide-react"
 
 import { useAuth } from "@/contexts/auth-context"
@@ -37,8 +38,13 @@ import {
   toggleMedicationReminder,
   deleteMedicationReminder,
   getTodaysMedicationSchedule,
+  markMedicationTaken,
+  markMedicationMissed,
+  getAdherenceStats,
+  getTodaysMedicationLog,
+  getMissedMedications,
 } from "@/lib/api"
-import type { MedicationReminder, MedicationResponse } from "@/lib/api"
+import type { MedicationReminder, MedicationResponse, MedicationTakenLog, AdherenceStats } from "@/lib/api"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -94,6 +100,9 @@ export function PatientMedications() {
   const [savingReminder, setSavingReminder] = useState(false)
   const [medReminders, setMedReminders] = useState<MedicationReminder[]>([])
   const [loadingReminders, setLoadingReminders] = useState(false)
+  const [medicationLogs, setMedicationLogs] = useState<MedicationTakenLog[]>([])
+  const [adherenceStats, setAdherenceStats] = useState<AdherenceStats | null>(null)
+  const [loadingLogs, setLoadingLogs] = useState(false)
 
   useEffect(() => {
     const load = async () => {
@@ -146,22 +155,27 @@ export function PatientMedications() {
   useEffect(() => {
     const loadTodaysSchedule = async () => {
       if (!state.user?.id) return
-      console.log("loadTodaysSchedule called with medications:", medications.length, medications)
       try {
-        // Temporarily bypass API call for testing
-        console.log("Skipping API call for testing, using medications directly")
-        const items: any[] = []
+        const reminders = await getTodaysMedicationSchedule(state.user.id)
+        const items = reminders.map(reminder => ({
+          time: reminder.scheduledTime ? 
+            (reminder.scheduledTime.includes('T') ? 
+              reminder.scheduledTime.split('T')[1].slice(0, 5) : 
+              reminder.scheduledTime.slice(0, 5)) : '--:--',
+          medication: reminder.medication?.medicationName || 'Unknown Medication',
+          status: 'pending' as const,
+          timeOfDay: reminder.timeOfDay || 'custom',
+          reminderId: reminder.id,
+          active: reminder.reminderActive
+        }))
         
         if (items.length === 0) {
           // Fallback to derived schedule from medication times if no reminders
           const derived: Array<{ time: string; medication: string; status: "pending"|"taken"; timeOfDay?: string }> = []
-          console.log("No reminders found, creating derived schedule from medications:", medications)
           medications.forEach(m => {
-            console.log("Processing medication:", m.name, "morning:", m.morningTime, "afternoon:", m.afternoonTime, "night:", m.nightTime)
             const push = (t?: string, timeOfDay?: string) => {
               if (!t) return
               const fmt = t.length === 5 ? t : t.slice(0,5)
-              console.log("Adding to schedule:", fmt, timeOfDay, m.name)
               derived.push({ 
                 time: fmt, 
                 medication: `${m.name} ${m.dosage}`, 
@@ -169,7 +183,6 @@ export function PatientMedications() {
                 timeOfDay: timeOfDay || 'custom'
               })
             }
-            // Use the actual field names from the API response
             push(m.morningTime, 'morning')
             push(m.afternoonTime, 'afternoon')
             push(m.nightTime, 'night')
@@ -184,16 +197,13 @@ export function PatientMedications() {
               })
             }
           })
-          // Sort by time
           derived.sort((a, b) => a.time.localeCompare(b.time))
-          console.log("Final derived schedule:", derived)
           setTodaySchedule(derived)
         } else {
           setTodaySchedule(items)
         }
       } catch (error) {
         console.error("Failed to load today's medication schedule", error)
-        console.log("Error details:", error)
         // Fallback to derived schedule on error
         const derived: Array<{ time: string; medication: string; status: "pending"|"taken"; timeOfDay?: string }> = []
         medications.forEach(m => {
@@ -207,12 +217,10 @@ export function PatientMedications() {
               timeOfDay: timeOfDay || 'custom'
             })
           }
-          // Use the actual field names from the API response
           push(m.morningTime, 'morning')
           push(m.afternoonTime, 'afternoon')
           push(m.nightTime, 'night')
           
-          // If no specific times are set, add a default entry
           if (!m.morningTime && !m.afternoonTime && !m.nightTime) {
             derived.push({
               time: '08:00',
@@ -222,7 +230,6 @@ export function PatientMedications() {
             })
           }
         })
-        // Sort by time
         derived.sort((a, b) => a.time.localeCompare(b.time))
         setTodaySchedule(derived)
       }
@@ -253,6 +260,61 @@ export function PatientMedications() {
     if (!reminderOpenFor?.id) return
     refreshRemindersForMedication(reminderOpenFor.id)
   }, [refreshRemindersForMedication, reminderOpenFor?.id])
+
+  const loadMedicationLogs = useCallback(async () => {
+    if (!state.user?.id) return
+    setLoadingLogs(true)
+    try {
+      const [logs, stats, reminders] = await Promise.all([
+        getTodaysMedicationLog(state.user.id),
+        getAdherenceStats(state.user.id),
+        listMedicationReminders(state.user.id, new Date().toISOString(), new Date().toISOString())
+      ])
+      setMedicationLogs(logs)
+      setAdherenceStats(stats)
+      setMedReminders(reminders)
+    } catch (error) {
+      console.error("Failed to load medication logs", error)
+      setError("Failed to load medication logs")
+    } finally {
+      setLoadingLogs(false)
+    }
+  }, [state.user?.id])
+
+  const handleMarkTaken = useCallback(async (reminderId: string) => {
+    if (!state.user?.id) return
+    try {
+      await markMedicationTaken(state.user.id, reminderId)
+      await loadMedicationLogs() // Refresh logs
+    } catch (error) {
+      console.error("Failed to mark medication as taken", error)
+      setError("Failed to mark medication as taken")
+    }
+  }, [state.user?.id, loadMedicationLogs])
+
+  const handleMarkMissed = useCallback(async (reminderId: string) => {
+    if (!state.user?.id) return
+    try {
+      await markMedicationMissed(state.user.id, reminderId)
+      await loadMedicationLogs() // Refresh logs
+    } catch (error) {
+      console.error("Failed to mark medication as missed", error)
+      setError("Failed to mark medication as missed")
+    }
+  }, [state.user?.id, loadMedicationLogs])
+
+  useEffect(() => {
+    loadMedicationLogs()
+  }, [loadMedicationLogs])
+
+  // Real-time updates - refresh medication logs every 30 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadMedicationLogs()
+    }, 30000) // 30 seconds
+
+    return () => clearInterval(interval)
+  }, [loadMedicationLogs])
 
   const healthAlerts = [
     {
@@ -667,7 +729,7 @@ export function PatientMedications() {
                                           className="bg-white hover:bg-gray-50"
                                           onClick={async () => {
                                             if (!state.user?.id) return
-                                            const shouldActivate = reminder.reminderActive === false
+                                        const shouldActivate = reminder.reminderActive === false
                                             await toggleMedicationReminder(state.user.id, reminder.id, shouldActivate)
                                             refreshRemindersForMedication(medication.id)
                                           }}
@@ -792,17 +854,14 @@ export function PatientMedications() {
                                       return
                                     }
                                     
-                                    // Convert to timezone-aware format
-                                    const offsetMinutes = new Date().getTimezoneOffset()
-                                    const sign = offsetMinutes > 0 ? '-' : '+'
-                                    const abs = Math.abs(offsetMinutes)
-                                    const offH = String(Math.floor(abs/60)).padStart(2,'0')
-                                    const offM = String(abs%60).padStart(2,'0')
-                                    const timeWithTz = `${timeStr}${sign}${offH}:${offM}`
+                                    // Use time directly as LocalTime format (HH:mm:ss)
+                                    const timeWithSeconds = timeStr.includes(':') && timeStr.split(':').length === 2 
+                                      ? `${timeStr}:00` 
+                                      : timeStr
                                     
                                     await createMedicationReminder(state.user.id, {
                                       medicationId: reminderOpenFor.id,
-                                      scheduledTime: timeWithTz,
+                                      scheduledTime: timeWithSeconds,
                                       timeOfDay: reminderTimeOfDay,
                                       reminderActive: true,
                                       daysOfWeek: reminderDaysOfWeek,
@@ -852,70 +911,137 @@ export function PatientMedications() {
         <TabsContent value="schedule" className="space-y-6">
             <Card className="shadow-lg border-blue-100 overflow-hidden">
             <CardHeader className="py-2.5 bg-gradient-to-r from-blue-50 to-teal-50 border-b border-blue-100">
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-blue-600 animate-pulse" />
-                Today&apos;s Medication Schedule
-              </CardTitle>
-              <CardDescription className="text-sm">Track your daily medication intake</CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-blue-600 animate-pulse" />
+                    Today&apos;s Medication Schedule
+                  </CardTitle>
+                  <CardDescription className="text-sm">Track your daily medication intake</CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={loadMedicationLogs}
+                  disabled={loadingLogs}
+                  className="flex items-center gap-2"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loadingLogs ? 'animate-spin' : ''}`} />
+                  Refresh
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="pt-0 space-y-4">
-              <ScrollArea className="h-[400px] pr-4">
-              {todaySchedule.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="text-gray-500 mb-4">No medication schedule found</div>
-                  <div className="text-sm text-gray-400 mb-4">
-                    {medications.length > 0 
-                      ? "Medications are loaded but no schedule times are set. Please add reminders for your medications."
-                      : "No medications found. Please add medications first."
-                    }
-                  </div>
-                  {/* Debug info */}
-                  <div className="text-xs text-gray-300 mt-4">
-                    Debug: {medications.length} medications loaded
-                    {medications.length > 0 && (
-                      <div className="mt-2">
-                        {medications.map((med, idx) => (
-                          <div key={idx} className="text-left">
-                            {med.name}: morning={med.morningTime}, afternoon={med.afternoonTime}, night={med.nightTime}
-                          </div>
-                        ))}
+              {/* Adherence Stats */}
+              {adherenceStats && 
+               typeof adherenceStats.adherencePercentage === 'number' && 
+               typeof adherenceStats.takenCount === 'number' && 
+               typeof adherenceStats.totalCount === 'number' && (
+                <div className="bg-gradient-to-r from-green-50 to-blue-50 p-4 rounded-lg border border-green-200">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-semibold text-gray-900">Adherence Rate</h3>
+                      <p className="text-sm text-gray-600">Last 30 days</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-2xl font-bold text-green-600">
+                        {adherenceStats.adherencePercentage.toFixed(1)}%
                       </div>
-                    )}
+                      <div className="text-sm text-gray-600">
+                        {adherenceStats.takenCount} of {adherenceStats.totalCount} doses
+                      </div>
+                    </div>
+                  </div>
+                  <Progress 
+                    value={adherenceStats.adherencePercentage} 
+                    className="mt-2 h-2"
+                  />
+                </div>
+              )}
+
+              <ScrollArea className="h-[400px] pr-4">
+              {loadingLogs ? (
+                <div className="text-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                  <p className="text-sm text-gray-500 mt-2">Loading medication logs...</p>
+                </div>
+              ) : medicationLogs.length === 0 ? (
+                <div className="text-center py-8">
+                  <div className="text-gray-500 mb-4">No medication logs found for today</div>
+                  <div className="text-sm text-gray-400 mb-4">
+                    Medication logs are created automatically when you have active reminders.
                   </div>
                 </div>
               ) : (
                 ['morning','afternoon','night'].map(section => {
-                  const sectionItems = todaySchedule.filter(i => (i.timeOfDay || 'custom') === section)
+                  const sectionLogs = medicationLogs.filter(log => {
+                    // Find the corresponding reminder to get time of day
+                    const reminder = medReminders.find(r => r.id === log.reminderId)
+                    return reminder?.timeOfDay === section
+                  })
                   return (
                   <div key={section}>
                     <div className="sticky top-0 z-10 bg-gradient-to-r from-blue-50/70 to-teal-50/70 backdrop-blur text-sm font-semibold text-gray-700 mb-2 capitalize px-2 py-1 rounded">{section}</div>
                     <div className="space-y-3">
-                      {sectionItems.map((item, index) => (
-                        <div key={`${section}-${index}`} className="group flex items-center justify-between p-3 border rounded-lg bg-white/50 hover:bg-white shadow-sm hover:shadow-md transition-all duration-300 border-blue-100">
-                      <div className="flex items-center gap-4">
-                        <div className="text-center min-w-[80px]">
-                          <div className="font-bold text-gray-700">{item.time}</div>
+                      {sectionLogs.map((log) => {
+                        const reminder = medReminders.find(r => r.id === log.reminderId)
+                        const medication = medications.find(m => m.id === reminder?.medicationId)
+                        return (
+                        <div key={log.id} className="group flex items-center justify-between p-3 border rounded-lg bg-white/50 hover:bg-white shadow-sm hover:shadow-md transition-all duration-300 border-blue-100">
+                          <div className="flex items-center gap-4">
+                            <div className="text-center min-w-[80px]">
+                              <div className="font-bold text-gray-700">
+                                {reminder?.scheduledTime ? 
+                                  (() => {
+                                    const timeStr = String(reminder.scheduledTime);
+                                    return timeStr.includes('T') ? timeStr.split('T')[1].slice(0, 5) : timeStr.slice(0, 5);
+                                  })() : '--:--'
+                                }
+                              </div>
+                            </div>
+                            <div>
+                              <div className="font-medium">
+                                {medication?.name || log.medication?.medicationName || 'Unknown Medication'}
+                              </div>
+                              <div className="text-sm text-gray-600">
+                                {medication?.dosage || log.medication?.dosage || ''}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {log.wasTaken ? (
+                              <Badge className="bg-green-100 text-green-800">
+                                <CheckCircle className="w-3 h-3 mr-1" />
+                                Taken
+                              </Badge>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <Badge className="bg-yellow-100 text-yellow-800">
+                                  <Clock className="w-3 h-3 mr-1" />
+                                  Pending
+                                </Badge>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleMarkTaken(log.reminderId)}
+                                  className="bg-green-600 hover:bg-green-700 text-white"
+                                >
+                                  Mark Taken
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleMarkMissed(log.reminderId)}
+                                  className="border-red-200 text-red-600 hover:bg-red-50"
+                                >
+                                  Mark Missed
+                                </Button>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-medium">{item.medication}</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {item.status === "taken" ? (
-                          <Badge className="bg-green-100 text-green-800">
-                            <CheckCircle className="w-3 h-3 mr-1" />
-                            Taken
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-yellow-100 text-yellow-800">
-                            <Clock className="w-3 h-3 mr-1" />
-                            Pending
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                      {sectionItems.length === 0 && (
+                        )
+                      })}
+                      {sectionLogs.length === 0 && (
                         <div className="text-sm text-gray-500">No {section} doses</div>
                       )}
                     </div>

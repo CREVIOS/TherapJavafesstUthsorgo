@@ -1,5 +1,7 @@
 package com.uthsorgo.controller;
 
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.uthsorgo.entity.PatientMedication;
 import com.uthsorgo.entity.ConsultationRecord;
 import com.uthsorgo.service.MedicationService;
@@ -145,6 +147,7 @@ public class MedicationController {
         return ResponseEntity.noContent().build();
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record MedicationRequest(
             String medicationName,
             String dosage,
@@ -161,6 +164,7 @@ public class MedicationController {
             Boolean reminderEnabled) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record MedicationUpdateRequest(
             String medicationName,
             String dosage,
@@ -176,6 +180,7 @@ public class MedicationController {
             Boolean reminderEnabled) {
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record MedicationResponse(
             UUID id,
             String medicationName,

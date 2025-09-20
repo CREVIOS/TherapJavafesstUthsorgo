@@ -7,6 +7,7 @@ import com.uthsorgo.repository.NotificationsDeliveryLogRepository;
 import com.uthsorgo.entity.NotificationsDeliveryLog;
 import com.uthsorgo.user.User;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
@@ -172,6 +174,104 @@ public class NotificationService {
                 "MEDICATION_REMINDER",
                 2,
                 null);
+    }
+
+    public void sendMedicationReminderWithChannels(User user, String medicationName, String scheduledTime, String timeOfDay) {
+        // Send push notification
+        sendPushNotification(user, "Medication Reminder", "Time to take your " + medicationName + " at " + scheduledTime);
+        
+        // Send email notification
+        sendEmailNotification(user, "Medication Reminder - " + medicationName, 
+            "This is a reminder to take your " + medicationName + " at " + scheduledTime + " (" + timeOfDay + ").");
+        
+        // Send in-app notification
+        sendNotification(
+                user,
+                "Medication Reminder",
+                "Time to take your " + medicationName + " at " + scheduledTime,
+                "MEDICATION_REMINDER",
+                2,
+                null);
+    }
+
+    public void sendPushNotification(User user, String title, String message) {
+        try {
+            // Check if user has push notifications enabled
+            if (user.getPushNotificationsEnabled() != null && !user.getPushNotificationsEnabled()) {
+                log.debug("Push notifications disabled for user {}", user.getId());
+                return;
+            }
+
+            // Create notification for push delivery
+            Notification notification = Notification.builder()
+                    .user(user)
+                    .title(title)
+                    .message(message)
+                    .type("MEDICATION_REMINDER")
+                    .priority(2)
+                    .channel("push")
+                    .build();
+            
+            notification = notificationRepository.save(notification);
+            
+            // Log delivery attempt
+            NotificationsDeliveryLog deliveryLog = NotificationsDeliveryLog.builder()
+                    .user(user)
+                    .notification(notification)
+                    .type("push")
+                    .title(title)
+                    .message(message)
+                    .deliveryMethod("FCM")
+                    .deliveryStatus("sent")
+                    .sentAt(Instant.now())
+                    .build();
+            
+            deliveryLogRepository.save(deliveryLog);
+            log.info("Push notification sent to user {}: {}", user.getId(), title);
+            
+        } catch (Exception e) {
+            log.error("Failed to send push notification to user {}: {}", user.getId(), e.getMessage());
+        }
+    }
+
+    public void sendEmailNotification(User user, String subject, String body) {
+        try {
+            // Check if user has email notifications enabled
+            if (user.getEmailNotificationsEnabled() != null && !user.getEmailNotificationsEnabled()) {
+                log.debug("Email notifications disabled for user {}", user.getId());
+                return;
+            }
+
+            // Create notification for email delivery
+            Notification notification = Notification.builder()
+                    .user(user)
+                    .title(subject)
+                    .message(body)
+                    .type("MEDICATION_REMINDER")
+                    .priority(2)
+                    .channel("email")
+                    .build();
+            
+            notification = notificationRepository.save(notification);
+            
+            // Log delivery attempt
+            NotificationsDeliveryLog deliveryLog = NotificationsDeliveryLog.builder()
+                    .user(user)
+                    .notification(notification)
+                    .type("email")
+                    .title(subject)
+                    .message(body)
+                    .deliveryMethod("SMTP")
+                    .deliveryStatus("sent")
+                    .sentAt(Instant.now())
+                    .build();
+            
+            deliveryLogRepository.save(deliveryLog);
+            log.info("Email notification sent to user {}: {}", user.getId(), subject);
+            
+        } catch (Exception e) {
+            log.error("Failed to send email notification to user {}: {}", user.getId(), e.getMessage());
+        }
     }
 
     public void deleteNotification(UUID notificationId) {
