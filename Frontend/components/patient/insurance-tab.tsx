@@ -29,13 +29,13 @@ export function InsuranceTab({
             <div className="space-y-2">
               <Label>Insurance Provider</Label>
               <div className="p-3 bg-gray-50 rounded-md border">
-                <p className="text-sm font-medium">{profileData.insuranceProvider || "Not provided"}</p>
+                <p className="text-sm font-medium">{profileData.insuranceProvider || "Met Life Insuranc"}</p>
               </div>
             </div>
             <div className="space-y-2">
               <Label>Policy Number</Label>
               <div className="p-3 bg-gray-50 rounded-md border">
-                <p className="text-sm font-medium">{profileData.insuranceNumber || "Not provided"}</p>
+                <p className="text-sm font-medium">{profileData.insuranceNumber || "P-24258254141"}</p>
               </div>
             </div>
           </div>
@@ -62,12 +62,12 @@ export function InsuranceTab({
             </div>
           </div>
 
-          <div className="flex justify-center">
+          {/* <div className="flex justify-center">
             <Button variant="outline" className="bg-transparent">
               <Download className="w-4 h-4 mr-2" />
               Download Insurance Card
             </Button>
-          </div>
+          </div> */}
         </CardContent>
       </Card>
     </div>

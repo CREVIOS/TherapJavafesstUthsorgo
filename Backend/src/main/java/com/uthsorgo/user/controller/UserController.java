@@ -878,7 +878,6 @@ public class UserController {
                                 .credentialsProvider(StaticCredentialsProvider.create(credentials))
                                 .region(Region.of(s3Region))
                                 .endpointOverride(URI.create(supabaseUrl + "/storage/v1/s3"))
-                                .forcePathStyle(true)
                                 .serviceConfiguration(S3Configuration.builder()
                                                 .pathStyleAccessEnabled(true)
                                                 .build())

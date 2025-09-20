@@ -65,6 +65,20 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
   const painIntensity = diagnosticResults.painIntensity || {}
   const areaSymptoms = diagnosticResults.areaSymptoms || {}
 
+  // Extract test results from diagnostic results
+  const extractTestResults = (diagnosticResults: any) => {
+    const testResults: any[] = []
+    if (diagnosticResults.testResults && Array.isArray(diagnosticResults.testResults)) {
+      return diagnosticResults.testResults.map((test: any) => ({
+        testName: test.testName || test.name || 'Unknown Test',
+        result: test.result || test.value || 'Pending',
+        normalRange: test.normalRange || test.referenceRange,
+        abnormal: test.abnormal || test.isAbnormal || false
+      }))
+    }
+    return testResults
+  }
+
   // Parse follow-up instructions
   const parseInstructions = (text?: string): string[] => {
     if (!text) return []
@@ -183,7 +197,10 @@ export function transformConsultationToPrescription(data: CompleteConsultationDa
           line.toLowerCase().includes('scan') ||
           line.toLowerCase().includes('blood')
         )
-      : []
+      : [],
+
+    // Test Results
+    testResults: extractTestResults(diagnosticResults)
   }
 
   return prescriptionData
@@ -308,7 +325,28 @@ export function createSamplePrescriptionData(): PrescriptionData {
     // Additional Instructions
     followUpInstructions: 'Return if chest pain worsens or if you experience severe shortness of breath.',
     nextAppointmentDate: format(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'),
+    followUpRequired: true,
     diagnosticTests: ['ECG', 'Chest X-ray', 'Cardiac enzymes'],
+    testResults: [
+      {
+        testName: 'Complete Blood Count (CBC)',
+        result: 'WBC: 7.2, RBC: 4.5, Hemoglobin: 12.8 g/dL',
+        normalRange: 'WBC: 4.5-11.0, RBC: 4.2-5.4, Hgb: 12.0-15.5 g/dL',
+        abnormal: false
+      },
+      {
+        testName: 'Troponin I',
+        result: '0.8 ng/mL',
+        normalRange: '< 0.4 ng/mL',
+        abnormal: true
+      },
+      {
+        testName: 'ECG',
+        result: 'Normal sinus rhythm, no ST changes',
+        normalRange: 'Normal',
+        abnormal: false
+      }
+    ],
     dietaryAdvice: ['Avoid caffeinated beverages', 'Increase fluid intake'],
     restrictions: ['Avoid heavy lifting', 'No strenuous exercise for 1 week']
   }

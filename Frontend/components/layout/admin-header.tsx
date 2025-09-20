@@ -186,11 +186,11 @@ export function AdminHeader({
                 <Link href="/admin/profile" className="flex-1">Profile</Link>
                 <DropdownMenuShortcut>⇧P</DropdownMenuShortcut>
               </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer">
+              {/* <DropdownMenuItem className="cursor-pointer">
                 <Settings className="h-4 w-4 mr-2" />
                 <Link href="/admin/settings" className="flex-1">Settings</Link>
                 <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
-              </DropdownMenuItem>
+              </DropdownMenuItem> */}
               <DropdownMenuItem className="cursor-pointer">
                 <HelpCircle className="h-4 w-4 mr-2" />
                 <span>Help</span>

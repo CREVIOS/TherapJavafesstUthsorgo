@@ -22,6 +22,9 @@ import { EmergencyContactTab } from "./emergency-contact-tab"
 import { InsuranceTab } from "./insurance-tab"
 import { EditProfileDialog } from "./edit-profile-dialog"
 import { ProfileImageChangeDialog } from "../profile/profile-image-change-dialog"
+import { Document, Page, Text, View, StyleSheet, Image as PdfImage, pdf } from "@react-pdf/renderer"
+import QRCode from "react-qr-code"
+import { renderToStaticMarkup } from "react-dom/server"
 
 // Helper functions for blood type conversion
 function formatBloodTypeForDisplay(bloodType: string | null): string {
@@ -128,6 +131,7 @@ export function PatientProfile() {
   const [isLoading, setIsLoading] = useState(true)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null)
+  const [isGeneratingId, setIsGeneratingId] = useState(false)
   
   // Patient state based on database schema fields
   const [profileData, setProfileData] = useState<PatientProfile>({
@@ -176,7 +180,6 @@ export function PatientProfile() {
           setIsLoading(true)
           
           console.log("📡 [PATIENT PROFILE] Making API call to patient profiles endpoint...");
-          // Using the new patient profiles endpoint
           console.log("Fetching patient profile data with ID:", state.user.id)
           const data = await apiGet<PatientProfileApiResponse>(`/patient-profiles/${state.user.id}`)
           
@@ -811,9 +814,198 @@ export function PatientProfile() {
                 <Edit className="w-4 h-4 mr-2" />
                 Edit Profile
               </Button>
-              <Button variant="outline" size="sm">
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={async () => {
+                  try {
+                    setIsGeneratingId(true)
+                    // Build compact payload for QR
+                    const payload = {
+                      v: 1,
+                      id: profileData.id,
+                      name: profileData.name,
+                      email: profileData.email,
+                      phone: profileData.phone,
+                      dob: profileData.dateOfBirth || null,
+                      gender: profileData.gender || null,
+                      bloodType: formatBloodTypeForDisplay(profileData.bloodType || null as any),
+                      allergies: (profileData.allergies || []).slice(0, 10),
+                      emergencyContact: profileData.emergencyContact || { name: "", phone: "", email: "" },
+                      insurance: {
+                        provider: (profileData as any)?.insurance_provider || "",
+                        number: (profileData as any)?.insurance_number || "",
+                      },
+                      ts: Date.now()
+                    }
+
+                    const base64urlEncode = (str: string) => {
+                      const b64 = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(str))) : Buffer.from(str, 'utf8').toString('base64')
+                      return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+                    }
+                    const payloadStr = JSON.stringify(payload)
+                    const encoded = base64urlEncode(payloadStr)
+                    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+                    const qrUrl = `${origin}/medical-id#${encoded}`
+
+                    // Generate QR PNG data URL from SVG markup
+                    const svgMarkup = renderToStaticMarkup(
+                      <QRCode value={qrUrl} size={256} fgColor="#111827" bgColor="#ffffff" />
+                    )
+                    const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`
+                    const qrPngDataUrl: string = await new Promise((resolve, reject) => {
+                      const img: HTMLImageElement = new window.Image()
+                      img.onload = () => {
+                        const canvas = document.createElement('canvas')
+                        canvas.width = img.width
+                        canvas.height = img.height
+                        const ctx = canvas.getContext('2d')
+                        if (!ctx) return reject(new Error('Canvas not supported'))
+                        ctx.fillStyle = '#ffffff'
+                        ctx.fillRect(0, 0, canvas.width, canvas.height)
+                        ctx.drawImage(img, 0, 0)
+                        resolve(canvas.toDataURL('image/png'))
+                      }
+                      img.onerror = (e: Event | string) => reject(e)
+                      img.src = svgDataUrl
+                    })
+
+                    // Build PDF
+                    const styles = StyleSheet.create({
+                      page: {
+                        padding: 24,
+                        backgroundColor: '#F8FAFC'
+                      },
+                      card: {
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: '#E5E7EB',
+                        backgroundColor: '#FFFFFF',
+                        padding: 10
+                      },
+                      header: {
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 12
+                      },
+                      title: { fontSize: 18, color: '#111827', fontWeight: 700 },
+                      subtitle: { fontSize: 10, color: '#6B7280' },
+                      row: { flexDirection: 'row', gap: 12, marginBottom: 6 },
+                      label: { width: 100, fontSize: 8, color: '#6B7280' },
+                      value: { fontSize: 8, color: '#111827' },
+                      section: { marginTop: 8 },
+                      qrWrap: { marginTop: 12, alignItems: 'center' },
+                      qr: { width: 128, height: 128 },
+                      footer: { marginTop: 12, fontSize: 8, color: '#9CA3AF', textAlign: 'center' }
+                    })
+
+                    const MedicalIdPdf = () => (
+                      <Document>
+                        <Page size="A6" style={styles.page}>
+                          <View style={styles.card}>
+                            <View style={styles.header}>
+                              <View>
+                                <Text style={styles.title}>Medical ID</Text>
+                                <Text style={styles.subtitle}>Uthsorgo Health</Text>
+                              </View>
+                              {profileImageUrl ? (
+                                <PdfImage src={profileImageUrl} style={{ width: 40, height: 40, borderRadius: 20 }} />
+                              ) : null}
+                            </View>
+
+                            <View style={styles.row}>
+                              <Text style={styles.label}>Name</Text>
+                              <Text style={styles.value}>{profileData.name}</Text>
+                            </View>
+                            <View style={styles.row}>
+                              <Text style={styles.label}>ID</Text>
+                              <Text style={styles.value}>{profileData.id}</Text>
+                            </View>
+                            <View style={styles.row}>
+                              <Text style={styles.label}>Email</Text>
+                              <Text style={styles.value}>{profileData.email}</Text>
+                            </View>
+                            <View style={styles.row}>
+                              <Text style={styles.label}>Phone</Text>
+                              <Text style={styles.value}>{profileData.phone || '-'}</Text>
+                            </View>
+                            <View style={styles.row}>
+                              <Text style={styles.label}>DOB</Text>
+                              <Text style={styles.value}>{profileData.dateOfBirth || '-'}</Text>
+                            </View>
+                            <View style={styles.row}>
+                              <Text style={styles.label}>Gender</Text>
+                              <Text style={styles.value}>{profileData.gender || '-'}</Text>
+                            </View>
+                            <View style={styles.row}>
+                              <Text style={styles.label}>Blood Type</Text>
+                              <Text style={styles.value}>{formatBloodTypeForDisplay(profileData.bloodType || null as any)}</Text>
+                            </View>
+
+                            {(profileData.allergies && profileData.allergies.length > 0) && (
+                              <View style={styles.section}>
+                                <Text style={styles.label}>Allergies</Text>
+                                <Text style={styles.value}>{profileData.allergies.join(', ')}</Text>
+                              </View>
+                            )}
+
+                            {profileData.emergencyContact && (
+                              <View style={styles.section}>
+                                <Text style={styles.label}>Emergency</Text>
+                                <Text style={styles.value}>
+                                  {(profileData.emergencyContact?.name || '-')}
+                                  {profileData.emergencyContact?.phone ? ` | ${profileData.emergencyContact?.phone}` : ''}
+                                </Text>
+                              </View>
+                            )}
+
+                            {((profileData as any)?.insurance_provider || (profileData as any)?.insurance_number) && (
+                              <View style={styles.section}>
+                                <Text style={styles.label}>Insurance</Text>
+                                <Text style={styles.value}>
+                                  {((profileData as any)?.insurance_provider || '-')}
+                                  {((profileData as any)?.insurance_number ? ` | ${(profileData as any)?.insurance_number}` : '')}
+                                </Text>
+                              </View>
+                            )}
+
+                            <View style={styles.qrWrap}>
+                              <PdfImage src={qrPngDataUrl} style={styles.qr} />
+                              <Text style={styles.subtitle}>Scan to view details</Text>
+                            </View>
+
+                            <Text style={styles.footer}>Generated {new Date().toLocaleString()}</Text>
+                          </View>
+                        </Page>
+                      </Document>
+                    )
+
+                    const blob = await pdf(<MedicalIdPdf />).toBlob()
+                    const url = URL.createObjectURL(blob)
+                    const link = document.createElement('a')
+                    link.href = url
+                    const safeName = (profileData.name || 'Medical_ID').replace(/[^a-z0-9\-_]+/gi, '_')
+                    link.download = `${safeName}_Medical_ID.pdf`
+                    document.body.appendChild(link)
+                    link.click()
+                    link.remove()
+                    URL.revokeObjectURL(url)
+                  } catch (e) {
+                    console.error('Failed to generate Medical ID PDF', e)
+                    toast({
+                      title: 'Medical ID',
+                      description: 'Failed to generate Medical ID. Please try again.',
+                      variant: 'destructive'
+                    })
+                  } finally {
+                    setIsGeneratingId(false)
+                  }
+                }}
+                disabled={isLoading || isGeneratingId}
+              >
                 <Download className="w-4 h-4 mr-2" />
-                Medical ID
+                {isGeneratingId ? 'Generating…' : 'Medical ID'}
               </Button>
             </div>
           </div>

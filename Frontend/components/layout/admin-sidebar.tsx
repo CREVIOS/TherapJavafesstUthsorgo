@@ -31,7 +31,7 @@ const adminNavigation = [
   { name: "Providers", href: "/admin/providers", icon: BriefcaseMedical },
   { name: "Test Categories", href: "/admin/test-categories", icon: Building2 },
   { name: "Users", href: "/admin/users", icon: Users },
-  { name: "System", href: "/admin/system", icon: Settings },
+  // { name: "System", href: "/admin/system", icon: Settings },
 ]
 
 export function AdminSidebar({ 

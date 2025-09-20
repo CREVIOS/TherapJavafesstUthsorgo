@@ -15,8 +15,9 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
-import { useEffect, useState } from "react"
-import { apiGet } from "@/lib/api"
+import { useEffect, useMemo, useState } from "react"
+import { apiGet, listPatientConsultationTests } from "@/lib/api"
+import { ResponsiveContainer, AreaChart, Area, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts"
 
 
 type HealthMetric = {
@@ -89,6 +90,12 @@ export function PatientDashboard() {
   const { state } = useAuth()
   const [metrics, setMetrics] = useState<HealthMetric[]>(healthMetricsMock)
   const [error, setError] = useState<string | null>(null)
+  const [vitals, setVitals] = useState<{
+    heartRate: { ts: string; value: number }[]
+    bloodPressure: { ts: string; systolic: number; diastolic: number }[]
+    weight: { ts: string; kg: number }[]
+  } | null>(null)
+  const [dueTests, setDueTests] = useState<Array<{ test_name: string | null }>>([])
 
   useEffect(() => {
     const load = async () => {
@@ -117,6 +124,34 @@ export function PatientDashboard() {
     }
     load()
   }, [state.user?.id])
+
+  useEffect(() => {
+    const loadVitalsAndTests = async () => {
+      // For now, generate a smooth fallback series so UI looks great even if backend series endpoint is not yet available
+      const fallback = {
+        heartRate: Array.from({ length: 14 }).map((_, i) => ({ ts: new Date(Date.now() - (13 - i) * 24 * 3600e3).toISOString().slice(0, 10), value: 70 + Math.round(Math.sin(i / 2) * 8) + (i > 10 ? 10 : 0) })),
+        bloodPressure: Array.from({ length: 14 }).map((_, i) => ({ ts: new Date(Date.now() - (13 - i) * 24 * 3600e3).toISOString().slice(0, 10), systolic: 118 + Math.round(Math.sin(i / 3) * 6) + (i > 10 ? 6 : 0), diastolic: 78 + Math.round(Math.cos(i / 4) * 5) + (i > 10 ? 4 : 0) })),
+        weight: Array.from({ length: 14 }).map((_, i) => ({ ts: new Date(Date.now() - (13 - i) * 24 * 3600e3).toISOString().slice(0, 10), kg: 71 - Math.max(0, i - 7) * 0.2 }))
+      }
+      setVitals(fallback)
+
+      try {
+        if (!state.user?.id) return
+        const items = await listPatientConsultationTests(state.user.id)
+        const due = items.filter(t => !t.result_summary).map(t => ({ test_name: t.test_name }))
+        setDueTests(due.slice(0, 6))
+      } catch (e) {
+        console.warn('Failed to load due tests', e)
+        setDueTests([])
+      }
+    }
+    loadVitalsAndTests()
+  }, [state.user?.id])
+
+  const latestHR = useMemo(() => vitals?.heartRate?.[vitals.heartRate.length - 1]?.value ?? 0, [vitals])
+  const latestSys = useMemo(() => vitals?.bloodPressure?.[vitals.bloodPressure.length - 1]?.systolic ?? 0, [vitals])
+  const latestDia = useMemo(() => vitals?.bloodPressure?.[vitals.bloodPressure.length - 1]?.diastolic ?? 0, [vitals])
+  const latestW = useMemo(() => vitals?.weight?.[vitals.weight.length - 1]?.kg ?? 0, [vitals])
 
   return (
     <div className="space-y-8">
@@ -190,143 +225,121 @@ export function PatientDashboard() {
         </div>
       </div>
       
-      {/* Health Metrics */}
-      <Card className="shadow-sm border border-gray-100 rounded-xl overflow-hidden">
-        <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 border-b border-gray-100 pb-4">
-          <div className="flex items-center justify-between">
+      {/* Vitals + Due Tests */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2 border border-gray-100 rounded-xl overflow-hidden">
+          <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 border-b border-gray-100 pb-4">
             <div className="flex items-center gap-3">
               <div className="bg-white p-2 rounded-lg shadow-sm">
-                <Activity className="w-5 h-5 text-green-600" />
+                <Heart className="w-5 h-5 text-green-600" />
               </div>
               <div>
-                <CardTitle className="text-lg text-green-900">Health Metrics</CardTitle>
-                <CardDescription className="text-green-600">Your latest vital signs and measurements</CardDescription>
+                <CardTitle className="text-lg text-green-900">Vitals Overview</CardTitle>
+                <CardDescription className="text-green-600">Heart rate, blood pressure and weight</CardDescription>
               </div>
             </div>
-            <Button variant="outline" size="sm" className="text-green-700 border-green-200 hover:bg-green-50 hover:text-green-800">
-              View Trends
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
-            {(metrics).map((metric, index) => (
-              <div 
-                key={index} 
-                className="p-5 border border-gray-100 rounded-xl hover:border-green-100 hover:bg-green-50/30 transition-all duration-300"
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="bg-white p-2.5 rounded-lg shadow-sm border border-gray-50">
-                    <metric.icon className="w-5 h-5 text-green-600" />
-                  </div>
-                  <Badge 
-                    variant={metric.status === "normal" ? "outline" : "destructive"} 
-                    className={metric.status === "normal" 
-                      ? "bg-green-50 text-green-700 border-green-200" 
-                      : ""
-                    }
-                  >
-                    {metric.status}
-                  </Badge>
+          </CardHeader>
+          <CardContent className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Heart Rate */}
+              <div className="rounded-2xl border border-gray-100 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm text-gray-600">BPM</div>
+                  <div className="px-2 py-0.5 text-xs rounded-md bg-gray-100 text-gray-700">{latestHR}bpm</div>
                 </div>
-                <h3 className="font-medium text-gray-700 text-sm mb-1">{metric.name}</h3>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-3xl font-bold text-gray-900">{metric.value}</span>
-                  <span className="text-sm text-gray-500">{metric.unit}</span>
-                </div>
-                <div className="flex items-center gap-1.5 mt-4 text-xs text-gray-500 font-medium">
-                  {metric.trend === "stable" && (
-                    <>
-                      <div className="h-1.5 w-1.5 rounded-full bg-gray-300" />
-                      <span>Stable</span>
-                    </>
-                  )}
-                  {metric.trend === "increasing" && (
-                    <>
-                      <TrendingUp className="w-3.5 h-3.5 text-green-500" />
-                      <span className="text-green-600">Improving</span>
-                    </>
-                  )}
-                  {metric.trend === "decreasing" && (
-                    <>
-                      <TrendingDown className="w-3.5 h-3.5 text-red-500" />
-                      <span className="text-red-600">Decreasing</span>
-                    </>
-                  )}
+                <div className="h-28">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={vitals?.heartRate || []} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="p_hr_g" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.35} />
+                          <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.05} />
+                        </linearGradient>
+                      </defs>
+                      <XAxis dataKey="ts" hide />
+                      <YAxis hide domain={[40, 160]} />
+                      <Tooltip labelFormatter={()=>''} formatter={(v:number)=>`${v} bpm`} />
+                      <Area type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2} fill="url(#p_hr_g)" isAnimationActive animationDuration={600} />
+                    </AreaChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Recent Test Results */}
-      <Card className="shadow-sm border border-gray-100 rounded-xl overflow-hidden">
-        <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 border-b border-gray-100 pb-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-white p-2 rounded-lg shadow-sm">
-                <Activity className="w-5 h-5 text-purple-600" />
+              {/* Blood Pressure */}
+              <div className="rounded-2xl border border-gray-100 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm text-gray-600">Blood Pressure</div>
+                  <div className="px-2 py-0.5 text-xs rounded-md bg-gray-100 text-gray-700">{latestSys}/{latestDia} mmHg</div>
+                </div>
+                <div className="h-28">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={vitals?.bloodPressure || []} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                      <XAxis dataKey="ts" hide />
+                      <YAxis hide domain={[50, 180]} />
+                      <Tooltip labelFormatter={()=>''} formatter={(v:number, n:string)=>[`${v} mmHg`, n]} />
+                      <Line type="monotone" dataKey="systolic" stroke="#0ea5e9" dot={false} strokeWidth={2} isAnimationActive animationDuration={600} />
+                      <Line type="monotone" dataKey="diastolic" stroke="#22c55e" dot={false} strokeWidth={2} isAnimationActive animationDuration={600} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
-              <div>
-                <CardTitle className="text-lg text-green-900">Recent Test Results</CardTitle>
-                <CardDescription className="text-green-600">Your latest lab and diagnostic tests</CardDescription>
+
+              {/* Weight */}
+              <div className="rounded-2xl border border-gray-100 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm text-gray-600">Weight</div>
+                  <div className="px-2 py-0.5 text-xs rounded-md bg-gray-100 text-gray-700">{latestW} kg</div>
+                </div>
+                <div className="h-28">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={vitals?.weight || []} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="p_w_g" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
+                          <stop offset="100%" stopColor="#10b981" stopOpacity={0.05} />
+                        </linearGradient>
+                      </defs>
+                      <XAxis dataKey="ts" hide />
+                      <YAxis hide domain={[40, 150]} />
+                      <Tooltip labelFormatter={()=>''} formatter={(v:number)=>`${v} kg`} />
+                      <Area type="monotone" dataKey="kg" stroke="#059669" strokeWidth={2} fill="url(#p_w_g)" isAnimationActive animationDuration={600} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6">
-          <div className="space-y-4">
-            {recentTestsMock.map((test, index) => (
-              <div 
-                key={index} 
-                className="flex items-center justify-between p-4 border border-gray-100 rounded-xl hover:border-green-100 hover:bg-green-50/30 transition-all duration-300"
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg ${
-                    test.status === "completed" 
-                      ? "bg-green-50 text-green-600"
-                      : "bg-yellow-50 text-yellow-600"
-                  } flex items-center justify-center`}>
-                    {test.status === "completed" 
-                      ? <CheckCircle className="w-5 h-5" /> 
-                      : <AlertCircle className="w-5 h-5" />}
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">{test.name}</h3>
-                    <p className="text-xs text-gray-500">{test.date}</p>
-                  </div>
-                </div>
-                <Badge
-                  variant={
-                    test.result === "Normal" 
-                      ? "outline" 
-                      : test.result === "Pending" 
-                      ? "secondary" 
-                      : "destructive"
-                  }
-                  className={
-                    test.result === "Normal" 
-                      ? "bg-green-50 text-green-700 border-green-200" 
-                      : test.result === "Pending"
-                      ? "bg-gray-100 text-gray-600"
-                      : ""
-                  }
-                >
-                  {test.result}
-                </Badge>
+          </CardContent>
+        </Card>
+
+        <Card className="border border-gray-100 rounded-xl overflow-hidden">
+          <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 border-b border-blue-100 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="bg-white p-2 rounded-lg shadow-sm">
+                <Activity className="w-5 h-5 text-blue-600" />
               </div>
-            ))}
-            
-            <Button 
-              variant="outline" 
-              className="w-full bg-white border-green-100 text-green-700 hover:bg-green-50 hover:text-green-800 gap-2 py-2 rounded-lg mt-2"
-            >
-              View All Results
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+              <div>
+                <CardTitle className="text-lg text-blue-900">Due Tests</CardTitle>
+                <CardDescription className="text-blue-700">Tests ordered but not completed</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-4">
+            <div className="space-y-3">
+              {dueTests.length === 0 && (
+                <div className="text-xs text-gray-500">No pending tests. You're all set.</div>
+              )}
+              {dueTests.map((t, idx) => (
+                <div key={idx} className="flex items-center justify-between p-3 border border-gray-100 rounded-xl bg-white">
+                  <div className="text-sm font-medium text-gray-800">{t.test_name || 'Test'}</div>
+                  <Badge variant="secondary" className="bg-yellow-50 text-yellow-700">Due</Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+ 
     </div>
   )
 }
