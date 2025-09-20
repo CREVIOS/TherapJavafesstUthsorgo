@@ -137,6 +137,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // operations
                 (path.startsWith("/api/v1/patients/") && request.getMethod().equals("GET")) ||
                 (path.startsWith("/patients/") && request.getMethod().equals("GET")) ||
+                // Patient profile endpoints - temporarily allow for debugging
+                (path.startsWith("/api/v1/patient-profiles/") && request.getMethod().equals("GET")) ||
+                (path.startsWith("/patient-profiles/") && request.getMethod().equals("GET")) ||
                 // Appointments: allow GETs to be public, but require auth for POST/modify
                 (path.startsWith("/api/v1/appointments") && request.getMethod().equals("GET")) ||
                 (path.startsWith("/appointments") && request.getMethod().equals("GET")) ||

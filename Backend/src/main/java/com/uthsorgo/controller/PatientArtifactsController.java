@@ -71,7 +71,7 @@ public class PatientArtifactsController {
     private String s3SecretKey;
     @Value("${uthsorgo.amazonS3.region}")
     private String s3Region;
-    @Value("${uthsorgo.amazonS3.bucket}")
+    @Value("${uthsorgo.amazonS3.reports-bucket}")
     private String s3Bucket;
     @Value("${uthsorgo.amazonS3.endpoint}")
     private String s3Endpoint;
@@ -932,20 +932,20 @@ public class PatientArtifactsController {
 
     public record PatientReportDTO(
             UUID id,
-            UUID patientId,
-            UUID relatedTestId,
-            UUID relatedConsultationId,
-            String reportType,
+            UUID patient_id,
+            UUID related_test_id,
+            UUID related_consultation_id,
+            String report_type,
             String title,
-            String fileUrl,
-            String fileName,
-            String fileType,
-            Long fileSizeBytes,
-            String checksumSha256,
+            String file_url,
+            String file_name,
+            String file_type,
+            Long file_size_bytes,
+            String checksum_sha256,
             String[] tags,
-            Instant createdAt,
-            Instant updatedAt,
-            String storagePath) {
+            Instant created_at,
+            Instant updated_at,
+            String storage_path) {
     }
 
     public record ConsultationTestInfoDTO(

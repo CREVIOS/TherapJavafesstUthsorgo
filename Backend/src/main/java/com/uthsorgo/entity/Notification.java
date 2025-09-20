@@ -96,4 +96,29 @@ public class Notification {
     public boolean isUnread() {
         return !Boolean.TRUE.equals(isRead);
     }
+
+    // Additional getter/setter methods that are being used in the service layer
+    public UUID getId() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public UUID getReferenceId() {
+        return referenceId;
+    }
+
+    public void setReferenceId(UUID referenceId) {
+        this.referenceId = referenceId;
+    }
+
+    public String getReferenceType() {
+        return referenceType;
+    }
+
+    public void setReferenceType(String referenceType) {
+        this.referenceType = referenceType;
+    }
 }

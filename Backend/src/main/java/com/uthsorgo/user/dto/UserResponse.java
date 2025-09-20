@@ -46,13 +46,13 @@ public class UserResponse {
     private String phone;
 
     @Schema(description = "Whether the user account is active", example = "true")
-    private Boolean isActive;
+    private Boolean is_active;
 
     @Schema(description = "When the user account was created", example = "2023-12-01T10:30:00Z")
-    private Instant createdAt;
+    private Instant created_at;
 
     @Schema(description = "Profile picture URL", example = "https://example.com/profile.jpg")
-    private String profileUrl;
+    private String profile_url;
 
     // Provider-specific fields
     @Schema(description = "Medical specialization (for providers)", example = "Cardiology")
@@ -65,32 +65,32 @@ public class UserResponse {
     private String location;
 
     @Schema(description = "Years of experience (for providers)", example = "5")
-    private Integer experienceYears;
+    private Integer experience_years;
 
     @Schema(description = "Whether provider is verified (for providers)", example = "true")
-    private Boolean isVerified;
+    private Boolean is_verified;
 
     @Schema(description = "Provider bio (for providers)", example = "Experienced cardiologist...")
     private String bio;
 
     // Patient-specific fields
     @Schema(description = "Date of birth (for patients)", example = "1990-01-01")
-    private LocalDate dateOfBirth;
+    private LocalDate date_of_birth;
 
     @Schema(description = "Gender (for patients)", example = "MALE")
     private Gender gender;
 
     @Schema(description = "Blood type (for patients)", example = "A_POSITIVE")
-    private BloodType bloodType;
+    private BloodType blood_type;
 
     @Schema(description = "List of allergies (for patients)", example = "[\"Penicillin\", \"Shellfish\"]")
     private List<String> allergies;
 
     @Schema(description = "Emergency contact info (for patients)", example = "{\"name\": \"Jane Doe\", \"phone\": \"+1234567890\"}")
-    private String emergencyContact;
+    private String emergency_contact;
 
     @Schema(description = "Medical history (for patients)", example = "{\"conditions\": [\"Diabetes\"]}")
-    private String medicalHistory;
+    private String medical_history;
 
     @Schema(description = "Height in cm (for patients)", example = "175")
     private Integer height;
@@ -102,14 +102,14 @@ public class UserResponse {
     private String occupation;
 
     @Schema(description = "Marital status (for patients)", example = "Married")
-    private String maritalStatus;
+    private String marital_status;
 
     @Schema(description = "Address (for patients)", example = "123 Main St, City, State")
     private String address;
 
     // Admin-specific fields
     @Schema(description = "Access level (for admins)", example = "SUPER")
-    private String accessLevel;
+    private String access_level;
 
     @Schema(description = "Department (for admins)", example = "IT")
     private String department;
@@ -119,9 +119,9 @@ public class UserResponse {
 
     // Notification preferences
     @Schema(description = "Push notifications enabled", example = "true")
-    private Boolean pushNotificationsEnabled;
+    private Boolean push_notifications_enabled;
 
     @Schema(description = "Email notifications enabled", example = "true")
-    private Boolean emailNotificationsEnabled;
+    private Boolean email_notifications_enabled;
 
 }
