@@ -96,8 +96,8 @@ export default function AdminTestCategoriesPage() {
       <Card className="shadow-none border-slate-200">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <CardTitle>Test Categories</CardTitle>
-            <CardDescription>Create, edit, and deactivate categories</CardDescription>
+            {/* <CardTitle>Test Categories</CardTitle>
+            <CardDescription>Create, edit, and deactivate categories</CardDescription> */}
           </div>
           <Button onClick={() => { setEditing(null); setDialogOpen(true) }}>
             <Plus className="h-4 w-4 mr-2" /> New Category

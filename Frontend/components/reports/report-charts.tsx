@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { useEffect, useState } from "react"
 import { apiGet } from "@/lib/api"
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line } from "recharts"
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line } from "recharts"
 
 type DailyCount = { day: string, count: number }
 type DailyNotifications = { day: string, total: number, delivered: number, failed: number, pending: number }
@@ -40,13 +40,19 @@ export function ReportCharts() {
         <CardContent>
           <ChartContainer config={{ count: { label: "Appointments", color: "hsl(var(--chart-1))" } }} className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={aptDaily}>
+              <AreaChart data={aptDaily} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="aptGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="day" tick={{ fontSize: 10 }} />
                 <YAxis />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar dataKey="count" fill="var(--color-count)" name="Appointments" />
-              </BarChart>
+                <Area type="monotone" dataKey="count" stroke="hsl(var(--chart-1))" strokeWidth={2} fill="url(#aptGradient)" name="Appointments" />
+              </AreaChart>
             </ResponsiveContainer>
           </ChartContainer>
         </CardContent>
@@ -60,13 +66,19 @@ export function ReportCharts() {
         <CardContent>
           <ChartContainer config={{ count: { label: "Metrics", color: "hsl(var(--chart-2))" } }} className="h-[250px]">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={hmDaily}>
+              <AreaChart data={hmDaily} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="hmGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(var(--chart-2))" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="hsl(var(--chart-2))" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="day" tick={{ fontSize: 10 }} />
                 <YAxis />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <Line type="monotone" dataKey="count" stroke="var(--color-count)" strokeWidth={2} name="Metrics" />
-              </LineChart>
+                <Area type="monotone" dataKey="count" stroke="hsl(var(--chart-2))" strokeWidth={2} fill="url(#hmGradient)" name="Metrics" />
+              </AreaChart>
             </ResponsiveContainer>
           </ChartContainer>
         </CardContent>
