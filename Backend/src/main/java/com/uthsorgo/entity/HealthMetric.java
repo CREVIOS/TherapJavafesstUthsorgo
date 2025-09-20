@@ -1,5 +1,6 @@
 package com.uthsorgo.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.uthsorgo.entity.enums.UrgencyLevel;
 import com.uthsorgo.user.PatientUser;
 import jakarta.persistence.*;
@@ -41,6 +42,7 @@ public class HealthMetric {
     @NotNull(message = "Patient is required")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "patient_id", nullable = false, referencedColumnName = "user_id")
+    @JsonIgnore
     private PatientUser patient;
 
     @NotBlank(message = "Metric type is required")

@@ -30,19 +30,27 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
         List<Appointment> findProviderBookedSlots(@Param("provider") ProviderUser provider,
                         @Param("targetDate") java.time.LocalDate targetDate);
 
-        @Query("SELECT a FROM Appointment a WHERE a.patient.id = :patientId " +
+        @Query("SELECT a FROM Appointment a " +
+                        "JOIN FETCH a.patient " +
+                        "JOIN FETCH a.provider " +
+                        "WHERE a.patient.id = :patientId " +
                         "AND a.appointmentDate >= CURRENT_DATE " +
                         "AND a.status IN ('SCHEDULED', 'CONFIRMED') " +
                         "ORDER BY a.appointmentDate ASC, a.startTime ASC")
         List<Appointment> findUpcomingAppointmentsByPatient(@Param("patientId") UUID patientId);
 
-        @Query("SELECT a FROM Appointment a WHERE a.provider.id = :providerId " +
+        @Query("SELECT a FROM Appointment a " +
+                        "JOIN FETCH a.patient " +
+                        "JOIN FETCH a.provider " +
+                        "WHERE a.provider.id = :providerId " +
                         "AND a.appointmentDate >= CURRENT_DATE " +
                         "AND a.status IN ('SCHEDULED', 'CONFIRMED') " +
                         "ORDER BY a.appointmentDate ASC, a.startTime ASC")
         List<Appointment> findUpcomingAppointmentsByProvider(@Param("providerId") UUID providerId);
 
         @Query("SELECT a FROM Appointment a " +
+                        "JOIN FETCH a.patient " +
+                        "JOIN FETCH a.provider " +
                         "WHERE a.provider.id = :providerId " +
                         "ORDER BY a.appointmentDate ASC, a.startTime ASC")
         List<Appointment> findByProviderIdOrderByAppointmentDateAscStartTimeAsc(@Param("providerId") UUID providerId);
@@ -66,7 +74,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
         List<Object[]> findAppointmentSlotsByProviderAndDate(@Param("providerId") UUID providerId,
                         @Param("targetDate") java.time.LocalDate targetDate);
 
-        @Query("SELECT a FROM Appointment a WHERE a.patient.id = :patientId " +
+        @Query("SELECT a FROM Appointment a " +
+                        "JOIN FETCH a.patient " +
+                        "JOIN FETCH a.provider " +
+                        "WHERE a.patient.id = :patientId " +
                         "ORDER BY a.appointmentDate DESC, a.startTime DESC")
         List<Appointment> findAllAppointmentsByPatient(@Param("patientId") UUID patientId);
 

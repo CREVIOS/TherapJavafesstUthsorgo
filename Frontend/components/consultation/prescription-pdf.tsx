@@ -58,6 +58,12 @@ export interface PrescriptionData {
   nextAppointmentDate?: string
   followUpRequired?: boolean
   diagnosticTests?: string[]
+  testResults?: Array<{
+    testName: string
+    result: string
+    normalRange?: string
+    abnormal?: boolean
+  }>
   dietaryAdvice?: string[]
   restrictions?: string[]
 }
@@ -67,26 +73,27 @@ const styles = StyleSheet.create({
   page: {
     flexDirection: 'column',
     backgroundColor: '#FFFFFF',
-    padding: 30,
+    padding: 25,
     fontFamily: 'Helvetica',
     fontSize: 10,
-    lineHeight: 1.4,
+    lineHeight: 1.5,
   },
 
   // Header Styles
   header: {
-    marginBottom: 20,
-    paddingBottom: 15,
+    marginBottom: 25,
+    paddingBottom: 18,
     borderBottomWidth: 2,
     borderBottomColor: '#2563eb',
   },
 
   hospitalName: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: 700,
     color: '#1e40af',
     textAlign: 'center',
-    marginBottom: 5,
+    marginBottom: 8,
+    letterSpacing: 0.5,
   },
 
   hospitalAddress: {
@@ -125,24 +132,28 @@ const styles = StyleSheet.create({
   },
 
   prescriptionTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: 700,
     textAlign: 'center',
     color: '#dc2626',
     backgroundColor: '#fef2f2',
-    padding: 8,
-    marginBottom: 15,
-    borderRadius: 4,
+    padding: 12,
+    marginBottom: 20,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#fecaca',
   },
 
   // Patient Info Section
   patientSection: {
     backgroundColor: '#f8fafc',
-    padding: 12,
-    marginBottom: 15,
-    borderRadius: 4,
+    padding: 15,
+    marginBottom: 20,
+    borderRadius: 6,
     borderLeftWidth: 4,
     borderLeftColor: '#3b82f6',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
 
   patientHeader: {
@@ -177,7 +188,12 @@ const styles = StyleSheet.create({
 
   // Consultation Details Section
   consultationSection: {
-    marginBottom: 15,
+    marginBottom: 20,
+    backgroundColor: '#fefefe',
+    padding: 15,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
   },
 
   sectionHeader: {
@@ -240,11 +256,12 @@ const styles = StyleSheet.create({
 
   // Medications Section (Main Focus)
   medicationsSection: {
-    marginBottom: 20,
+    marginBottom: 25,
     borderWidth: 2,
     borderColor: '#dc2626',
-    borderRadius: 6,
-    padding: 15,
+    borderRadius: 8,
+    padding: 18,
+    backgroundColor: '#fefefe',
   },
 
   medicationsHeader: {
@@ -262,9 +279,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e5e7eb',
-    borderRadius: 4,
-    padding: 10,
-    marginBottom: 8,
+    borderRadius: 6,
+    padding: 12,
+    marginBottom: 10,
+    shadowColor: '#000000',
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
   },
 
   medicationName: {
@@ -297,7 +317,76 @@ const styles = StyleSheet.create({
 
   // Instructions Section
   instructionsSection: {
-    marginBottom: 15,
+    marginBottom: 20,
+    backgroundColor: '#fafbfc',
+    padding: 15,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+
+  // Test Results Section
+  testResultsSection: {
+    marginBottom: 20,
+    backgroundColor: '#f0f9ff',
+    padding: 15,
+    borderRadius: 6,
+    borderLeftWidth: 4,
+    borderLeftColor: '#0ea5e9',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+  },
+
+  testResultItem: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e0f2fe',
+    borderRadius: 4,
+    padding: 10,
+    marginBottom: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  testResultDetails: {
+    flex: 1,
+  },
+
+  testResultName: {
+    fontSize: 11,
+    fontWeight: 600,
+    color: '#0c4a6e',
+    marginBottom: 2,
+  },
+
+  testResultValue: {
+    fontSize: 10,
+    color: '#374151',
+  },
+
+  testResultRange: {
+    fontSize: 8,
+    color: '#6b7280',
+    fontStyle: 'italic',
+  },
+
+  abnormalFlag: {
+    backgroundColor: '#fef2f2',
+    color: '#dc2626',
+    fontSize: 8,
+    padding: 3,
+    borderRadius: 3,
+    fontWeight: 600,
+  },
+
+  normalFlag: {
+    backgroundColor: '#f0fdf4',
+    color: '#16a34a',
+    fontSize: 8,
+    padding: 3,
+    borderRadius: 3,
+    fontWeight: 600,
   },
 
   instructionsList: {
@@ -324,8 +413,8 @@ const styles = StyleSheet.create({
   // Footer Section
   footer: {
     marginTop: 'auto',
-    paddingTop: 15,
-    borderTopWidth: 1,
+    paddingTop: 20,
+    borderTopWidth: 2,
     borderTopColor: '#e5e7eb',
   },
 
@@ -571,20 +660,43 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => {
         ))}
       </View>
 
+      {/* Test Results */}
+      {data.testResults && data.testResults.length > 0 && (
+        <View style={styles.testResultsSection}>
+          <Text style={styles.sectionHeader}>Test Results</Text>
+          {data.testResults.map((test, index) => (
+            <View key={index} style={styles.testResultItem}>
+              <View style={styles.testResultDetails}>
+                <Text style={styles.testResultName}>{test.testName}</Text>
+                <Text style={styles.testResultValue}>Result: {test.result}</Text>
+                {test.normalRange && (
+                  <Text style={styles.testResultRange}>Normal Range: {test.normalRange}</Text>
+                )}
+              </View>
+              {typeof test.abnormal === 'boolean' && (
+                <Text style={test.abnormal ? styles.abnormalFlag : styles.normalFlag}>
+                  {test.abnormal ? 'ABNORMAL' : 'NORMAL'}
+                </Text>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+
       {/* Additional Instructions */}
       {(data.followUpInstructions || data.diagnosticTests || data.dietaryAdvice || data.restrictions || data.plan) && (
         <View style={styles.instructionsSection}>
           <Text style={styles.sectionHeader}>Additional Instructions</Text>
 
           {data.plan && (
-            <View style={styles.mb5}>
+            <View style={styles.mb10}>
               <Text style={styles.fieldLabel}>Treatment Plan:</Text>
               <Text style={styles.fieldValue}>{data.plan}</Text>
             </View>
           )}
 
           {data.followUpInstructions && (
-            <View style={styles.mb5}>
+            <View style={styles.mb10}>
               <Text style={styles.fieldLabel}>Follow-up Instructions:</Text>
               <Text style={styles.fieldValue}>{data.followUpInstructions}</Text>
             </View>
@@ -593,19 +705,23 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => {
           {typeof data.followUpRequired === 'boolean' && (
             <View style={styles.mb5}>
               <Text style={styles.fieldLabel}>Follow-up Required:</Text>
-              <Text style={styles.fieldValue}>{data.followUpRequired ? 'Yes' : 'No'}</Text>
+              <Text style={[styles.fieldValue, { fontWeight: 600, color: data.followUpRequired ? '#dc2626' : '#16a34a' }]}>
+                {data.followUpRequired ? 'YES' : 'NO'}
+              </Text>
             </View>
           )}
 
           {data.nextAppointmentDate && (
-            <View style={styles.mb5}>
+            <View style={styles.mb10}>
               <Text style={styles.fieldLabel}>Next Appointment:</Text>
-              <Text style={styles.fieldValue}>{format(new Date(data.nextAppointmentDate), 'dd/MM/yyyy')}</Text>
+              <Text style={[styles.fieldValue, { fontWeight: 600, color: '#dc2626' }]}>
+                {format(new Date(data.nextAppointmentDate), 'EEEE, dd MMMM yyyy')}
+              </Text>
             </View>
           )}
 
           {data.diagnosticTests && data.diagnosticTests.length > 0 && (
-            <View style={styles.mb5}>
+            <View style={styles.mb10}>
               <Text style={styles.fieldLabel}>Recommended Tests:</Text>
               <View style={styles.instructionsList}>
                 {data.diagnosticTests.map((test, index) => (
@@ -619,7 +735,7 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => {
           )}
 
           {data.dietaryAdvice && data.dietaryAdvice.length > 0 && (
-            <View style={styles.mb5}>
+            <View style={styles.mb10}>
               <Text style={styles.fieldLabel}>Dietary Advice:</Text>
               <View style={styles.instructionsList}>
                 {data.dietaryAdvice.map((advice, index) => (
@@ -633,7 +749,7 @@ const PrescriptionPDF: React.FC<{ data: PrescriptionData }> = ({ data }) => {
           )}
 
           {data.restrictions && data.restrictions.length > 0 && (
-            <View style={styles.mb5}>
+            <View style={styles.mb10}>
               <Text style={styles.fieldLabel}>Restrictions:</Text>
               <View style={styles.instructionsList}>
                 {data.restrictions.map((restriction, index) => (

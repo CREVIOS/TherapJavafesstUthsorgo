@@ -1475,29 +1475,24 @@ export async function listRemindersByMedication(patientId: string, medicationId:
 // PROFILE IMAGE MANAGEMENT
 // ========================================
 
-// Upload a profile image for the current user (no authentication required)
+// Upload a profile image for the current user
 export async function uploadProfileImage(file: File): Promise<{ profile_url: string }> {
   try {
-    // Get user ID from stored user data instead of using authentication
-    const storedUser = localStorage.getItem("uthsorgo_user")
-    if (!storedUser) {
-      throw new Error('User not found. Please log in again.')
-    }
-    
-    const user = JSON.parse(storedUser)
-    const userId = user.id || user.user_id
-    
-    if (!userId) {
-      throw new Error('User ID not found. Please log in again.')
+    // Get the access token for authentication
+    const token = await getAccessToken()
+    if (!token) {
+      throw new Error('Authentication required. Please log in again.')
     }
 
     const formData = new FormData()
     formData.append('file', file)
-    formData.append('userId', userId) // Send user ID in form data
 
-    // Make the request without authentication - backend should handle user identification via userId
+    // Make the request with authentication header
     const response = await fetch(`${DEFAULT_BASE_URL}/users/profile/image`, {
       method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      },
       body: formData,
       credentials: 'include' // Include cookies for better session handling
     })
@@ -1515,6 +1510,9 @@ export async function uploadProfileImage(file: File): Promise<{ profile_url: str
       try {
         const response = await fetch(`${DEFAULT_BASE_URL}/users/profile/image/signed-url`, {
           method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
           credentials: 'include'
         })
         if (response.ok) {

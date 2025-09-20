@@ -132,12 +132,12 @@ class MyApp extends StatelessWidget {
           ),
 
           // Card theme for consistent styling
-          cardTheme: CardTheme(
+          cardTheme: const CardThemeData(
             elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.all(Radius.circular(16)),
             ),
-            color: Colors.white.withOpacity(0.9),
+            color: Color(0xE6FFFFFF), // Colors.white.withOpacity(0.9)
           ),
 
           // Input decoration for forms
