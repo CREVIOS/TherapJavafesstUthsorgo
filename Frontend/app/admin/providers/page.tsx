@@ -113,10 +113,10 @@ export default function AdminProvidersPage() {
     <AdminLayout title="Providers">
       <Card className="shadow-none border-slate-200">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between space-y-2 sm:space-y-0">
-          <div>
+          {/* <div>
             <CardTitle>Healthcare Providers</CardTitle>
             <CardDescription>Doctors list and weekly availability overview</CardDescription>
-          </div>
+          </div> */}
         </CardHeader>
         <CardContent>
           <div className="flex flex-col sm:flex-row items-center gap-4 mb-6">
@@ -129,9 +129,9 @@ export default function AdminProvidersPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <div className="text-sm text-muted-foreground">
+            {/* <div className="text-sm text-muted-foreground">
               Showing {filtered.length} of {providers.length} providers
-            </div>
+            </div> */}
           </div>
 
           {/* Monthly Availability Heatmap */}

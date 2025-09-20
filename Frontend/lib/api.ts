@@ -604,6 +604,7 @@ export type MedicationResponse = {
   nightTime?: string
   frequencyPerDay?: number
   reminderEnabled?: boolean
+  consultationId?: string
 }
 
 // Cache + in-flight dedup for patient medications
@@ -626,7 +627,24 @@ export async function listPatientMedications(patientId: string): Promise<Medicat
   if (inflightExisting) return await inflightExisting
 
   const inflightPromise = (async () => {
-    const data = await apiGet<MedicationResponse[]>(`/patients/${patientId}/medications`)
+    const raw = await apiGet<any[]>(`/patients/${patientId}/medications`)
+    const data: MedicationResponse[] = (raw || []).map((row: any) => ({
+      id: String(row.id),
+      medicationName: row.medication_name ?? row.medicationName,
+      dosage: row.dosage,
+      frequency: row.frequency,
+      startDate: row.start_date ?? row.startDate,
+      endDate: row.end_date ?? row.endDate ?? null,
+      isActive: (typeof row.is_active === 'boolean' ? row.is_active : row.isActive) ?? true,
+      notes: row.notes,
+      prescribedBy: row.prescribed_by ?? row.prescribedBy,
+      morningTime: row.morning_time ?? row.morningTime,
+      afternoonTime: row.afternoon_time ?? row.afternoonTime,
+      nightTime: row.night_time ?? row.nightTime,
+      frequencyPerDay: row.frequency_per_day ?? row.frequencyPerDay,
+      reminderEnabled: row.reminder_enabled ?? row.reminderEnabled,
+      consultationId: row.consultation_id ?? row.consultationId,
+    }))
     patientMedicationsCache.set(cacheKey, { timestamp: Date.now(), data })
     if (isFirstCall) firstLoadByKey.add(firstKey)
     return data
@@ -1362,7 +1380,7 @@ export async function listMedicationReminders(patientId: string, startIso: strin
     patientId: reminder.patient_id || reminder.patientId,
     scheduledTime: reminder.scheduled_time || reminder.scheduledTime,
     timeOfDay: reminder.time_of_day || reminder.timeOfDay,
-    reminderActive: reminder.reminder_active !== undefined ? reminder.reminder_active : reminder.reminderActive,
+    reminderActive: (reminder.is_active !== undefined ? reminder.is_active : reminder.reminder_active) ?? reminder.reminderActive,
     medicationActive: reminder.medication_active !== undefined ? reminder.medication_active : reminder.medicationActive,
     daysOfWeek: reminder.days_of_week || reminder.daysOfWeek,
     createdAt: reminder.created_at || reminder.createdAt,
@@ -1389,7 +1407,7 @@ export async function createMedicationReminder(patientId: string, payload: {
     medication_id: payload.medicationId,
     scheduled_time: payload.scheduledTime,
     time_of_day: payload.timeOfDay,
-    reminder_active: payload.reminderActive,
+    is_active: payload.reminderActive,
     days_of_week: payload.daysOfWeek || [1, 2, 3, 4, 5, 6, 7] // Default to all days
   }
   console.log("API: Sending body to backend:", body)
@@ -1403,7 +1421,7 @@ export async function createMedicationReminder(patientId: string, payload: {
       patientId: response.patient_id || response.patientId,
       scheduledTime: response.scheduled_time || response.scheduledTime,
       timeOfDay: response.time_of_day || response.timeOfDay,
-      reminderActive: response.reminder_active !== undefined ? response.reminder_active : response.reminderActive,
+      reminderActive: (response.is_active !== undefined ? response.is_active : response.reminder_active) ?? response.reminderActive,
       medicationActive: response.medication_active !== undefined ? response.medication_active : response.medicationActive,
       daysOfWeek: response.days_of_week || response.daysOfWeek,
       createdAt: response.created_at || response.createdAt
@@ -1417,12 +1435,14 @@ export async function createMedicationReminder(patientId: string, payload: {
 }
 
 export async function toggleMedicationReminder(patientId: string, reminderId: string, active: boolean): Promise<void> {
-  await apiPatch<void, any>(`/patients/${patientId}/medication-reminders/${reminderId}`, { reminder_active: active })
+  await apiPatch<void, any>(`/patients/${patientId}/medication-reminders/${reminderId}`, { is_active: active })
 }
 
 export async function getTodaysMedicationSchedule(patientId: string): Promise<MedicationReminder[]> {
   // Backend route: /patients/{id}/medication-reminders/today
   const response = await apiGet<any[]>(`/patients/${patientId}/medication-reminders/today`)
+  console.log('Raw API response for today\'s schedule:', response)
+  
   // Transform snake_case to camelCase
   return response.map(reminder => ({
     id: reminder.id,
@@ -1430,10 +1450,17 @@ export async function getTodaysMedicationSchedule(patientId: string): Promise<Me
     patientId: reminder.patient_id || reminder.patientId,
     scheduledTime: reminder.scheduled_time || reminder.scheduledTime,
     timeOfDay: reminder.time_of_day || reminder.timeOfDay,
-    reminderActive: reminder.reminder_active !== undefined ? reminder.reminder_active : reminder.reminderActive,
+    reminderActive: reminder.reminder_active !== undefined ? reminder.reminder_active : (reminder.is_active !== undefined ? reminder.is_active : true),
     medicationActive: reminder.medication_active !== undefined ? reminder.medication_active : reminder.medicationActive,
     daysOfWeek: reminder.days_of_week || reminder.daysOfWeek,
-    createdAt: reminder.created_at || reminder.createdAt
+    createdAt: reminder.created_at || reminder.createdAt,
+    medication: reminder.medication ? {
+      id: reminder.medication.id,
+      medicationName: reminder.medication.medication_name || reminder.medication.medicationName,
+      dosage: reminder.medication.dosage,
+      frequency: reminder.medication.frequency,
+      notes: reminder.medication.notes
+    } : undefined
   }))
 }
 
@@ -1469,6 +1496,129 @@ export async function listRemindersByMedication(patientId: string, medicationId:
     console.error("API: Error fetching reminders:", error)
     throw error
   }
+}
+
+// Medication Adherence Tracking API
+export type MedicationTakenLog = {
+  id: string
+  reminderId: string
+  patientId: string
+  takenDate: string
+  takenTime?: string | null
+  wasTaken: boolean
+  createdAt: string
+  medication?: {
+    id: string
+    medicationName: string
+    dosage: string
+    frequency: string
+  }
+}
+
+export type AdherenceStats = {
+  patientId: string
+  startDate: string
+  endDate: string
+  takenCount: number
+  totalCount: number
+  adherencePercentage: number
+}
+
+export async function markMedicationTaken(patientId: string, reminderId: string): Promise<void> {
+  return apiPost<void, any>(`/patients/${patientId}/medication-reminders/${reminderId}/mark-taken`)
+}
+
+export async function markMedicationMissed(patientId: string, reminderId: string): Promise<void> {
+  return apiPost<void, any>(`/patients/${patientId}/medication-reminders/${reminderId}/mark-missed`)
+}
+
+export async function getAdherenceStats(patientId: string, startDate?: string, endDate?: string): Promise<AdherenceStats> {
+  const params = new URLSearchParams()
+  if (startDate) params.append('startDate', startDate)
+  if (endDate) params.append('endDate', endDate)
+  
+  const queryString = params.toString()
+  const url = `/patients/${patientId}/medication-reminders/adherence${queryString ? `?${queryString}` : ''}`
+  
+  return apiGet<AdherenceStats>(url)
+}
+
+export async function getTodaysMedicationLog(patientId: string): Promise<MedicationTakenLog[]> {
+  const response = await apiGet<any[]>(`/patients/${patientId}/medication-reminders/today-log`)
+  return response.map(log => ({
+    id: log.id,
+    reminderId: log.reminder_id || log.reminderId || log.reminderID || log.id,
+    patientId: log.patient_id || log.patientId,
+    takenDate: log.taken_date || log.takenDate,
+    takenTime: log.taken_time || log.takenTime,
+    wasTaken: log.was_taken !== undefined ? log.was_taken : log.wasTaken,
+    createdAt: log.created_at || log.createdAt,
+    medication: log.medication ? {
+      id: log.medication.id,
+      medicationName: log.medication.medication_name || log.medication.medicationName,
+      dosage: log.medication.dosage,
+      frequency: log.medication.frequency
+    } : undefined
+  }))
+}
+
+export async function getMissedMedications(patientId: string): Promise<MedicationTakenLog[]> {
+  const response = await apiGet<any[]>(`/patients/${patientId}/medication-reminders/missed`)
+  return response.map(log => ({
+    id: log.id,
+    reminderId: log.reminder_id || log.reminderId || log.reminderID || log.id,
+    patientId: log.patient_id || log.patientId,
+    takenDate: log.taken_date || log.takenDate,
+    takenTime: log.taken_time || log.takenTime,
+    wasTaken: log.was_taken !== undefined ? log.was_taken : log.wasTaken,
+    createdAt: log.created_at || log.createdAt,
+    medication: log.medication ? {
+      id: log.medication.id,
+      medicationName: log.medication.medication_name || log.medication.medicationName,
+      dosage: log.medication.dosage,
+      frequency: log.medication.frequency
+    } : undefined
+  }))
+}
+
+// Notification history API
+export type NotificationHistory = {
+  id: string
+  userId: string
+  notificationId: string
+  type: string
+  title: string
+  message: string
+  deliveryMethod: string
+  deliveryStatus: string
+  sentAt: string
+  deliveredAt?: string
+  failedReason?: string
+}
+
+export async function getNotificationHistory(
+  patientId: string, 
+  startDate?: string, 
+  endDate?: string
+): Promise<NotificationHistory[]> {
+  const params = new URLSearchParams()
+  if (startDate) params.append('startDate', startDate)
+  if (endDate) params.append('endDate', endDate)
+  
+  const response = await apiGet<any[]>(`/patients/${patientId}/medication-reminders/notification-history?${params.toString()}`)
+  return response.map(notification => ({
+    id: notification.id,
+    userId: notification.user_id || notification.userId,
+    notificationId: notification.notification_id || notification.notificationId,
+    type: notification.type,
+    title: notification.title,
+    message: notification.message,
+    deliveryMethod: notification.delivery_method || notification.deliveryMethod,
+    deliveryStatus: notification.delivery_status || notification.deliveryStatus,
+    sentAt: notification.sent_at || notification.sentAt,
+    deliveredAt: notification.delivered_at || notification.deliveredAt,
+    failedReason: notification.failed_reason || notification.failedReason
+  }))
 }
 
 // ========================================

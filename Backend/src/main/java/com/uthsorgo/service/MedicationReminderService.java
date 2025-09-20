@@ -3,6 +3,7 @@ package com.uthsorgo.service;
 import com.uthsorgo.entity.MedicationReminder;
 import com.uthsorgo.entity.PatientMedication;
 import com.uthsorgo.repository.MedicationReminderRepository;
+import com.uthsorgo.service.MedicationAdherenceService;
 import com.uthsorgo.user.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,9 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalTime;
-import java.time.OffsetTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,6 +26,7 @@ public class MedicationReminderService {
 
     private final MedicationReminderRepository reminderRepository;
     private final NotificationService notificationService;
+    private final MedicationAdherenceService adherenceService;
     
     /**
      * Scheduled task that runs every minute to check for medication reminders
@@ -37,15 +36,15 @@ public class MedicationReminderService {
     @Transactional
     public void processReminderNotifications() {
         try {
-            // Get current time with offset
-            OffsetTime currentTime = OffsetTime.now();
+            // Get current time
+            LocalTime currentTime = LocalTime.now();
             
             // Buffer time in minutes (check for reminders within this window)
             int bufferMinutes = 2;
             
             // Calculate start and end time range for checking reminders
-            OffsetTime startTime = currentTime.minusMinutes(bufferMinutes);
-            OffsetTime endTime = currentTime;
+            LocalTime startTime = currentTime.minusMinutes(bufferMinutes);
+            LocalTime endTime = currentTime;
             
             log.debug("Checking medication reminders between {} and {}", startTime, endTime);
             
@@ -59,11 +58,18 @@ public class MedicationReminderService {
             // Process each pending reminder
             for (MedicationReminder reminder : pendingReminders) {
                 // Only process reminders that are active and within the current time window
-                OffsetTime scheduledTime = reminder.getScheduledTime();
+                LocalTime scheduledTime = reminder.getScheduledTime();
                 
-                if (reminder.getReminderActive() && 
+                if (Boolean.TRUE.equals(reminder.getIsActive()) && 
                    (scheduledTime.isAfter(startTime) || scheduledTime.equals(startTime)) && 
                    (scheduledTime.isBefore(endTime) || scheduledTime.equals(endTime))) {
+                    
+                    // Check if we already sent a notification for this reminder today
+                    // This prevents duplicate notifications for the same reminder
+                    if (hasNotificationBeenSentToday(reminder)) {
+                        log.debug("Notification already sent today for reminder {}", reminder.getId());
+                        continue;
+                    }
                     
                     // Get the medication name for the notification
                     PatientMedication medication = reminder.getMedication();
@@ -72,16 +78,23 @@ public class MedicationReminderService {
                     // Get the patient user for the notification
                     User patient = reminder.getPatient();
                     
-                    // Send the notification
+                    // Send the notification using enhanced channels
                     try {
                         log.info("Sending medication reminder to patient {} for {}", patient.getId(), medicationName);
-                        notificationService.sendMedicationReminder(patient, medicationName);
                         
-                        // Mark the reminder as inactive (sent)
-                        reminder.setReminderActive(false);
-                        reminderRepository.save(reminder);
+                        // Use enhanced notification with multiple channels
+                        String scheduledTimeStr = reminder.getScheduledTime().toString();
+                        notificationService.sendMedicationReminderWithChannels(
+                            patient, 
+                            medicationName, 
+                            scheduledTimeStr, 
+                            reminder.getTimeOfDay()
+                        );
                         
-                        log.debug("Medication reminder sent and marked as inactive");
+                        // Mark that we've sent a notification for this reminder today
+                        markNotificationSentToday(reminder);
+                        
+                        log.debug("Medication reminder sent successfully via multiple channels");
                     } catch (Exception e) {
                         log.error("Failed to send medication reminder for {}: {}", medicationName, e.getMessage());
                     }
@@ -89,6 +102,40 @@ public class MedicationReminderService {
             }
         } catch (Exception e) {
             log.error("Error processing medication reminders: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Check if a notification has already been sent for this reminder today
+     */
+    private boolean hasNotificationBeenSentToday(MedicationReminder reminder) {
+        if (reminder.getLastSentAt() == null) {
+            return false;
+        }
+        
+        // Check if notification was sent today
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDate lastSentDate = java.time.LocalDate.ofInstant(
+                reminder.getLastSentAt(), 
+                java.time.ZoneId.systemDefault()
+        );
+        
+        return today.equals(lastSentDate);
+    }
+
+    /**
+     * Mark that a notification has been sent for this reminder today
+     */
+    private void markNotificationSentToday(MedicationReminder reminder) {
+        try {
+            // Update the reminder with notification tracking
+            reminder.setLastSentAt(java.time.Instant.now());
+            reminder.setTotalSentCount((reminder.getTotalSentCount() == null ? 0 : reminder.getTotalSentCount()) + 1);
+            reminderRepository.save(reminder);
+            
+            log.debug("Marked notification as sent for reminder {} on {}", reminder.getId(), java.time.LocalDate.now());
+        } catch (Exception e) {
+            log.error("Failed to mark notification sent for reminder {}: {}", reminder.getId(), e.getMessage());
         }
     }
 
@@ -102,24 +149,59 @@ public class MedicationReminderService {
     @Transactional(readOnly = true)
     public List<MedicationReminder> getTodaysSchedule(UUID patientId) {
         log.debug("Fetching today's medication schedule for patient: {}", patientId);
+        
+        // First, let's check if there are any reminders at all for this patient
+        List<MedicationReminder> allRemindersForPatient = reminderRepository.findAllForPatient(patientId);
+        log.debug("Found {} total reminders for patient {}", allRemindersForPatient.size(), patientId);
+        
         List<MedicationReminder> allReminders = reminderRepository.findTodaysScheduleForPatient(patientId);
+        log.debug("Found {} active reminders for patient {}", allReminders.size(), patientId);
         
         // Filter by today's day of week (1=Monday, 7=Sunday in ISO format)
         int todayDayOfWeek = java.time.LocalDate.now().getDayOfWeek().getValue();
+        log.debug("Today's day of week: {}", todayDayOfWeek);
         
-        return allReminders.stream()
+        List<MedicationReminder> filteredReminders = allReminders.stream()
                 .filter(reminder -> {
                     Integer[] daysOfWeek = reminder.getDaysOfWeek();
                     if (daysOfWeek == null || daysOfWeek.length == 0) {
+                        log.debug("Reminder {} has no specific days, including it", reminder.getId());
                         return true; // If no specific days set, include it
                     }
                     for (Integer day : daysOfWeek) {
                         if (day != null && day.equals(todayDayOfWeek)) {
+                            log.debug("Reminder {} matches today's day of week", reminder.getId());
                             return true;
                         }
                     }
+                    log.debug("Reminder {} does not match today's day of week. Days: {}", reminder.getId(), java.util.Arrays.toString(daysOfWeek));
                     return false;
                 })
                 .collect(java.util.stream.Collectors.toList());
+        
+        log.debug("Final filtered reminders count: {}", filteredReminders.size());
+        return filteredReminders;
     }
+
+    /**
+     * Scheduled task that runs at midnight to create daily medication logs
+     * for all active reminders.
+     */
+    @Scheduled(cron = "0 0 0 * * ?") // Run at midnight every day
+    @Transactional
+    public void createDailyMedicationLogs() {
+        try {
+            log.info("Creating daily medication logs for all patients");
+            adherenceService.createDailyMedicationLogs();
+            log.info("Daily medication logs created successfully");
+        } catch (Exception e) {
+            log.error("Error creating daily medication logs: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Scheduled task that runs at midnight to reset daily notification counts
+     * for all medication reminders.
+     */
+    // No daily reset needed; totals are cumulative per schema
 }
