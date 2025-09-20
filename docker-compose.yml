@@ -9,6 +9,9 @@ networks:
 volumes:
   backend_uploads:
   redis_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
 
 services:
   redis:
@@ -37,17 +40,32 @@ services:
       PORT: 8081
       SPRING_PROFILES_ACTIVE: development
       FILE_UPLOAD_DIR: /data/uploads
-      # DATABASE_URL, SUPABASE_*, etc may be provided via .env
+      AI_SERVICE_URL: http://ai:8000
+      AI_SERVICE_TIMEOUT: 60
+      BACKEND_PUBLIC_BASE_URL: http://backend:8081
     volumes:
       - backend_uploads:/data/uploads
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        ["CMD", "wget", "-qO-", "http://localhost:8081/api/v1/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
     ports:
       - "8081:8081"
     restart: unless-stopped
     networks:
       - uthsorgo
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=backend"
 
   ai:
     build:
@@ -68,6 +86,12 @@ services:
     restart: unless-stopped
     networks:
       - uthsorgo
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=ai"
 
   bmdc:
     build:
@@ -81,6 +105,12 @@ services:
     restart: unless-stopped
     networks:
       - uthsorgo
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=bmdc"
 
   frontend:
     build:
@@ -90,14 +120,13 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      # Public URLs exposed to the browser
       NEXT_PUBLIC_BACKEND_URL: http://localhost:8081/api/v1
       NEXT_PUBLIC_AI_SERVICE_URL: http://localhost:8000
       NEXT_PUBLIC_BASE_URL: http://localhost:3000
-      # Internal service URLs used by Next.js rewrites
       BACKEND_SERVICE_URL: http://backend:8081
       BMDC_SERVICE_URL: http://bmdc:8080
       AI_SERVICE_URL: http://ai:8000
+      BACKEND_PUBLIC_BASE_URL: http://backend:8081
     depends_on:
       backend:
         condition: service_healthy
@@ -110,3 +139,99 @@ services:
     restart: unless-stopped
     networks:
       - uthsorgo
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=frontend"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/etc/prometheus/console_libraries"
+      - "--web.console.templates=/etc/prometheus/consoles"
+      - "--storage.tsdb.retention.time=200h"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=prometheus"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+    ports:
+      - "3001:3000"
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+    depends_on:
+      - prometheus
+      - loki
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=grafana"
+
+  loki:
+    image: grafana/loki:latest
+    container_name: loki
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./monitoring/loki:/etc/loki
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=loki"
+
+  promtail:
+    image: grafana/promtail:latest
+    container_name: promtail
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./monitoring/promtail:/etc/promtail
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    networks:
+      - uthsorgo
+    depends_on:
+      - loki
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+        labels: "service=promtail"

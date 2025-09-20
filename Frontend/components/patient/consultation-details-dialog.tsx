@@ -9,10 +9,10 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Card } from "@/components/ui/card"
-import { TestTube, Download, Pill, Calendar, Clock, Video, Stethoscope, FileText, Upload as UploadIcon, X } from "lucide-react"
+import { TestTube, Download, Pill, Calendar, Clock, Video, Stethoscope, FileText, Upload as UploadIcon, X, Brain, AlertTriangle, CheckCircle } from "lucide-react"
 import { format } from "date-fns"
 import { FileUpload } from "@/components/ui/file-upload"
-import { uploadPatientReport, listPatientReports, deletePatientReport, type PatientReport, listPatientConsultationTests, listPatientMedications } from "@/lib/api"
+import { uploadAndAnalyzeTestReport, listPatientReports, deletePatientReport, type PatientReport, listPatientConsultationTests, listPatientMedications } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import { supabase } from "@/lib/supabaseClient"
 import { DocumentViewer } from "@/components/reports/DocumentViewer"
@@ -200,23 +200,40 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
     }
 
     try {
-      const report = await uploadPatientReport(
+      // Always use AI analysis for all uploads
+      const result = await uploadAndAnalyzeTestReport(
         patientId,
         file,
         testId, // testId optional
         consultationId, // consultationId
-        title
+        title,
+        'General Test' // Default test category
       )
-      
-      setUploadedReports(prev => [report, ...prev])
+
+      setUploadedReports(prev => [
+        {
+          id: result.reportId,
+          file_url: result.fileUrl,
+          title: title || file.name,
+          file_name: file.name,
+          file_type: file.type,
+          file_size_bytes: file.size,
+          created_at: new Date().toISOString(),
+          patient_id: patientId,
+          related_test_id: result.testId,
+          related_consultation_id: consultationId
+        },
+        ...prev
+      ])
+
       try { await loadReports() } catch {}
-      
+
       toast({
-        title: "Report uploaded successfully",
-        description: "Your test report has been uploaded and saved.",
+        title: "Report uploaded and analyzed",
+        description: "Your test report has been uploaded and analyzed by AI. Results are now available.",
       })
     } catch (error) {
-      console.error('Error uploading report:', error)
+      console.error('Error uploading and analyzing report:', error)
       throw error
     }
   }
@@ -695,10 +712,52 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                                   <p className="text-xs text-blue-700/80 whitespace-pre-wrap">{t.test_description}</p>
                                 </div>
                               )}
+
+                              {/* AI Analysis Results */}
+                              {t.result_summary && (
+                                <div className="mt-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+                                  <div className="flex items-start gap-2 mb-2">
+                                    <Brain className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                                    <h4 className="text-sm font-medium text-blue-900">AI Analysis</h4>
+                                  </div>
+                                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{t.result_summary}</p>
+
+                                  {/* Abnormal Flags */}
+                                  {t.abnormal_flags && typeof t.abnormal_flags === 'object' && (
+                                    <div className="mt-3 space-y-2">
+                                      {t.abnormal_flags.requires_attention && (
+                                        <div className="flex items-center gap-2">
+                                          <AlertTriangle className="w-4 h-4 text-amber-500" />
+                                          <span className="text-sm font-medium text-amber-700">Requires Attention</span>
+                                        </div>
+                                      )}
+
+                                      {t.abnormal_flags.abnormal_results && Array.isArray(t.abnormal_flags.abnormal_results) && t.abnormal_flags.abnormal_results.length > 0 && (
+                                        <div className="space-y-1">
+                                          <p className="text-xs font-medium text-gray-700">Abnormal Results:</p>
+                                          {t.abnormal_flags.abnormal_results.map((result: any, idx: number) => (
+                                            <div key={idx} className="text-xs text-red-600 flex items-center gap-1">
+                                              <span className="w-1 h-1 bg-red-500 rounded-full" />
+                                              {result.parameter}: {result.value} {result.unit} (Normal: {result.reference_range})
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+
+                                      {t.abnormal_flags.ai_processed && (
+                                        <div className="flex items-center gap-1 text-xs text-green-600">
+                                          <CheckCircle className="w-3 h-3" />
+                                          <span>AI Processed ({t.abnormal_flags.processed_pages || 0} pages)</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                      ))}
-                    </div>
-                  )}
+                          ))}
+                        </div>
+                      )}
                     </Card>
                   )}
 

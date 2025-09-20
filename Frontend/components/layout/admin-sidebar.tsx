@@ -18,12 +18,18 @@ import {
   LogOut,
   X,
   Home,
+  BarChart3,
+  BriefcaseMedical,
+  Building2,
 } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Badge } from "@/components/ui/badge"
 
 const adminNavigation = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { name: "Reports", href: "/admin/reports", icon: BarChart3, badge: "New" },
+  { name: "Providers", href: "/admin/providers", icon: BriefcaseMedical },
+  { name: "Test Categories", href: "/admin/test-categories", icon: Building2 },
   { name: "Users", href: "/admin/users", icon: Users },
   { name: "System", href: "/admin/system", icon: Settings },
 ]

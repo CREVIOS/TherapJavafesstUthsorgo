@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { format } from "date-fns"
 import { useRouter, useSearchParams } from "next/navigation"
 
-const AI_BASE_URL = (process.env.NEXT_PUBLIC_AI_SERVICE_URL || "https://uthsorgo-ai.onrender.com") as string
+const AI_BASE_URL = (process.env.NEXT_PUBLIC_AI_SERVICE_URL || "http://localhost:8000") as string
 
 type TriageResponse = {
   department: string

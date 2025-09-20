@@ -1412,6 +1412,68 @@ export async function getPatientReport(patientId: string, reportId: string): Pro
   return apiGet<PatientReport>(`/patients/${patientId}/reports/${reportId}`)
 }
 
+// AI Test Analysis
+export type AITestAnalysis = {
+  testName?: string
+  summary?: string
+  abnormalFindings?: string[]
+  recommendations?: string[]
+  requiresAttention?: boolean
+  processedPages?: number
+  testResults?: any[]
+}
+
+export type AnalysisResponse = {
+  reportId: string
+  testId: string
+  fileUrl: string
+  aiAnalysis: AITestAnalysis
+  success: boolean
+  message: string
+}
+
+export async function uploadAndAnalyzeTestReport(
+  patientId: string,
+  file: File,
+  testId?: string,
+  consultationId?: string,
+  title?: string,
+  testCategory?: string
+): Promise<AnalysisResponse> {
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (testId) formData.append('testId', testId)
+    if (consultationId) formData.append('consultationId', consultationId)
+    if (title) formData.append('title', title)
+    if (testCategory) formData.append('testCategory', testCategory)
+
+    const token = await getAccessToken()
+    if (!token) {
+      throw new Error('No authentication token available')
+    }
+
+    const response = await fetch(`${DEFAULT_BASE_URL}/patients/${patientId}/reports/analyze`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      },
+      body: formData
+    })
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      throw new Error(`AI analysis failed: ${response.status} ${errorText}`)
+    }
+
+    const result = await response.json()
+    return result as AnalysisResponse
+  } catch (error) {
+    console.error('Error uploading and analyzing test report:', error)
+    throw error
+  }
+}
+
 // AI: Flashcards generation
 export type GeneratedFlashcard = {
   id: string

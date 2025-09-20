@@ -71,25 +71,38 @@ spring:
 server:
   port: ${PORT:8081}
   servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
     context-path: /api/v1
   compression:
     enabled: true
   http2:
     enabled: true
+  max-http-request-header-size: 128KB
+  tomcat:
+    max-http-post-size: 100MB
+
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: when-authorized
+    prometheus:
+      enabled: true
   health:
     diskspace:
       enabled: true
     db:
       enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
 
 logging:
   level:
@@ -136,6 +149,15 @@ uthsorgo:
     region: ${AMAZON_S3_REGION:ap-south-1}
     bucket: ${AMAZON_S3_BUCKET:reports}
     endpoint: ${AMAZON_S3_ENDPOINT:https://hfebwznqmyktkpzmufnn.storage.supabase.co/storage/v1/s3}
+
+  ai:
+    service-url: ${AI_SERVICE_URL:http://localhost:8000}
+    timeout: ${AI_SERVICE_TIMEOUT:60}
+
+  backend:
+    # Base URL that other services (like AI) can use to reach the backend
+    # Defaults to localhost for dev; in docker/k8s, set to http://backend:8081
+    public-base-url: ${BACKEND_PUBLIC_BASE_URL:http://localhost:8081}
 
   api:
     rate-limit:
