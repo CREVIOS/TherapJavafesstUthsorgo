@@ -3,12 +3,11 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
-import { Brain, Pill, AlertTriangle, Users, Plus, ArrowRight, HeartPulse } from "lucide-react"
+import { Brain, Pill, AlertTriangle, Users, Plus, HeartPulse } from "lucide-react"
 import { useMedical } from "@/contexts/medical-context"
 import { useAuth } from "@/contexts/auth-context"
 import { useEffect, useMemo, useState } from "react"
-import { apiGet, listPatientConsultationTests, listProviderPatientRows } from "@/lib/api"
+import { apiGet, listProviderPatientRows } from "@/lib/api"
 import Link from "next/link"
 import type { Route } from "next"
 import { ResponsiveContainer, AreaChart, Area, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts"
@@ -17,9 +16,6 @@ export function DashboardOverview() {
   const { state } = useMedical()
   const { state: auth } = useAuth()
   const [activeMedsCount, setActiveMedsCount] = useState<number | null>(null)
-  const [recentDiagnostics, setRecentDiagnostics] = useState<any[]>([])
-  const [alertsCount, setAlertsCount] = useState<number | null>(null)
-  const [upcomingForProvider, setUpcomingForProvider] = useState<any[]>([])
   const [providerPatients, setProviderPatients] = useState<Array<{ patient_id: string; patient_name: string }>>([])
   const [vitals, setVitals] = useState<{
     heartRate: { ts: string; value: number }[]
@@ -46,25 +42,7 @@ export function DashboardOverview() {
         state.medications.filter((med) => med.status === "active").length
       );
       
-      const diags = await safeFetch<any[]>(
-        auth.user?.id ? `/provider-dashboard/${auth.user.id}/diagnostics/recent` : "", 
-        []
-      );
-      
-      const crit = await safeFetch<number>(
-        `/provider-dashboard/stats/alerts/critical`, 
-        state.alerts.filter((alert) => alert.severity === "error").length
-      );
-      
-      const appts = await safeFetch<any[]>(
-        auth.user?.id ? `/appointments/provider/${auth.user.id}/upcoming` : "", 
-        []
-      );
-      
       setActiveMedsCount(medsCount);
-      setRecentDiagnostics(diags);
-      setAlertsCount(crit);
-      setUpcomingForProvider(appts);
       // Patients tied to this provider (via latest completed appointment rows)
       if (auth.user?.id) {
         try {
@@ -83,6 +61,10 @@ export function DashboardOverview() {
   useEffect(() => {
     const loadVitalsAndDueTests = async () => {
       // Build vitals across provider's patients (limit to first 5 to keep chart readable)
+      if (!providerPatients || providerPatients.length === 0) {
+        setVitals(null)
+        return
+      }
       try {
         const selected = providerPatients.slice(0, 5)
         const series = await Promise.all(selected.map(async p => {
@@ -158,30 +140,12 @@ export function DashboardOverview() {
         setVitals(null)
       }
 
-      try {
-        if (!auth.user?.id) return
-        const rows = await listProviderPatientRows(auth.user.id)
-        const firstFew = rows.slice(0, 6)
-        const results = await Promise.all(
-          firstFew.map(async (r) => {
-            try {
-              const tests = await listPatientConsultationTests(r.patient_id)
-              return tests.filter(t => !t.result_summary).slice(0, 3).map(t => ({ patient_id: r.patient_id, patient_name: r.patient_name, test_name: t.test_name }))
-            } catch { return [] }
-          })
-        )
-        setDueTests(results.flat().slice(0, 8))
-      } catch (e) {
-        console.warn('Due tests load failed', e)
-        setDueTests([])
-      }
+      // Removed due tests section
     }
     loadVitalsAndDueTests()
-  }, [auth.user?.id])
+  }, [auth.user?.id, providerPatients])
 
   const activeMedications = activeMedsCount ?? state.medications.filter((med) => med.status === "active").length
-  const criticalAlerts = alertsCount ?? state.alerts.filter((alert) => alert.severity === "error").length
-  const warningAlerts = 0
   // Build quick latest badges using last non-null across first series as hint
   const latestHR = useMemo(() => {
     const last = (vitals as any)?.heartRate?.[((vitals as any)?.heartRate?.length || 1) - 1]
@@ -281,7 +245,7 @@ export function DashboardOverview() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <Card className="overflow-hidden group border border-slate-200 bg-white">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-6">
             <CardTitle className="text-sm font-medium">Active Patients</CardTitle>
@@ -310,19 +274,6 @@ export function DashboardOverview() {
 
         <Card className="overflow-hidden group border border-slate-200 bg-white">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-6">
-            <CardTitle className="text-sm font-medium">AI Diagnostics</CardTitle>
-            <div className="p-2.5 rounded-full bg-violet-50">
-              <Brain className="h-4 w-4 text-violet-600" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-slate-800 flex items-center">{recentDiagnostics.length}</div>
-            <p className="text-xs text-muted-foreground mt-2">Recent AI assessments</p>
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden group border border-slate-200 bg-white">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-6">
             <CardTitle className="text-sm font-medium">Alerts</CardTitle>
             <div className="p-2.5 rounded-full bg-amber-50">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -345,9 +296,9 @@ export function DashboardOverview() {
         </Card>
       </div>
 
-      {/* Vitals Overview + Due Tests */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 border border-slate-200 bg-white overflow-hidden">
+      {/* Vitals Overview */}
+      <div className="grid grid-cols-1 gap-6">
+        <Card className="border border-slate-200 bg-white overflow-hidden">
           <CardHeader className="bg-white border-b border-slate-100/80">
             <CardTitle className="flex items-center gap-2.5 text-slate-800">
               <div className="p-2 rounded-md bg-rose-100 text-rose-700">
@@ -413,7 +364,7 @@ export function DashboardOverview() {
                       ))}
                     </LineChart>
                   </ResponsiveContainer>
-                </div>
+            </div>
               </div>
 
               {/* Weight (multi-series) */}
@@ -440,190 +391,15 @@ export function DashboardOverview() {
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-              </div>
+            </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-slate-200 bg-white overflow-hidden">
-          <CardHeader className="bg-white border-b border-slate-100/80">
-            <CardTitle className="flex items-center gap-2.5 text-slate-800">
-              <div className="p-2 rounded-md bg-sky-100 text-sky-700">
-                <Users className="w-5 h-5" />
-              </div>
-              Due Tests
-            </CardTitle>
-            <CardDescription>Tests ordered but not yet completed</CardDescription>
-          </CardHeader>
-          <CardContent className="p-4">
-            <div className="space-y-3">
-              {dueTests.length === 0 && (
-                <div className="text-xs text-slate-500">No pending tests found.</div>
-              )}
-              {dueTests.map((t, idx) => (
-                <div key={idx} className="flex items-center justify-between p-3 border border-slate-200 rounded-xl bg-white">
-                  <div>
-                    <div className="text-sm font-medium text-slate-800">{t.test_name || 'Test'}</div>
-                    <div className="text-xs text-slate-500">{t.patient_name}</div>
-                  </div>
-                  <Badge variant="secondary" className="bg-amber-50 text-amber-700">Due</Badge>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        {/* Right column left empty intentionally for future widgets */}
       </div>
 
-      {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Diagnostics */}
-        <Card className="lg:col-span-2 border border-slate-200 bg-white overflow-hidden group">
-          <CardHeader className="bg-white border-b border-slate-100/80">
-            <CardTitle className="flex items-center gap-2.5 text-slate-800">
-              <div className="p-2 rounded-md bg-violet-100 text-violet-700">
-                <Brain className="w-5 h-5" />
-              </div>
-              Recent AI Diagnostics
-            </CardTitle>
-            <CardDescription>Latest diagnostic assessments and their outcomes</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="space-y-4">
-              {(recentDiagnostics.length ? recentDiagnostics.map((d:any)=>({
-                patient: d.patient?.name || "Patient",
-                condition: d.ai_diagnosis?.top_condition || d.aiDiagnosis?.top_condition || "Assessment",
-                confidence: Math.round((d.confidence_score || d.confidenceScore || 0.9) * 100),
-                urgency: (d.urgency_level || d.urgencyLevel || "LOW").toString().toLowerCase(),
-                time: new Date(d.assessment_date || d.assessmentDate).toLocaleString(),
-              })) : [ 
-                {
-                  patient: "John Smith",
-                  condition: "Hypertension Assessment",
-                  confidence: 92,
-                  urgency: "medium",
-                  time: "2 hours ago",
-                },
-                {
-                  patient: "Maria Garcia",
-                  condition: "Diabetes Screening",
-                  confidence: 87,
-                  urgency: "low",
-                  time: "4 hours ago",
-                },
-                {
-                  patient: "Robert Johnson",
-                  condition: "Cardiac Risk Assessment",
-                  confidence: 94,
-                  urgency: "high",
-                  time: "6 hours ago",
-                },
-              ]).map((diagnostic, index) => (
-                <div key={index} className="flex items-center justify-between p-5 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 transition-colors duration-200 group/item">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2.5">
-                      <h4 className="font-medium text-slate-800 group-hover/item:text-blue-700 transition-colors duration-200">{diagnostic.patient}</h4>
-                      <Badge
-                        variant={
-                          diagnostic.urgency === "high"
-                            ? "destructive"
-                            : diagnostic.urgency === "medium"
-                              ? "default"
-                              : "secondary"
-                        }
-                        className={`${diagnostic.urgency === "high" ? "animate-pulse" : ""}`}
-                      >
-                        {diagnostic.urgency}
-                      </Badge>
-                    </div>
-                    <p className="text-sm text-muted-foreground mt-1">{diagnostic.condition}</p>
-                    <div className="flex items-center gap-3 mt-3">
-                      <Progress 
-                        value={diagnostic.confidence} 
-                        className={`w-24 h-2 ${
-                          diagnostic.confidence > 90 
-                            ? "bg-emerald-100" 
-                            : diagnostic.confidence > 80 
-                              ? "bg-blue-100" 
-                              : "bg-amber-100"
-                        }`} 
-                      />
-                      <span className="text-xs text-muted-foreground">{diagnostic.confidence}% confidence</span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-muted-foreground mb-2">{diagnostic.time}</p>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="opacity-0 group-hover/item:opacity-100 transition-opacity duration-200 text-blue-600 hover:text-blue-800 hover:bg-blue-50 border-blue-100"
-                    >
-                      <span className="text-xs mr-1">Details</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-6">
-              <Button 
-                variant="outline" 
-                className="w-full bg-transparent border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-blue-700 hover:text-blue-800 transition-colors duration-200" 
-                asChild
-              >
-                <Link href={"/doctor/diagnostics" as Route} className="flex items-center justify-center gap-1 py-5">
-                  View All Diagnostics
-                  <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-0.5 transition-transform duration-300" />
-                </Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Alerts & Notifications */}
-        <Card className="border border-slate-200 bg-white overflow-hidden group">
-          <CardHeader className="bg-white border-b border-slate-100/80">
-            <CardTitle className="flex items-center gap-2.5 text-slate-800">
-              <div className="p-2 rounded-md bg-amber-100 text-amber-700">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              Active Alerts
-            </CardTitle>
-            <CardDescription>Critical notifications requiring attention</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="space-y-3">
-              {state.alerts.slice(0, 4).map((alert) => (
-                <div key={alert.id} className="flex items-start gap-3 p-4 border border-slate-200 bg-white hover:bg-slate-50 transition-colors duration-200 rounded-xl group/item">
-                  <div
-                    className={`h-3.5 w-3.5 rounded-full mt-1.5 ${
-                      alert.severity === "error"
-                        ? "bg-red-500 animate-pulse"
-                        : alert.severity === "warning"
-                          ? "bg-amber-500"
-                          : "bg-blue-500"
-                    }`}
-                  />
-                  <div className="flex-1">
-                    <h5 className="font-medium text-sm text-slate-800 group-hover/item:text-amber-700 transition-colors duration-200">{alert.title}</h5>
-                    <p className="text-xs text-muted-foreground mt-1.5">{alert.message}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-6">
-              <Button 
-                variant="outline" 
-                className="w-full bg-transparent border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-amber-700 hover:text-amber-800 transition-colors duration-200 py-5"
-              >
-                <span className="flex items-center justify-center gap-1">
-                  View All Alerts
-                  <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-0.5 transition-transform duration-300" />
-                </span>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Removed Due Tests and Recent AI Diagnostics as requested */}
     </div>
   )
 }
