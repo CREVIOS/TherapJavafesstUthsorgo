@@ -7,6 +7,8 @@ import '../services/appointment_service.dart';
 import '../services/api_service.dart';
 import '../widgets/appointment_widgets.dart';
 import '../models/appointment_models.dart';
+import 'video_call_screen.dart';
+import '../utils/agora_config.dart';
 
 class BookingScreen extends StatefulWidget {
   final String? prefillDepartment;
@@ -261,20 +263,32 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
     );
   }
 
+  void _joinVideo(AppointmentModel appointment) {
+    final channel = appointment.videoRoom ?? 'appointment_${appointment.id}';
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoCallScreen(
+          appId: AgoraConfig.appId,
+          channelName: channel,
+          token: null,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFB),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+          gradient: RadialGradient(
+            center: Alignment.topRight,
+            radius: 1.2,
             colors: [
+              Color(0xFFE3F2FD),
               Color(0xFFF8FAFB),
-              Color(0xFFEDF2F7),
             ],
-            stops: [0.0, 1.0],
           ),
         ),
         child: SafeArea(
@@ -304,65 +318,90 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
   }
 
   Widget _buildModernAppBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0A000000),
-            offset: Offset(0, 1),
-            blurRadius: 3,
-          ),
-        ],
+    return ClipRRect(
+      borderRadius: const BorderRadius.only(
+        bottomLeft: Radius.circular(24),
+        bottomRight: Radius.circular(24),
       ),
-      child: Row(
-        children: [
-          if (_currentStep > 1) ...[
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
-              ),
-              child: IconButton(
-                onPressed: _goBack,
-                icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-                color: const Color(0xFF374151),
-                padding: const EdgeInsets.all(12),
-                constraints: const BoxConstraints(),
-              ),
-            ).animate().scale(begin: const Offset(0.8, 0.8)).fadeIn(duration: 300.ms),
-            const SizedBox(width: 16),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _getStepTitle(),
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1A1D29),
-                    height: 1.2,
-                  ),
-                ).animate().fadeIn(duration: 400.ms).slideX(begin: -0.1),
-                const SizedBox(height: 4),
-                Text(
-                  _getStepSubtitle(),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF6B7280),
-                    height: 1.3,
-                  ),
-                ).animate().fadeIn(duration: 400.ms, delay: 100.ms).slideX(begin: -0.1),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withOpacity(0.9),
+                Colors.white.withOpacity(0.75),
               ],
             ),
+            border: Border(
+              bottom: BorderSide(color: Colors.white.withOpacity(0.3), width: 1),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.06),
+                offset: const Offset(0, 4),
+                blurRadius: 12,
+              ),
+            ],
           ),
-          _buildStepIndicator(),
-        ],
+          child: Row(
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    if (_currentStep > 1) {
+                      _goBack();
+                    } else {
+                      Navigator.of(context).maybePop();
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F6FA),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                    ),
+                    padding: const EdgeInsets.all(12),
+                    child: const Icon(Icons.arrow_back_ios_new, size: 18, color: Color(0xFF374151)),
+                  ),
+                ),
+              ).animate().scale(begin: const Offset(0.9, 0.9)).fadeIn(duration: 300.ms),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _getStepTitle(),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1A1D29),
+                        height: 1.2,
+                      ),
+                    ).animate().fadeIn(duration: 400.ms).slideX(begin: -0.1),
+                    const SizedBox(height: 4),
+                    Text(
+                      _getStepSubtitle(),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF6B7280),
+                        height: 1.3,
+                      ),
+                    ).animate().fadeIn(duration: 400.ms, delay: 100.ms).slideX(begin: -0.1),
+                  ],
+                ),
+              ),
+              _buildStepIndicator(),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -437,68 +476,87 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
   Widget _buildTabBar() {
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: Colors.white,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            offset: const Offset(0, 2),
-            blurRadius: 8,
-          ),
-        ],
-      ),
-      child: TabBar(
-        controller: _tabController,
-        indicator: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF6366F1).withOpacity(0.3),
-              offset: const Offset(0, 4),
-              blurRadius: 8,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withOpacity(0.9),
+                  Colors.white.withOpacity(0.7),
+                ],
+              ),
+              border: Border.all(
+                color: Colors.white.withOpacity(0.3),
+                width: 1,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.08),
+                  offset: const Offset(0, 2),
+                  blurRadius: 8,
+                ),
+              ],
             ),
-          ],
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
-        unselectedLabelColor: const Color(0xFF6B7280),
-        labelStyle: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-        ),
-        tabs: [
-          Tab(
-            height: 48,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.add_circle_outline_rounded, size: 20),
-                const SizedBox(width: 8),
-                const Text('Book New'),
+            child: TabBar(
+              controller: _tabController,
+              indicator: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF6366F1).withOpacity(0.3),
+                    offset: const Offset(0, 4),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              indicatorSize: TabBarIndicatorSize.tab,
+              labelColor: Colors.white,
+              unselectedLabelColor: const Color(0xFF6B7280),
+              labelStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+              tabs: [
+                Tab(
+                  height: 48,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.add_circle_outline_rounded, size: 20),
+                      const SizedBox(width: 8),
+                      const Text('Book New'),
+                    ],
+                  ),
+                ),
+                Tab(
+                  height: 48,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.calendar_today_rounded, size: 20),
+                      const SizedBox(width: 8),
+                      const Text('Upcoming'),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          Tab(
-            height: 48,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.calendar_today_rounded, size: 20),
-                const SizedBox(width: 8),
-                const Text('Upcoming'),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     ).animate().fadeIn(duration: 600.ms).slideY(begin: -0.1);
   }
@@ -741,27 +799,35 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
   }
 
   Widget _buildDepartmentGrid() {
-    return GridView.builder(
-      key: const ValueKey('departments'),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 1.1,
-      ),
-      itemCount: _departments.length,
-      itemBuilder: (context, index) {
-        final dept = _departments[index];
-        return DepartmentCard(
-          department: dept,
-          index: index,
-          isRecommended: dept == _recommendedDepartment,
-          onTap: () => _selectDepartment(dept),
-        ).animate()
-            .fadeIn(duration: 400.ms, delay: (100 * index).ms)
-            .scale(begin: const Offset(0.8, 0.8), curve: Curves.easeOutBack);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        // Wider tiles (smaller aspect ratio) on narrow screens to give more height
+        final double aspect = width < 360 ? 0.85 : width < 420 ? 0.95 : 1.1;
+        final int columns = 2;
+        return GridView.builder(
+          key: const ValueKey('departments'),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            childAspectRatio: aspect,
+          ),
+          itemCount: _departments.length,
+          itemBuilder: (context, index) {
+            final dept = _departments[index];
+            return DepartmentCard(
+              department: dept,
+              index: index,
+              isRecommended: dept == _recommendedDepartment,
+              onTap: () => _selectDepartment(dept),
+            ).animate()
+                .fadeIn(duration: 400.ms, delay: (100 * index).ms)
+                .scale(begin: const Offset(0.8, 0.8), curve: Curves.easeOutBack);
+          },
+        );
       },
     );
   }
@@ -970,6 +1036,7 @@ class _BookingScreenState extends State<BookingScreen> with TickerProviderStateM
               await _loadUpcomingAppointments();
               _showSuccess('Appointment cancelled successfully');
             },
+            onJoin: () => _joinVideo(appointment),
           ).animate()
               .fadeIn(duration: 400.ms, delay: (100 * index).ms)
               .slideY(begin: 0.2, curve: Curves.easeOutCubic),

@@ -63,6 +63,12 @@ class AppointmentModel {
   final String status;
   final String? notes;
   final ProviderModel? provider;
+  // New optional fields for provider-side views
+  final String? patientName;
+  final String? patientEmail;
+  final String? patientPhone;
+  // New optional field: video room name
+  final String? videoRoom;
 
   AppointmentModel({
     required this.id,
@@ -73,11 +79,31 @@ class AppointmentModel {
     required this.status,
     this.notes,
     this.provider,
+    this.patientName,
+    this.patientEmail,
+    this.patientPhone,
+    this.videoRoom,
   });
 
   factory AppointmentModel.fromJson(Map<String, dynamic> json) {
     final timeStr = json['start_time'] as String;
     final timeParts = timeStr.split(':');
+
+    // Attempt to extract patient details if present (for provider views)
+    String? patientName;
+    String? patientEmail;
+    String? patientPhone;
+    try {
+      final patientUsers = json['patient_users'];
+      if (patientUsers != null && patientUsers is Map) {
+        final users = patientUsers['users'];
+        if (users != null && users is Map) {
+          patientName = users['name'];
+          patientEmail = users['email'];
+          patientPhone = users['phone'];
+        }
+      }
+    } catch (_) {}
 
     return AppointmentModel(
       id: json['id'],
@@ -93,6 +119,10 @@ class AppointmentModel {
       provider: json['provider_users'] != null
           ? ProviderModel.fromJson(json['provider_users'])
           : null,
+      patientName: patientName,
+      patientEmail: patientEmail,
+      patientPhone: patientPhone,
+      videoRoom: json['video_room'],
     );
   }
 

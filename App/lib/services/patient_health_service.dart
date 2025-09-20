@@ -26,6 +26,9 @@ class PatientHealthService extends ChangeNotifier {
   List<Map<String, dynamic>> _testReports = [];
   String _testSearch = '';
 
+  // Health plans state
+  List<Map<String, dynamic>> _healthPlans = [];
+
   bool get isLoading => _isLoading;
   String? get error => _error;
 
@@ -68,6 +71,10 @@ class PatientHealthService extends ChangeNotifier {
   List<Map<String, dynamic>> get testReports => _testReports;
   String get testSearch => _testSearch;
 
+  List<Map<String, dynamic>> get healthPlans => _healthPlans;
+  List<Map<String, dynamic>> get activeHealthPlans =>
+      _healthPlans.where((p) => (p['is_active'] ?? true) == true).toList();
+
   void _setLoading(bool value) {
     _isLoading = value;
     notifyListeners();
@@ -91,6 +98,7 @@ class PatientHealthService extends ChangeNotifier {
       await Future.wait([
         loadMedications(),
         loadTestsAndReports(),
+        loadHealthPlans(),
       ]);
     } catch (e) {
       _setError('Failed to load health data: $e');
@@ -324,6 +332,34 @@ class PatientHealthService extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _setError('Failed to load tests: $e');
+    }
+  }
+
+  // Health Plans
+  Future<void> loadHealthPlans() async {
+    try {
+      final uid = await _requireUserId();
+      final data = await _supabase
+          .from('health_plans')
+          .select('''
+            id,
+            patient_id,
+            plan_name,
+            dietary_plan,
+            exercise_plan,
+            monitoring_schedule,
+            created_by,
+            is_active,
+            created_at,
+            updated_at
+          ''')
+          .eq('patient_id', uid)
+          .order('created_at', ascending: false);
+
+      _healthPlans = List<Map<String, dynamic>>.from(data as List);
+      notifyListeners();
+    } catch (e) {
+      _setError('Failed to load health plans: $e');
     }
   }
 
