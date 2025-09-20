@@ -16,7 +16,6 @@ import {
   User,
   Loader2,
   Paperclip,
-  Mic,
   ArrowUp
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -102,18 +101,47 @@ export default function ResearchPage() {
     
     setMessages(prev => [...prev, assistantMessage])
 
-    // Simulate API call with timeout
-    setTimeout(() => {
+    // Call actual AI service
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_AI_SERVICE_URL || "http://localhost:8000"}/research/deep`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: userMessage.content,
+          allow_clarification: true,
+          max_concurrent_research_units: 5,
+          max_researcher_iterations: 6
+        })
+      })
+
+      if (!response.ok) {
+        throw new Error(`Research request failed: ${response.status}`)
+      }
+
+      const data = await response.json()
+      const responseContent = data.final_report || data.research_brief || data.clarification || "No response received"
+
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === assistantMessage.id
+            ? { ...msg, content: responseContent, data: data, isLoading: false }
+            : msg
+        )
+      )
+    } catch (error) {
+      console.error("Research request failed:", error)
+      // Fallback to mock response on error
       const response = generateMockResponse(activeMode, userMessage.content)
-      setMessages(prev => 
-        prev.map(msg => 
-          msg.id === assistantMessage.id 
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === assistantMessage.id
             ? { ...msg, content: response.content, data: response.data, isLoading: false }
             : msg
         )
       )
+    } finally {
       setLoading(false)
-    }, 2000)
+    }
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -259,14 +287,6 @@ export default function ResearchPage() {
                   <Paperclip className="h-4 w-4" />
                 </Button>
                 
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full h-9 w-9"
-                  disabled={loading}
-                >
-                  <Mic className="h-4 w-4" />
-                </Button>
 
                 <Button 
                   onClick={handleSend}

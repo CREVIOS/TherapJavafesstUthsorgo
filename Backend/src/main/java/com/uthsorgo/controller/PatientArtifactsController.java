@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import com.uthsorgo.service.AIAnalysisService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,9 +46,11 @@ import java.net.URI;
 public class PatientArtifactsController {
 
     private final JdbcTemplate jdbcTemplate;
+    private final AIAnalysisService aiAnalysisService;
 
-    public PatientArtifactsController(JdbcTemplate jdbcTemplate) {
+    public PatientArtifactsController(JdbcTemplate jdbcTemplate, AIAnalysisService aiAnalysisService) {
         this.jdbcTemplate = jdbcTemplate;
+        this.aiAnalysisService = aiAnalysisService;
     }
 
     @Value("${uthsorgo.supabase.url}")
@@ -58,6 +61,9 @@ public class PatientArtifactsController {
 
     @Value("${uthsorgo.jwt.secret}")
     private String signingSecret;
+
+    @Value("${uthsorgo.backend.public-base-url:http://localhost:8081}")
+    private String backendPublicBaseUrl;
 
     @Value("${uthsorgo.amazonS3.access-key}")
     private String s3AccessKey;
@@ -372,7 +378,7 @@ public class PatientArtifactsController {
                     ? originalFilename.substring(originalFilename.lastIndexOf("."))
                     : "";
             String filename = UUID.randomUUID().toString() + fileExtension;
-            
+
             // Calculate file hash from stream without saving locally
             String checksum;
             try (var inputForHash = file.getInputStream()) {
@@ -419,6 +425,245 @@ public class PatientArtifactsController {
         }
     }
 
+    @PostMapping("/reports/analyze")
+    @PreAuthorize("hasAnyRole('PATIENT', 'PROVIDER', 'ADMIN')")
+    @Operation(summary = "Upload and analyze a test report file with AI")
+    public ResponseEntity<?> uploadAndAnalyzeReport(
+            @PathVariable UUID patientId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "testId", required = false) UUID testId,
+            @RequestParam(value = "consultationId", required = false) UUID consultationId,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "testCategory", required = false) String testCategory) {
+
+        try {
+            // Validate file
+            if (file.isEmpty()) {
+                return ResponseEntity.badRequest().body("File is required");
+            }
+
+            // Check file size (max 50MB for AI analysis)
+            if (file.getSize() > 50 * 1024 * 1024) {
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                        .body("File too large for AI analysis (max 50MB)");
+            }
+
+            // Validate file type for AI analysis
+            String contentType = file.getContentType();
+            if (contentType == null || (!contentType.startsWith("image/") &&
+                    !contentType.equals("application/pdf"))) {
+                return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                        .body("Only PDF and image files are supported for AI analysis");
+            }
+
+            // First, upload the file to storage (reuse existing logic)
+            String originalFilename = file.getOriginalFilename();
+            String fileExtension = originalFilename != null && originalFilename.contains(".")
+                    ? originalFilename.substring(originalFilename.lastIndexOf("."))
+                    : "";
+            String filename = UUID.randomUUID().toString() + fileExtension;
+
+            // Calculate file hash
+            String checksum;
+            try (var inputForHash = file.getInputStream()) {
+                checksum = calculateSHA256(inputForHash);
+            }
+
+            // Upload to Supabase S3-compatible storage
+            String storagePath = patientId + "/" + filename;
+            try (var input = file.getInputStream()) {
+                S3Client s3 = buildS3Client();
+                PutObjectRequest put = PutObjectRequest.builder()
+                        .bucket(s3Bucket)
+                        .key(storagePath)
+                        .contentType(file.getContentType())
+                        .build();
+                s3.putObject(put, software.amazon.awssdk.core.sync.RequestBody.fromInputStream(input, file.getSize()));
+            }
+
+            String fileUrl = supabaseUrl + "/storage/v1/object/public/" + s3Bucket + "/" + storagePath;
+
+            // Save to database first
+            UUID reportId = UUID.randomUUID();
+            String sql = "INSERT INTO patient_reports (id, patient_id, related_test_id, related_consultation_id, " +
+                    "report_type, title, file_url, file_name, file_type, file_size_bytes, " +
+                    "checksum_sha256, tags, created_at, updated_at, storage_path) " +
+                    "VALUES (?, ?, ?, ?, ?::public.report_type, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)";
+
+            jdbcTemplate.update(sql,
+                    reportId, patientId, testId, consultationId,
+                    "DOCUMENT", title != null ? title : originalFilename, fileUrl, originalFilename,
+                    file.getContentType(), file.getSize(), checksum, null, storagePath);
+
+            // Build signed URL for AI to download securely (5-min expiry)
+            String filenameOnly = filename.startsWith("/") ? filename.substring(filename.lastIndexOf('/') + 1)
+                    : filename;
+            long exp = Instant.now().getEpochSecond() + 300;
+            String sig = generateSignature(patientId, filenameOnly, exp);
+            String signedPath = "/api/v1/patients/" + patientId + "/reports/file/" + filenameOnly + "?exp=" + exp
+                    + "&sig=" + sig;
+            String signedUrl = backendPublicBaseUrl + signedPath;
+
+            // Now analyze with AI (prefer signed URL)
+            String patientContext = buildPatientContext(patientId);
+            AIAnalysisService.TestAnalysisResult aiResult = aiAnalysisService.analyzeTestResult(
+                    file, testCategory, patientContext, signedUrl);
+
+            // Create or update patient test record with AI analysis
+            UUID testRecordId = testId != null ? testId : UUID.randomUUID();
+            String aiSummary = buildAISummary(aiResult);
+            Object abnormalFlags = buildAbnormalFlags(aiResult);
+
+            if (testId == null) {
+                // Create new test record
+                String testSql = "INSERT INTO patient_tests (id, patient_id, provider_id, appointment_id, " +
+                        "consultation_id, test_category_id, result_summary, abnormal_flags, created_at, updated_at) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, NOW(), NOW())";
+
+                UUID testCategoryId = findOrCreateTestCategory(testCategory, aiResult.getTestName());
+                jdbcTemplate.update(testSql, testRecordId, patientId, null, null,
+                        consultationId, testCategoryId, aiSummary, abnormalFlags);
+            } else {
+                // Update existing test record
+                String updateSql = "UPDATE patient_tests SET result_summary = ?, abnormal_flags = ?::jsonb, updated_at = NOW() "
+                        +
+                        "WHERE id = ? AND patient_id = ?";
+                jdbcTemplate.update(updateSql, aiSummary, abnormalFlags, testId, patientId);
+            }
+
+            // Update report to link with test
+            if (testId == null) {
+                String updateReportSql = "UPDATE patient_reports SET related_test_id = ? WHERE id = ?";
+                jdbcTemplate.update(updateReportSql, testRecordId, reportId);
+            }
+
+            // Return combined result
+            var response = new AnalysisResponse();
+            response.reportId = reportId;
+            response.testId = testRecordId;
+            response.fileUrl = fileUrl;
+            response.aiAnalysis = aiResult;
+            response.success = true;
+            response.message = "File uploaded and analyzed successfully";
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Analysis failed: " + e.getMessage());
+        }
+    }
+
+    private String buildPatientContext(UUID patientId) {
+        try {
+            // Get basic patient info for context
+            String sql = "SELECT u.name, pu.date_of_birth, pu.gender FROM users u " +
+                    "LEFT JOIN patient_users pu ON u.id = pu.user_id WHERE u.id = ?";
+            var result = jdbcTemplate.queryForMap(sql, patientId);
+
+            StringBuilder context = new StringBuilder();
+            if (result.get("name") != null) {
+                context.append("Patient: ").append(result.get("name"));
+            }
+            if (result.get("date_of_birth") != null) {
+                context.append(", DOB: ").append(result.get("date_of_birth"));
+            }
+            if (result.get("gender") != null) {
+                context.append(", Gender: ").append(result.get("gender"));
+            }
+
+            return context.toString();
+        } catch (Exception e) {
+            return "Patient ID: " + patientId;
+        }
+    }
+
+    private String buildAISummary(AIAnalysisService.TestAnalysisResult aiResult) {
+        StringBuilder summary = new StringBuilder();
+
+        if (aiResult.getTestName() != null) {
+            summary.append("Test: ").append(aiResult.getTestName()).append("\n");
+        }
+
+        if (aiResult.getSummary() != null) {
+            summary.append("AI Analysis: ").append(aiResult.getSummary()).append("\n");
+        }
+
+        if (aiResult.getAbnormalFindings() != null && !aiResult.getAbnormalFindings().isEmpty()) {
+            summary.append("Abnormal Findings: ").append(String.join(", ", aiResult.getAbnormalFindings()))
+                    .append("\n");
+        }
+
+        if (aiResult.getRecommendations() != null && !aiResult.getRecommendations().isEmpty()) {
+            summary.append("Recommendations: ").append(String.join(", ", aiResult.getRecommendations()));
+        }
+
+        return summary.toString();
+    }
+
+    private Object buildAbnormalFlags(AIAnalysisService.TestAnalysisResult aiResult) {
+        try {
+            var flags = new java.util.HashMap<String, Object>();
+            flags.put("requires_attention", aiResult.getRequiresAttention());
+            flags.put("abnormal_count",
+                    aiResult.getAbnormalFindings() != null ? aiResult.getAbnormalFindings().size() : 0);
+            flags.put("ai_processed", true);
+            flags.put("processed_pages", aiResult.getProcessedPages());
+
+            // Add abnormal test results
+            if (aiResult.getTestResults() != null) {
+                var abnormalResults = aiResult.getTestResults().stream()
+                        .filter(tr -> tr instanceof java.util.Map)
+                        .map(tr -> (java.util.Map<String, Object>) tr)
+                        .filter(tr -> {
+                            String status = (String) tr.get("status");
+                            return status != null && !status.equals("normal") && !status.equals("unknown");
+                        })
+                        .toList();
+                flags.put("abnormal_results", abnormalResults);
+            }
+
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(flags);
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    private UUID findOrCreateTestCategory(String testCategory, String testName) {
+        if (testCategory == null || testCategory.trim().isEmpty()) {
+            testCategory = testName != null ? testName : "AI Analyzed Test";
+        }
+
+        try {
+            // Try to find existing category
+            String findSql = "SELECT id FROM test_categories WHERE LOWER(name) = LOWER(?) LIMIT 1";
+            return jdbcTemplate.queryForObject(findSql, UUID.class, testCategory);
+        } catch (Exception e) {
+            // Create new category
+            try {
+                UUID categoryId = UUID.randomUUID();
+                String insertSql = "INSERT INTO test_categories (id, name, test_code, description, is_active, created_at, updated_at) "
+                        +
+                        "VALUES (?, ?, ?, ?, true, NOW(), NOW())";
+                jdbcTemplate.update(insertSql, categoryId, testCategory, null, "AI-generated test category");
+                return categoryId;
+            } catch (Exception ex) {
+                // Return a default category if creation fails
+                return null;
+            }
+        }
+    }
+
+    // Response DTO for analysis endpoint
+    public static class AnalysisResponse {
+        public UUID reportId;
+        public UUID testId;
+        public String fileUrl;
+        public AIAnalysisService.TestAnalysisResult aiAnalysis;
+        public boolean success;
+        public String message;
+    }
+
     @DeleteMapping("/reports/{reportId}")
     @PreAuthorize("hasAnyRole('PATIENT', 'PROVIDER', 'ADMIN')")
     @Operation(summary = "Delete a test report")
@@ -438,11 +683,11 @@ public class PatientArtifactsController {
                     String.class, reportId, patientId);
             if (storagePath != null && !storagePath.isBlank()) {
                 try {
-                    software.amazon.awssdk.services.s3.model.DeleteObjectRequest del =
-                            software.amazon.awssdk.services.s3.model.DeleteObjectRequest.builder()
-                                    .bucket(s3Bucket)
-                                    .key(storagePath)
-                                    .build();
+                    software.amazon.awssdk.services.s3.model.DeleteObjectRequest del = software.amazon.awssdk.services.s3.model.DeleteObjectRequest
+                            .builder()
+                            .bucket(s3Bucket)
+                            .key(storagePath)
+                            .build();
                     buildS3Client().deleteObject(del);
                 } catch (Exception ignore) {
                     // proceed with DB delete even if storage delete fails
@@ -529,11 +774,11 @@ public class PatientArtifactsController {
             }
 
             S3Client s3 = buildS3Client();
-            software.amazon.awssdk.services.s3.model.GetObjectRequest get =
-                    software.amazon.awssdk.services.s3.model.GetObjectRequest.builder()
-                            .bucket(s3Bucket)
-                            .key(storagePath)
-                            .build();
+            software.amazon.awssdk.services.s3.model.GetObjectRequest get = software.amazon.awssdk.services.s3.model.GetObjectRequest
+                    .builder()
+                    .bucket(s3Bucket)
+                    .key(storagePath)
+                    .build();
             byte[] bytes = s3.getObjectAsBytes(get).asByteArray();
 
             // Determine content type and filename
@@ -627,7 +872,10 @@ public class PatientArtifactsController {
         } catch (NoSuchAlgorithmException e) {
             throw new IOException("SHA-256 algorithm not available", e);
         } finally {
-            try { inputStream.close(); } catch (IOException ignore) {}
+            try {
+                inputStream.close();
+            } catch (IOException ignore) {
+            }
         }
     }
 

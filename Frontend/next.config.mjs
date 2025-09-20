@@ -11,9 +11,12 @@ const includeSwcMinify = (() => {
 })()
 
 const trimTrailingSlash = (value = "") => value.replace(/\/+$/u, "")
-const backendServiceUrl = trimTrailingSlash(process.env.BACKEND_SERVICE_URL ?? "http://localhost:8081")
-const aiServiceUrl = trimTrailingSlash(process.env.AI_SERVICE_URL ?? "http://127.0.0.1:8000")
-const bmdcServiceUrl = trimTrailingSlash(process.env.BMDC_SERVICE_URL ?? "http://127.0.0.1:8000")
+
+
+const backendServiceUrl = trimTrailingSlash(process.env.BACKEND_SERVICE_URL ?? "http://backend:8081")
+const aiServiceUrl = trimTrailingSlash(process.env.AI_SERVICE_URL ?? "http://ai:8000")
+const bmdcServiceUrl = trimTrailingSlash(process.env.BMDC_SERVICE_URL ?? "http://bmdc:8080")
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,

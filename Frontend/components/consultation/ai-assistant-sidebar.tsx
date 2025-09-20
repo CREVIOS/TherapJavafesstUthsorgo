@@ -116,7 +116,7 @@ export function AIAssistantSidebar({ language, analysisResult, analyzing }: AIAs
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-sm">
             <AlertTriangle className="w-4 h-4 text-red-600" />
-            {language === "bn" ? "ওষুধের মিথস্ক্রিয়া" : "Drug Interactions"}
+            {language === "bn" ? "ওষুধের মিথস্ক্রিয়া" : "Risk Interactions"}
           </CardTitle>
         </CardHeader>
         <CardContent>

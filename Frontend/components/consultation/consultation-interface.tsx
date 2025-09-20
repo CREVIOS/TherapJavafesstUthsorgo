@@ -630,7 +630,7 @@ export function ConsultationInterface() {
                     const form = new FormData()
                     form.append("text", text || "")
                     for (const f of files) form.append("files", f)
-                    const res = await fetch("https://uthsorgo-ai.onrender.com/multimodal/analyze", { method: "POST", body: form })
+                    const res = await fetch(`${process.env.NEXT_PUBLIC_AI_SERVICE_URL || "http://localhost:8000"}/multimodal/analyze`, { method: "POST", body: form })
                     if (!res.ok) throw new Error(`Analysis failed: ${res.status}`)
                     const data = await res.json()
                     setAnalysisResult(data)

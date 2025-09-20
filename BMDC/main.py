@@ -7,10 +7,12 @@ from typing import Dict, Optional
 
 import httpx
 from bs4 import BeautifulSoup, NavigableString, Tag
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from urllib.parse import urljoin
+from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
 
 BMDC_HOME = "https://verify.bmdc.org.bd/"
 REG_FIND = urljoin(BMDC_HOME, "regfind")     # MBBS/BDS
@@ -21,7 +23,16 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/125.0 Safari/537.36"
 )
 
-# ---------- Session store (in-memory demo; swap with Redis in prod) ----------
+# Prometheus metrics
+REQUEST_COUNT = Counter('http_requests_total', 'Total HTTP requests', ['method', 'endpoint', 'status_code'])
+REQUEST_DURATION = Histogram('http_request_duration_seconds', 'HTTP request duration', ['method', 'endpoint'])
+ACTIVE_REQUESTS = Gauge('http_requests_active', 'Active HTTP requests')
+BMDC_OPERATIONS = Counter('bmdc_operations_total', 'Total BMDC operations', ['operation', 'status'])
+BMDC_SESSIONS = Gauge('bmdc_sessions_active', 'Active BMDC sessions')
+CAPTCHA_REFRESHES = Counter('bmdc_captcha_refreshes_total', 'Total captcha refreshes')
+VERIFICATION_ATTEMPTS = Counter('bmdc_verification_attempts_total', 'Total verification attempts', ['doctor_type', 'result'])
+
+
 @dataclass
 class SessionData:
     cookies: httpx.Cookies
@@ -192,85 +203,176 @@ app.add_middleware(
     expose_headers=["*"],
 )
 
+# Metrics middleware
+@app.middleware("http")
+async def metrics_middleware(request: Request, call_next):
+    # Skip metrics for metrics endpoint to avoid recursion
+    if request.url.path == "/metrics":
+        return await call_next(request)
+
+    start_time = time.time()
+    ACTIVE_REQUESTS.inc()
+
+    try:
+        response = await call_next(request)
+        duration = time.time() - start_time
+
+        REQUEST_COUNT.labels(
+            method=request.method,
+            endpoint=request.url.path,
+            status_code=response.status_code
+        ).inc()
+
+        REQUEST_DURATION.labels(
+            method=request.method,
+            endpoint=request.url.path
+        ).observe(duration)
+
+        return response
+    except Exception as e:
+        duration = time.time() - start_time
+
+        REQUEST_COUNT.labels(
+            method=request.method,
+            endpoint=request.url.path,
+            status_code="500"
+        ).inc()
+
+        REQUEST_DURATION.labels(
+            method=request.method,
+            endpoint=request.url.path
+        ).observe(duration)
+
+        raise
+    finally:
+        ACTIVE_REQUESTS.dec()
+
+@app.get("/health")
+def health_check():
+    return {"status": "healthy", "service": "bmdc", "timestamp": time.time()}
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
 @app.get("/bmdc/start", response_model=StartResponse)
 def start():
     _cleanup_sessions()
-    client = _new_client()
-    r = client.get(BMDC_HOME)
-    r.raise_for_status()
 
-    fields = _extract_start_fields(r.text)
-    captcha_b64 = _fetch_captcha_base64(client, fields["captcha_src"])
+    try:
+        client = _new_client()
+        r = client.get(BMDC_HOME)
+        r.raise_for_status()
 
-    sid = uuid.uuid4().hex
-    SESSIONS[sid] = SessionData(
-        cookies=client.cookies,
-        csrf_token=fields["csrf_token"],
-        action_key=fields["action_key"],
-        action_flag=fields["action_flag"],
-    )
+        fields = _extract_start_fields(r.text)
+        captcha_b64 = _fetch_captcha_base64(client, fields["captcha_src"])
 
-    return StartResponse(
-        session_id=sid,
-        captcha_image_base64=captcha_b64,
-    )
+        sid = uuid.uuid4().hex
+        SESSIONS[sid] = SessionData(
+            cookies=client.cookies,
+            csrf_token=fields["csrf_token"],
+            action_key=fields["action_key"],
+            action_flag=fields["action_flag"],
+        )
+
+        BMDC_OPERATIONS.labels(operation="start", status="success").inc()
+        BMDC_SESSIONS.set(len(SESSIONS))
+
+        return StartResponse(
+            session_id=sid,
+            captcha_image_base64=captcha_b64,
+        )
+    except Exception as e:
+        BMDC_OPERATIONS.labels(operation="start", status="error").inc()
+        raise
 
 @app.get("/bmdc/refresh", response_model=StartResponse)
 def refresh(session_id: str):
     _cleanup_sessions()
     sess = SESSIONS.get(session_id)
     if not sess:
+        BMDC_OPERATIONS.labels(operation="refresh", status="session_expired").inc()
         raise HTTPException(status_code=400, detail="Invalid or expired session_id")
-    client = _new_client(sess.cookies)
-    # The reload endpoint returns HTML with <img> tags for new captcha(s)
-    r = client.get(RELOAD_CAPTCHA)
-    r.raise_for_status()
-    soup = BeautifulSoup(r.text, "lxml")
-    img = soup.find("img")
-    if not img or not img.get("src"):
-        raise HTTPException(status_code=500, detail="Failed to load new captcha")
-    captcha_b64 = _fetch_captcha_base64(client, img["src"])
-    # update cookies in case server added any
-    sess.cookies = client.cookies
-    return StartResponse(session_id=session_id, captcha_image_base64=captcha_b64)
+
+    try:
+        client = _new_client(sess.cookies)
+        # The reload endpoint returns HTML with <img> tags for new captcha(s)
+        r = client.get(RELOAD_CAPTCHA)
+        r.raise_for_status()
+        soup = BeautifulSoup(r.text, "lxml")
+        img = soup.find("img")
+        if not img or not img.get("src"):
+            BMDC_OPERATIONS.labels(operation="refresh", status="captcha_load_failed").inc()
+            raise HTTPException(status_code=500, detail="Failed to load new captcha")
+        captcha_b64 = _fetch_captcha_base64(client, img["src"])
+        # update cookies in case server added any
+        sess.cookies = client.cookies
+
+        CAPTCHA_REFRESHES.inc()
+        BMDC_OPERATIONS.labels(operation="refresh", status="success").inc()
+
+        return StartResponse(session_id=session_id, captcha_image_base64=captcha_b64)
+    except HTTPException:
+        raise
+    except Exception as e:
+        BMDC_OPERATIONS.labels(operation="refresh", status="error").inc()
+        raise
 
 @app.post("/bmdc/verify", response_model=VerifyResponse)
 def verify(req: VerifyRequest):
     _cleanup_sessions()
     sess = SESSIONS.get(req.session_id)
     if not sess:
+        BMDC_OPERATIONS.labels(operation="verify", status="session_expired").inc()
         raise HTTPException(status_code=400, detail="Invalid or expired session_id")
 
-    doctor_type = _normalize_doctor_type(req.doctor_type)
-    reg_student = "1" if doctor_type == "MBBS" else "2"
+    try:
+        doctor_type = _normalize_doctor_type(req.doctor_type)
+        reg_student = "1" if doctor_type == "MBBS" else "2"
 
-    client = _new_client(sess.cookies)
-    form = {
-        "bmdckyc_csrf_token": sess.csrf_token,
-        "reg_ful_no": req.reg_id.strip(),
-        "reg_student": reg_student,
-        "captcha_code": req.captcha_code.strip(),
-        "action_key": sess.action_key,
-        "action_flag": sess.action_flag,
-    }
+        client = _new_client(sess.cookies)
+        form = {
+            "bmdckyc_csrf_token": sess.csrf_token,
+            "reg_ful_no": req.reg_id.strip(),
+            "reg_student": reg_student,
+            "captcha_code": req.captcha_code.strip(),
+            "action_key": sess.action_key,
+            "action_flag": sess.action_flag,
+        }
 
-    r = client.post(REG_FIND, data=form)
-    html = r.text
+        r = client.post(REG_FIND, data=form)
+        html = r.text
 
-    # Common failure messages
-    if "Captcha" in html and ("invalid" in html.lower() or "wrong" in html.lower()):
-        return VerifyResponse(found=False, error="Captcha failed")
-    if "No valid registration found" in html:
-        return VerifyResponse(found=False, error="Not found")
+        # Common failure messages
+        if "Captcha" in html and ("invalid" in html.lower() or "wrong" in html.lower()):
+            VERIFICATION_ATTEMPTS.labels(doctor_type=doctor_type, result="captcha_failed").inc()
+            BMDC_OPERATIONS.labels(operation="verify", status="captcha_failed").inc()
+            return VerifyResponse(found=False, error="Captcha failed")
+        if "No valid registration found" in html:
+            VERIFICATION_ATTEMPTS.labels(doctor_type=doctor_type, result="not_found").inc()
+            BMDC_OPERATIONS.labels(operation="verify", status="not_found").inc()
+            return VerifyResponse(found=False, error="Not found")
 
-    # Expect a redirect to /regdata/<token>; follow_redirects=True ensures we land there
-    profile_url = str(r.url)
-    data = _parse_profile(html)
+        # Expect a redirect to /regdata/<token>; follow_redirects=True ensures we land there
+        profile_url = str(r.url)
+        data = _parse_profile(html)
 
-    # Basic sanity check
-    if not data.get("registration_no") and "/regdata/" not in profile_url:
-        return VerifyResponse(found=False, error="Unexpected response; try a fresh captcha via /bmdc/refresh")
+        # Basic sanity check
+        if not data.get("registration_no") and "/regdata/" not in profile_url:
+            VERIFICATION_ATTEMPTS.labels(doctor_type=doctor_type, result="unexpected_response").inc()
+            BMDC_OPERATIONS.labels(operation="verify", status="unexpected_response").inc()
+            return VerifyResponse(found=False, error="Unexpected response; try a fresh captcha via /bmdc/refresh")
 
-    # Update cookies (optional)
-    sess.cookies = client.cookies
-    return VerifyResponse(found=True, source_url=profile_url, data=data)
+        # Update cookies (optional)
+        sess.cookies = client.cookies
+
+        VERIFICATION_ATTEMPTS.labels(doctor_type=doctor_type, result="success").inc()
+        BMDC_OPERATIONS.labels(operation="verify", status="success").inc()
+
+        return VerifyResponse(found=True, source_url=profile_url, data=data)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        BMDC_OPERATIONS.labels(operation="verify", status="error").inc()
+        raise

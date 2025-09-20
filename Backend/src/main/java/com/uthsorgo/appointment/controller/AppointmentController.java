@@ -152,4 +152,12 @@ public class AppointmentController {
                 List<AppointmentSlot> slots = appointmentService.getAppointmentSlots(providerId, targetDate);
                 return ResponseEntity.ok(slots);
         }
+
+        @GetMapping("/stats/today-count")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "Count of today's appointments (all providers)")
+        public ResponseEntity<Long> countTodayAppointments() {
+                long count = appointmentService.countAppointmentsForDate(LocalDate.now());
+                return ResponseEntity.ok(count);
+        }
 }

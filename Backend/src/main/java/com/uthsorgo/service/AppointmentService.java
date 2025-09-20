@@ -388,8 +388,7 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public long getActiveAppointmentCount() {
         return appointmentRepository.countByStatusIn(
-            Arrays.asList(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.IN_PROGRESS)
-        );
+                Arrays.asList(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.IN_PROGRESS));
     }
 
     /**
@@ -406,5 +405,10 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public long getCancelledAppointmentCount() {
         return appointmentRepository.countByStatus(AppointmentStatus.CANCELLED);
+    }
+
+    @Transactional(readOnly = true)
+    public long countAppointmentsForDate(LocalDate date) {
+        return appointmentRepository.countByAppointmentDate(date);
     }
 }

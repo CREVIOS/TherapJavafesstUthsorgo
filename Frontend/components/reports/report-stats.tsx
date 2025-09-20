@@ -2,82 +2,53 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { 
-  TrendingUp, 
-  TrendingDown, 
   Users, 
   Calendar, 
   Brain, 
-  AlertTriangle, 
-  Activity,
-  Clock
+  AlertTriangle
 } from "lucide-react"
+import { useEffect, useState } from "react"
+import { apiGet } from "@/lib/api"
+
+type Stat = {
+  title: string
+  value: string | number
+  icon: any
+  color: string
+  bgColor: string
+  description: string
+}
 
 export function ReportStats() {
-  const stats = [
-    {
-      title: "Total Patients",
-      value: "247",
-      change: "+12%",
-      trend: "up",
-      icon: Users,
-      color: "text-blue-600",
-      bgColor: "bg-blue-100",
-      description: "Active patient records"
-    },
-    {
-      title: "Appointments",
-      value: "156",
-      change: "+8%",
-      trend: "up",
-      icon: Calendar,
-      color: "text-green-600",
-      bgColor: "bg-green-100",
-      description: "This month"
-    },
-    {
-      title: "AI Diagnostics",
-      value: "89",
-      change: "+15%",
-      trend: "up",
-      icon: Brain,
-      color: "text-purple-600",
-      bgColor: "bg-purple-100",
-      description: "Completed analyses"
-    },
-    {
-      title: "Avg. Wait Time",
-      value: "14 min",
-      change: "-5%",
-      trend: "down",
-      icon: Clock,
-      color: "text-blue-600",
-      bgColor: "bg-blue-100",
-      description: "Patient waiting time"
-    },
-    {
-      title: "Critical Alerts",
-      value: "3",
-      change: "-25%",
-      trend: "down",
-      icon: AlertTriangle,
-      color: "text-red-600",
-      bgColor: "bg-red-100",
-      description: "Requiring attention"
-    },
-    {
-      title: "Success Rate",
-      value: "87%",
-      change: "+5%",
-      trend: "up",
-      icon: Activity,
-      color: "text-green-600",
-      bgColor: "bg-green-100",
-      description: "Treatment outcomes"
-    },
-  ]
+  const [stats, setStats] = useState<Stat[]>([
+    { title: "Total Patients", value: "—", icon: Users, color: "text-blue-600", bgColor: "bg-blue-100", description: "Active patient records" },
+    { title: "Appointments Today", value: "—", icon: Calendar, color: "text-green-600", bgColor: "bg-green-100", description: "Scheduled today" },
+    { title: "AI Diagnostics (24h)", value: "—", icon: Brain, color: "text-purple-600", bgColor: "bg-purple-100", description: "Completed analyses" },
+    { title: "Critical Alerts", value: "—", icon: AlertTriangle, color: "text-red-600", bgColor: "bg-red-100", description: "Requiring attention" },
+  ])
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [patients, apptsToday, criticalAlerts, aiCount] = await Promise.all([
+          apiGet<number>(`/users/stats/patients/active-count`).catch(() => 0),
+          apiGet<number>(`/appointments/stats/today-count`).catch(() => 0),
+          apiGet<number>(`/provider-dashboard/stats/alerts/critical`).catch(() => 0),
+          apiGet<number>(`/diagnostics/stats/recent-count?hours=24`).catch(() => 0),
+        ])
+        setStats([
+          { title: "Total Patients", value: patients, icon: Users, color: "text-blue-600", bgColor: "bg-blue-100", description: "Active patient records" },
+          { title: "Appointments Today", value: apptsToday, icon: Calendar, color: "text-green-600", bgColor: "bg-green-100", description: "Scheduled today" },
+          { title: "AI Diagnostics (24h)", value: aiCount, icon: Brain, color: "text-purple-600", bgColor: "bg-purple-100", description: "Completed analyses" },
+          { title: "Critical Alerts", value: criticalAlerts, icon: AlertTriangle, color: "text-red-600", bgColor: "bg-red-100", description: "Requiring attention" },
+        ])
+      } catch {}
+    }
+    load()
+  }, [])
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
       {stats.map((stat, index) => (
         <Card 
           key={index} 
@@ -93,34 +64,7 @@ export function ReportStats() {
             </div>
           </CardHeader>
           <CardContent className="pb-4">
-            <div className="flex items-baseline gap-2">
-              <div className="text-2xl font-bold tracking-tight">{stat.value}</div>
-              <div className={`flex items-center text-xs font-medium rounded-full px-1.5 py-0.5 ${
-                stat.trend === "up" 
-                  ? "text-green-700 bg-green-100" 
-                  : "text-red-700 bg-red-100"
-              }`}>
-                {stat.trend === "up" ? (
-                  <TrendingUp className="w-3 h-3 mr-0.5" />
-                ) : (
-                  <TrendingDown className="w-3 h-3 mr-0.5" />
-                )}
-                {stat.change}
-              </div>
-            </div>
-            
-            <div className="h-1 w-full bg-gray-100 mt-3 rounded-full overflow-hidden">
-              <div 
-                className={`h-full ${
-                  stat.trend === "up" ? "bg-green-500" : "bg-red-500"
-                } group-hover:opacity-80 transition-all duration-500 ease-in-out`}
-                style={{ 
-                  width: stat.trend === "up" 
-                    ? `${Math.min(parseInt(stat.change.replace('+', '').replace('%', '')) * 2, 100)}%` 
-                    : `${Math.min(Math.abs(parseInt(stat.change.replace('-', '').replace('%', ''))) * 2, 100)}%` 
-                }}
-              ></div>
-            </div>
+            <div className="text-2xl font-bold tracking-tight">{stat.value}</div>
           </CardContent>
         </Card>
       ))}

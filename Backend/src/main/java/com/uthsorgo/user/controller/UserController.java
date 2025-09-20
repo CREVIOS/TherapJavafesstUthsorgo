@@ -295,6 +295,14 @@ public class UserController {
                 return ResponseEntity.ok(statistics);
         }
 
+        @GetMapping("/stats/patients/active-count")
+        @PreAuthorize("permitAll()")
+        @Operation(summary = "Active patients count")
+        public ResponseEntity<Long> getActivePatientsCount() {
+                long totalPatients = userService.getUserCountByRole(UserRole.PATIENT);
+                return ResponseEntity.ok(totalPatients);
+        }
+
         @Operation(summary = "Get recently registered users", description = "Retrieves users registered in the last 30 days")
         @ApiResponses(value = {
                         @ApiResponse(responseCode = "200", description = "Recent users retrieved successfully"),
