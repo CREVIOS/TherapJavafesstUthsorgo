@@ -16,7 +16,7 @@ import {
 import type { LucideIcon } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
 import { useEffect, useMemo, useState } from "react"
-import { apiGet, listPatientConsultationTests } from "@/lib/api"
+import { apiGet, listPatientConsultationTests, listPatientTests } from "@/lib/api"
 import { ResponsiveContainer, AreaChart, Area, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts"
 
 
@@ -95,7 +95,7 @@ export function PatientDashboard() {
     bloodPressure: { ts: string; systolic: number; diastolic: number }[]
     weight: { ts: string; kg: number }[]
   } | null>(null)
-  const [dueTests, setDueTests] = useState<Array<{ test_name: string | null }>>([])
+  const [dueTests, setDueTests] = useState<Array<{ name: string; created_at?: string | null }>>([])
 
   useEffect(() => {
     const load = async () => {
@@ -137,9 +137,26 @@ export function PatientDashboard() {
 
       try {
         if (!state.user?.id) return
-        const items = await listPatientConsultationTests(state.user.id)
-        const due = items.filter(t => !t.result_summary).map(t => ({ test_name: t.test_name }))
-        setDueTests(due.slice(0, 6))
+        // Prefer direct patient_tests; fallback to consultation tests RPC
+        const [testsDirect, testsRpc] = await Promise.all([
+          listPatientTests(state.user.id).catch(() => []),
+          listPatientConsultationTests(state.user.id).catch(() => [])
+        ])
+        const mappedDirect = (testsDirect || []).filter((t:any)=>!t.result_summary).map((t:any)=>({
+          name: (t.test_name || t.test_code || 'Test'),
+          created_at: t.created_at || null
+        }))
+        const mappedRpc = (testsRpc || []).filter((t:any)=>!t.result_summary).map((t:any)=>({
+          name: (t.test_name || t.test_code || 'Test'),
+          created_at: null
+        }))
+        const combined = [...mappedDirect, ...mappedRpc]
+        combined.sort((a,b)=>{
+          const ta = a.created_at ? Date.parse(a.created_at) : 0
+          const tb = b.created_at ? Date.parse(b.created_at) : 0
+          return tb - ta
+        })
+        setDueTests(combined.slice(0, 6))
       } catch (e) {
         console.warn('Failed to load due tests', e)
         setDueTests([])
@@ -330,7 +347,7 @@ export function PatientDashboard() {
               )}
               {dueTests.map((t, idx) => (
                 <div key={idx} className="flex items-center justify-between p-3 border border-gray-100 rounded-xl bg-white">
-                  <div className="text-sm font-medium text-gray-800">{t.test_name || 'Test'}</div>
+                  <div className="text-sm font-medium text-gray-800">{t.name || 'Test'}</div>
                   <Badge variant="secondary" className="bg-yellow-50 text-yellow-700">Due</Badge>
                 </div>
               ))}

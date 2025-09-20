@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { apiGet } from "@/lib/api"
+import { apiGet, apiPost, listPatientConsultations } from "@/lib/api"
 import { useAuth } from "@/contexts/auth-context"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
@@ -24,7 +24,90 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MoreHorizontal, Search, User, Phone, Mail, Calendar, FileText, Users } from "lucide-react"
+import { MoreHorizontal, Search, User, Phone, Mail, Calendar, FileText, Users, Send } from "lucide-react"
+import { ConsultationDetailsDialog } from "@/components/patient/consultation-details-dialog"
+
+function ConsultationsForPatient({ patientId }: { patientId: string }) {
+  const [items, setItems] = useState<any[]>([])
+  const [loading, setLoading] = useState(false)
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoading(true)
+        const res = await listPatientConsultations(patientId)
+        setItems(res || [])
+      } catch {
+        setItems([])
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
+  }, [patientId])
+
+  if (loading) return <div className="text-sm text-muted-foreground">Loading…</div>
+  if (!items.length) return <div className="text-sm text-muted-foreground">No recent consultations</div>
+
+  const providerMap: Record<string, { name: string }> = {}
+  items.forEach((c) => { const pid = c.providerId || c.provider_id; if (pid && !providerMap[pid]) providerMap[pid] = { name: "Consultation" } })
+
+  return (
+    <div className="space-y-3">
+      {items.slice(0, 5).map((c) => (
+        <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 bg-white">
+          <div className="text-sm">
+            <div className="font-medium">{c.chiefComplaint || c.assessment || 'Consultation'}</div>
+            <div className="text-xs text-muted-foreground">{c.createdAt || c.created_at}</div>
+          </div>
+          <ConsultationDetailsDialog trigger={<Button variant="outline" size="sm">Open</Button>} consultation={c as any} providerMap={providerMap} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SendMessageAction({ recipientId }: { recipientId: string }) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState("")
+  const [sending, setSending] = useState(false)
+  const onSend = async () => {
+    if (!text.trim()) return
+    try {
+      setSending(true)
+      await apiPost(`/notifications`, { recipient_id: recipientId, message: text })
+      setOpen(false)
+      setText("")
+    } finally {
+      setSending(false)
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <DropdownMenuItem onSelect={(e)=>e.preventDefault()} className="flex items-center cursor-pointer">
+          <Mail className="w-4 h-4 mr-2.5 text-amber-600" />
+          <span>Send Message</span>
+        </DropdownMenuItem>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Send Message</DialogTitle>
+          <DialogDescription>Send a message/notification to this patient</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          <textarea value={text} onChange={(e)=>setText(e.target.value)} className="w-full h-32 border border-slate-200 rounded-md p-2 text-sm" placeholder="Write a message..." />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={()=>setOpen(false)}>Cancel</Button>
+          <Button onClick={onSend} disabled={sending || !text.trim()}>
+            <Send className="w-4 h-4 mr-1" />
+            {sending ? 'Sending…' : 'Send'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 type PatientSummaryApi = {
   id: string
@@ -300,11 +383,12 @@ export function PatientList() {
                                 <DialogDescription>Complete patient information and medical history</DialogDescription>
                               </DialogHeader>
                               <Tabs defaultValue="overview" className="w-full">
-                                <TabsList className="grid w-full grid-cols-4 mb-6">
+                                <TabsList className="grid w-full grid-cols-5 mb-6">
                                   <TabsTrigger value="overview" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">Overview</TabsTrigger>
                                   <TabsTrigger value="conditions" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">Conditions</TabsTrigger>
                                   <TabsTrigger value="medications" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">Medications</TabsTrigger>
                                   <TabsTrigger value="history" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">History</TabsTrigger>
+                                  <TabsTrigger value="consultations" className="data-[state=active]:bg-blue-100 data-[state=active]:text-blue-700">Recent Consultations</TabsTrigger>
                                 </TabsList>
                                 <TabsContent value="overview" className="space-y-6">
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -363,19 +447,15 @@ export function PatientList() {
                                     No recent visits recorded
                                   </div>
                                 </TabsContent>
+                                <TabsContent value="consultations" className="space-y-5">
+                                  <ConsultationsForPatient patientId={patient.id} />
+                                </TabsContent>
                               </Tabs>
                             </DialogContent>
                           </Dialog>
-                          {/** Schedule Appointment option removed per requirements **/}
-                          <DropdownMenuItem className="flex items-center cursor-pointer">
-                            <FileText className="w-4 h-4 mr-2.5 text-emerald-600" />
-                            <span>Edit Patient</span>
-                          </DropdownMenuItem>
+                          {/** Edit Patient removed per requirements **/}
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="flex items-center cursor-pointer">
-                            <Mail className="w-4 h-4 mr-2.5 text-amber-600" />
-                            <span>Send Message</span>
-                          </DropdownMenuItem>
+                          <SendMessageAction recipientId={patient.id} />
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
