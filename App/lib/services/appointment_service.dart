@@ -308,6 +308,7 @@ class AppointmentService extends ChangeNotifier {
             consultation_type,
             status,
             notes,
+            video_room,
             provider_users!inner(
               user_id,
               users!inner(
@@ -332,6 +333,79 @@ class AppointmentService extends ChangeNotifier {
     }
   }
 
+  // Get upcoming appointments for PROVIDER (doctor)
+  Future<List<AppointmentModel>> getProviderAppointments() async {
+    try {
+      final user = _supabase.auth.currentUser;
+      if (user == null) return [];
+
+      final response = await _supabase
+          .from('appointments')
+          .select('''
+            id,
+            appointment_date,
+            start_time,
+            duration_minutes,
+            consultation_type,
+            status,
+            notes,
+            patient_users!inner(
+              user_id,
+              users!inner(
+                name,
+                email,
+                phone
+              )
+            )
+          ''')
+          .eq('provider_id', user.id)
+          .gte('appointment_date', DateTime.now().toIso8601String().split('T')[0])
+          .neq('status', 'CANCELLED')
+          .order('appointment_date')
+          .order('start_time');
+
+      return (response as List).map((item) => AppointmentModel.fromJson(item)).toList();
+    } catch (e) {
+      debugPrint('Error fetching provider appointments: $e');
+      return [];
+    }
+  }
+
+  // Get a specific appointment by ID (with both patient and provider joins when available)
+  Future<AppointmentModel?> getAppointmentById(String appointmentId) async {
+    try {
+      final response = await _supabase
+          .from('appointments')
+          .select('''
+            id,
+            appointment_date,
+            start_time,
+            duration_minutes,
+            consultation_type,
+            status,
+            notes,
+            video_room,
+            patient_users(
+              user_id,
+              users(name,email,phone)
+            ),
+            provider_users(
+              user_id,
+              users(name,email,phone),
+              specialization
+            )
+          ''')
+          .eq('id', appointmentId)
+          .maybeSingle();
+
+      if (response == null) return null;
+      return AppointmentModel.fromJson(response as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('Error fetching appointment by id: $e');
+      return null;
+    }
+  }
+
   // Cancel appointment
   Future<void> cancelAppointment(String appointmentId) async {
     try {
@@ -347,6 +421,20 @@ class AppointmentService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error cancelling appointment: $e');
       throw Exception('Failed to cancel appointment');
+    }
+  }
+
+  // Confirm appointment
+  Future<void> confirmAppointment(String appointmentId) async {
+    try {
+      await _supabase
+          .from('appointments')
+          .update({'status': 'CONFIRMED'})
+          .eq('id', appointmentId);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error confirming appointment: $e');
+      throw Exception('Failed to confirm appointment');
     }
   }
 

@@ -5,6 +5,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../services/auth_service.dart';
 import '../services/health_profile_service.dart';
 import 'auth_gate.dart';
+import 'dart:convert'; // Added for jsonDecode
+import 'package:supabase_flutter/supabase_flutter.dart'; // Added for Supabase
 
 class HealthProfileScreen extends StatefulWidget {
   const HealthProfileScreen({super.key});
@@ -18,6 +20,14 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
   late TabController _tabController;
   bool _showLogoutSlider = false;
 
+  // Editing state
+  bool _isEditMode = false;
+  bool _hasUnsavedChanges = false;
+
+  // Controllers for editing
+  final Map<String, TextEditingController> _controllers = {};
+  final Map<String, FocusNode> _focusNodes = {};
+
   @override
   void initState() {
     super.initState();
@@ -30,7 +40,23 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _controllers.values.forEach((controller) => controller.dispose());
+    _focusNodes.values.forEach((node) => node.dispose());
     super.dispose();
+  }
+
+  TextEditingController _getController(String field) {
+    if (!_controllers.containsKey(field)) {
+      _controllers[field] = TextEditingController();
+    }
+    return _controllers[field]!;
+  }
+
+  FocusNode _getFocusNode(String field) {
+    if (!_focusNodes.containsKey(field)) {
+      _focusNodes[field] = FocusNode();
+    }
+    return _focusNodes[field]!;
   }
 
   Future<void> _loadProfileData() async {
@@ -48,6 +74,183 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
     setState(() {
       _showLogoutSlider = !_showLogoutSlider;
     });
+  }
+
+  void _toggleEditMode() {
+    setState(() {
+      _isEditMode = !_isEditMode;
+      if (!_isEditMode) {
+        _hasUnsavedChanges = false;
+        // Clear any unsaved changes
+        _controllers.values.forEach((controller) => controller.clear());
+      } else {
+        // Initialize controllers with current values when entering edit mode
+        _initializeControllers();
+      }
+    });
+  }
+
+  void _initializeControllers() {
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final profileService = Provider.of<HealthProfileService>(context, listen: false);
+
+    if (authService.role == AppRole.patient && profileService.patientProfile != null) {
+      final profile = profileService.patientProfile!;
+      _getController('name').text = profile['users']['name'] ?? '';
+      _getController('email').text = profile['users']['email'] ?? '';
+      _getController('phone').text = profile['users']['phone'] ?? '';
+      _getController('date_of_birth').text = profile['date_of_birth'] ?? '';
+      _getController('gender').text = profile['gender'] ?? '';
+      _getController('blood_type').text = profile['blood_type'] ?? '';
+
+      // Handle emergency contact
+      final dynamic raw = profile['emergency_contact'];
+      String emergencyContactValue = '';
+      if (raw != null) {
+        if (raw is Map) {
+          final ec = Map<String, dynamic>.from(raw as Map);
+          final name = (ec['name'] ?? '').toString().trim();
+          final phone = (ec['phone'] ?? '').toString().trim();
+          final email = (ec['email'] ?? '').toString().trim();
+          final parts = [
+            if (name.isNotEmpty) name,
+            if (phone.isNotEmpty) phone,
+            if (email.isNotEmpty) email,
+          ];
+          emergencyContactValue = parts.join(' • ');
+        } else if (raw is String) {
+          emergencyContactValue = raw.toString();
+        }
+      }
+      _getController('emergency_contact').text = emergencyContactValue;
+
+      if (profile['allergies'] != null && (profile['allergies'] as List).isNotEmpty) {
+        _getController('allergies').text = (profile['allergies'] as List).join(', ');
+      }
+    } else if (authService.role == AppRole.provider && profileService.providerProfile != null) {
+      final profile = profileService.providerProfile!;
+      _getController('name').text = profile['users']['name'] ?? '';
+      _getController('email').text = profile['users']['email'] ?? '';
+      _getController('phone').text = profile['users']['phone'] ?? '';
+      _getController('specialization').text = profile['specialization'] ?? '';
+      _getController('license_number').text = profile['license_number'] ?? '';
+      _getController('location').text = profile['location'] ?? '';
+      _getController('experience_years').text = '${profile['experience_years'] ?? 0}';
+    }
+  }
+
+  void _onFieldChanged() {
+    if (!_hasUnsavedChanges) {
+      setState(() {
+        _hasUnsavedChanges = true;
+      });
+    }
+  }
+
+  Future<void> _saveAllChanges() async {
+    try {
+      final supabase = Supabase.instance.client;
+      final uid = supabase.auth.currentUser?.id;
+      if (uid == null) return;
+
+      final authService = Provider.of<AuthService>(context, listen: false);
+
+      // Prepare user table updates
+      Map<String, dynamic> userUpdates = {};
+      if (_controllers['name']?.text.trim().isNotEmpty == true) {
+        userUpdates['name'] = _controllers['name']!.text.trim();
+      }
+      if (_controllers['email']?.text.trim().isNotEmpty == true) {
+        userUpdates['email'] = _controllers['email']!.text.trim();
+      }
+      if (_controllers['phone']?.text.trim().isNotEmpty == true) {
+        userUpdates['phone'] = _controllers['phone']!.text.trim();
+      }
+
+      // Update users table if there are changes
+      if (userUpdates.isNotEmpty) {
+        await supabase.from('users').update(userUpdates).eq('id', uid);
+      }
+
+      // Prepare profile-specific updates
+      Map<String, dynamic> profileUpdates = {};
+
+      if (authService.role == AppRole.patient) {
+        if (_controllers['date_of_birth']?.text.trim().isNotEmpty == true) {
+          profileUpdates['date_of_birth'] = _controllers['date_of_birth']!.text.trim();
+        }
+        if (_controllers['gender']?.text.trim().isNotEmpty == true) {
+          profileUpdates['gender'] = _controllers['gender']!.text.trim();
+        }
+        if (_controllers['blood_type']?.text.trim().isNotEmpty == true) {
+          profileUpdates['blood_type'] = _controllers['blood_type']!.text.trim();
+        }
+        if (_controllers['emergency_contact']?.text.trim().isNotEmpty == true) {
+          profileUpdates['emergency_contact'] = _controllers['emergency_contact']!.text.trim();
+        }
+        if (_controllers['allergies']?.text.trim().isNotEmpty == true) {
+          final allergiesList = _controllers['allergies']!.text.split(',').map((e) => e.trim()).toList();
+          profileUpdates['allergies'] = allergiesList;
+        }
+
+        if (profileUpdates.isNotEmpty) {
+          await supabase.from('patient_users').update(profileUpdates).eq('user_id', uid);
+        }
+      } else if (authService.role == AppRole.provider) {
+        if (_controllers['specialization']?.text.trim().isNotEmpty == true) {
+          profileUpdates['specialization'] = _controllers['specialization']!.text.trim();
+        }
+        if (_controllers['license_number']?.text.trim().isNotEmpty == true) {
+          profileUpdates['license_number'] = _controllers['license_number']!.text.trim();
+        }
+        if (_controllers['location']?.text.trim().isNotEmpty == true) {
+          profileUpdates['location'] = _controllers['location']!.text.trim();
+        }
+        if (_controllers['experience_years']?.text.trim().isNotEmpty == true) {
+          try {
+            profileUpdates['experience_years'] = int.parse(_controllers['experience_years']!.text.trim());
+          } catch (e) {
+            // Skip if not a valid number
+          }
+        }
+
+        if (profileUpdates.isNotEmpty) {
+          await supabase.from('provider_users').update(profileUpdates).eq('user_id', uid);
+        }
+      }
+
+      // Refresh profiles
+      final profileService = Provider.of<HealthProfileService>(context, listen: false);
+      await profileService.loadPatientProfile();
+      await profileService.loadProviderProfile();
+
+      setState(() {
+        _isEditMode = false;
+        _hasUnsavedChanges = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Profile updated successfully'),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update profile: $e'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _confirmLogout() async {
@@ -69,7 +272,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
         profileService.clearData();
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const AuthGate()),
-          (route) => false,
+              (route) => false,
         );
       });
     } catch (e) {
@@ -270,6 +473,59 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
                       ),
                     ),
                     actions: [
+                      // Save button (only in edit mode)
+                      if (_isEditMode && _hasUnsavedChanges) ...[
+                        IconButton(
+                          tooltip: 'Save Changes',
+                          onPressed: _saveAllChanges,
+                          icon: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.green.withOpacity(0.3)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(Icons.save_rounded, color: Colors.green, size: 18),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      // Edit toggle button
+                      IconButton(
+                        tooltip: _isEditMode ? 'Exit Edit Mode' : 'Edit Profile',
+                        onPressed: _toggleEditMode,
+                        icon: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: _isEditMode
+                                ? Colors.blue.withOpacity(0.2)
+                                : Colors.white.withOpacity(0.9),
+                            borderRadius: BorderRadius.circular(12),
+                            border: _isEditMode
+                                ? Border.all(color: Colors.blue.withOpacity(0.3))
+                                : null,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                              _isEditMode ? Icons.close_rounded : Icons.edit_rounded,
+                              color: _isEditMode ? Colors.blue : const Color(0xFF1A1D29),
+                              size: 18
+                          ),
+                        ),
+                      ),
                       Container(
                         margin: const EdgeInsets.only(right: 16),
                         child: IconButton(
@@ -448,11 +704,6 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
         padding: const EdgeInsets.fromLTRB(28, 20, 28, 120),
         child: Column(
           children: [
-            // Enhanced quick stats
-            _buildQuickStatsCard(profileService).animate().fadeIn(duration: 400.ms, delay: 200.ms),
-
-            const SizedBox(height: 32),
-
             // Health information cards with improved spacing
             _buildHealthInfoCard(
               'Personal Information',
@@ -469,33 +720,6 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
               _buildNotificationSettings(),
               Colors.orange,
             ).animate().fadeIn(duration: 400.ms, delay: 350.ms),
-
-            const SizedBox(height: 20),
-
-            _buildHealthInfoCard(
-              'Current Medications',
-              Icons.medication_liquid_rounded,
-              _buildMedications(profileService),
-              Colors.green,
-            ).animate().fadeIn(duration: 400.ms, delay: 400.ms),
-
-            const SizedBox(height: 20),
-
-            _buildHealthInfoCard(
-              'Health Metrics',
-              Icons.trending_up_rounded,
-              _buildHealthMetrics(profileService),
-              Colors.blue,
-            ).animate().fadeIn(duration: 400.ms, delay: 500.ms),
-
-            const SizedBox(height: 20),
-
-            _buildHealthInfoCard(
-              'Health Plans',
-              Icons.health_and_safety_rounded,
-              _buildHealthPlans(profileService),
-              Colors.purple,
-            ).animate().fadeIn(duration: 400.ms, delay: 600.ms),
           ],
         ),
       ),
@@ -529,60 +753,8 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
               _buildNotificationSettings(),
               Colors.orange,
             ).animate().fadeIn(duration: 400.ms, delay: 350.ms),
-
-            const SizedBox(height: 20),
-
-            _buildHealthInfoCard(
-              'Upcoming Appointments',
-              Icons.calendar_today_rounded,
-              _buildUpcomingAppointments(profileService),
-              Colors.blue,
-            ).animate().fadeIn(duration: 400.ms, delay: 400.ms),
-
-            const SizedBox(height: 20),
-
-            _buildHealthInfoCard(
-              'Recent Patients',
-              Icons.group_rounded,
-              _buildRecentPatients(profileService),
-              Colors.green,
-            ).animate().fadeIn(duration: 400.ms, delay: 500.ms),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildQuickStatsCard(HealthProfileService profileService) {
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Colors.white.withOpacity(0.95),
-            Colors.white.withOpacity(0.8),
-          ],
-        ),
-        border: Border.all(color: Colors.white.withOpacity(0.4)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 25,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          _buildStatItem('Active\nMedications', profileService.medications.length.toString(), Colors.blue),
-          _buildStatDivider(),
-          _buildStatItem('Health\nMetrics', profileService.healthMetrics.length.toString(), Colors.green),
-          _buildStatDivider(),
-          _buildStatItem('Health\nPlans', profileService.healthPlans.length.toString(), Colors.purple),
-        ],
       ),
     );
   }
@@ -804,25 +976,102 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
       padding: const EdgeInsets.all(24),
       child: Column(
         children: [
-          _buildInfoRow('Email', profile['users']['email'] ?? 'Not provided', Icons.email_outlined),
-          _buildInfoRow('Phone', profile['users']['phone'] ?? 'Not provided', Icons.phone_outlined),
-          _buildInfoRow('Date of Birth', profile['date_of_birth'] ?? 'Not provided', Icons.cake_outlined),
-          _buildInfoRow('Gender', profile['gender'] ?? 'Not specified', Icons.person_outline),
-          _buildInfoRow('Blood Type', profile['blood_type'] ?? 'Not specified', Icons.bloodtype_outlined),
+          _buildEditableInfoRow(
+            'name',
+            'Name',
+            profile['users']['name'] ?? 'Not provided',
+            Icons.person_outline,
+            TextInputType.text,
+          ),
+          _buildEditableInfoRow(
+            'email',
+            'Email',
+            profile['users']['email'] ?? 'Not provided',
+            Icons.email_outlined,
+            TextInputType.emailAddress,
+          ),
+          _buildEditableInfoRow(
+            'phone',
+            'Phone',
+            profile['users']['phone'] ?? 'Not provided',
+            Icons.phone_outlined,
+            TextInputType.phone,
+          ),
+          _buildEditableInfoRow(
+            'date_of_birth',
+            'Date of Birth',
+            profile['date_of_birth'] ?? 'Not provided',
+            Icons.cake_outlined,
+            TextInputType.datetime,
+          ),
+          _buildEditableInfoRow(
+            'gender',
+            'Gender',
+            profile['gender'] ?? 'Not specified',
+            Icons.person_outline,
+            TextInputType.text,
+          ),
+          _buildEditableInfoRow(
+            'blood_type',
+            'Blood Type',
+            profile['blood_type'] ?? 'Not specified',
+            Icons.bloodtype_outlined,
+            TextInputType.text,
+          ),
 
-          // Handle emergency contact with proper text wrapping
-          if (profile['emergency_contact'] != null && profile['emergency_contact'].toString().isNotEmpty)
-            _buildInfoRow('Emergency Contact', profile['emergency_contact'].toString(), Icons.contact_emergency_outlined),
+          // Emergency contact handling
+          Builder(
+            builder: (context) {
+              final dynamic raw = profile['emergency_contact'];
+              String displayValue = 'Not provided';
 
-          // Only show emergency phone if it exists and is different from emergency contact
-          if (profile['emergency_phone'] != null &&
-              profile['emergency_phone'].toString().isNotEmpty &&
-              profile['emergency_phone'] != profile['emergency_contact'])
-            _buildInfoRow('Emergency Phone', profile['emergency_phone'].toString(), Icons.phone_in_talk_outlined),
+              if (raw != null) {
+                Map<String, dynamic>? ec;
+                if (raw is Map) {
+                  ec = Map<String, dynamic>.from(raw as Map);
+                } else if (raw is String && raw.trim().isNotEmpty) {
+                  try {
+                    ec = Map<String, dynamic>.from(jsonDecode(raw));
+                  } catch (_) {
+                    displayValue = raw.toString();
+                  }
+                }
+
+                if (ec != null && ec.isNotEmpty) {
+                  final name = (ec['name'] ?? '').toString().trim();
+                  final phone = (ec['phone'] ?? '').toString().trim();
+                  final email = (ec['email'] ?? '').toString().trim();
+
+                  final parts = [
+                    if (name.isNotEmpty) name,
+                    if (phone.isNotEmpty) phone,
+                    if (email.isNotEmpty) email,
+                  ];
+                  if (parts.isNotEmpty) {
+                    displayValue = parts.join(' • ');
+                  }
+                }
+              }
+
+              return _buildEditableInfoRow(
+                'emergency_contact',
+                'Emergency Contact',
+                displayValue,
+                Icons.contact_emergency_outlined,
+                TextInputType.text,
+              );
+            },
+          ),
 
           // Handle allergies
           if (profile['allergies'] != null && (profile['allergies'] as List).isNotEmpty)
-            _buildInfoRow('Allergies', (profile['allergies'] as List).join(', '), Icons.warning_amber_outlined),
+            _buildEditableInfoRow(
+              'allergies',
+              'Allergies',
+              (profile['allergies'] as List).join(', '),
+              Icons.warning_amber_outlined,
+              TextInputType.text,
+            ),
         ],
       ),
     );
@@ -847,471 +1096,154 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
       padding: const EdgeInsets.all(24),
       child: Column(
         children: [
-          _buildInfoRow('Specialization', profile['specialization'] ?? 'Not specified', Icons.medical_services_outlined),
-          _buildInfoRow('License Number', profile['license_number'] ?? 'Not provided', Icons.badge_outlined),
-          _buildInfoRow('Location', profile['location'] ?? 'Not specified', Icons.location_on_outlined),
-          _buildInfoRow('Experience', '${profile['experience_years'] ?? 0} years', Icons.work_outline),
-          _buildInfoRow('Status', profile['is_verified'] ? 'Verified' : 'Pending verification',
-              profile['is_verified'] ? Icons.verified_outlined : Icons.pending_outlined),
+          _buildEditableInfoRow(
+            'name',
+            'Name',
+            profile['users']['name'] ?? 'Not provided',
+            Icons.person_outline,
+            TextInputType.text,
+          ),
+          _buildEditableInfoRow(
+            'email',
+            'Email',
+            profile['users']['email'] ?? 'Not provided',
+            Icons.email_outlined,
+            TextInputType.emailAddress,
+          ),
+          _buildEditableInfoRow(
+            'phone',
+            'Phone',
+            profile['users']['phone'] ?? 'Not provided',
+            Icons.phone_outlined,
+            TextInputType.phone,
+          ),
+          _buildEditableInfoRow(
+            'specialization',
+            'Specialization',
+            profile['specialization'] ?? 'Not specified',
+            Icons.medical_services_outlined,
+            TextInputType.text,
+          ),
+          _buildEditableInfoRow(
+            'license_number',
+            'License Number',
+            profile['license_number'] ?? 'Not provided',
+            Icons.badge_outlined,
+            TextInputType.text,
+          ),
+          _buildEditableInfoRow(
+            'location',
+            'Location',
+            profile['location'] ?? 'Not specified',
+            Icons.location_on_outlined,
+            TextInputType.text,
+          ),
+          _buildEditableInfoRow(
+            'experience_years',
+            'Experience (Years)',
+            '${profile['experience_years'] ?? 0}',
+            Icons.work_outline,
+            TextInputType.number,
+          ),
+          _buildInfoRow(
+            'Status',
+            profile['is_verified'] ? 'Verified' : 'Pending verification',
+            profile['is_verified'] ? Icons.verified_outlined : Icons.pending_outlined,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildMedications(HealthProfileService profileService) {
-    final medications = profileService.medications;
+  Widget _buildEditableInfoRow(
+      String fieldKey,
+      String label,
+      String value,
+      IconData icon,
+      TextInputType inputType,
+      ) {
+    final canEdit = _isEditMode && fieldKey != 'is_verified';
 
-    if (medications.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.medication_liquid_outlined,
-                  color: Colors.grey[400], size: 32),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.grey.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'No active medications',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: medications.map((med) => Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.green.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.green.withOpacity(0.1)),
+            child: Icon(icon, color: Colors.grey[600], size: 16),
           ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.green.withOpacity(0.15),
-                      Colors.green.withOpacity(0.08),
-                    ],
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey[600],
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
                   ),
-                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.medication_rounded, color: Colors.green, size: 20),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      med['medication_name'] ?? 'Unknown medication',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1A1D29),
-                      ),
+                const SizedBox(height: 8),
+                if (_isEditMode && canEdit) ...[
+                  // Editing mode - proper text field
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.blue.withOpacity(0.2), width: 1.5),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${med['dosage']} • ${med['frequency']}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        )).toList(),
-      ),
-    );
-  }
-
-  Widget _buildHealthMetrics(HealthProfileService profileService) {
-    final metrics = profileService.healthMetrics.take(5).toList();
-
-    if (metrics.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.trending_up_rounded,
-                  color: Colors.grey[400], size: 32),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No health metrics recorded',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: metrics.map((metric) => Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.blue.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.blue.withOpacity(0.1)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.blue.withOpacity(0.15),
-                      Colors.blue.withOpacity(0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.timeline_rounded, color: Colors.blue, size: 20),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      metric['metric_type']?.toString().replaceAll('_', ' ').toUpperCase() ?? 'Unknown',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1A1D29),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${metric['value']} ${metric['unit'] ?? ''}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                _formatDate(metric['timestamp']),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey[500],
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        )).toList(),
-      ),
-    );
-  }
-
-  Widget _buildHealthPlans(HealthProfileService profileService) {
-    final plans = profileService.healthPlans;
-
-    if (plans.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.health_and_safety_outlined,
-                  color: Colors.grey[400], size: 32),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No active health plans',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: plans.map((plan) => Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.purple.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.purple.withOpacity(0.1)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.purple.withOpacity(0.15),
-                      Colors.purple.withOpacity(0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.health_and_safety_rounded, color: Colors.purple, size: 20),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      plan['plan_name'] ?? 'Health Plan',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1A1D29),
-                      ),
-                    ),
-                    if (plan['provider_users'] != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Created by: ${plan['provider_users']['users']['name']}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
+                    child: TextField(
+                      controller: _getController(fieldKey),
+                      keyboardType: inputType,
+                      onChanged: (_) => _onFieldChanged(),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        isDense: true,
+                        hintText: 'Enter $label',
+                        hintStyle: TextStyle(
+                          color: Colors.grey[400],
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        )).toList(),
-      ),
-    );
-  }
-
-  Widget _buildUpcomingAppointments(HealthProfileService profileService) {
-    final appointments = profileService.upcomingAppointments.take(5).toList();
-
-    if (appointments.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.event_outlined,
-                  color: Colors.grey[400], size: 32),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No upcoming appointments',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: appointments.map((appointment) => Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.blue.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.blue.withOpacity(0.1)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.blue.withOpacity(0.15),
-                      Colors.blue.withOpacity(0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.event_rounded, color: Colors.blue, size: 20),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      appointment['patient_users']['users']['name'] ?? 'Unknown Patient',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: const Color(0xFF1A1D29),
+                        height: 1.4,
                       ),
+                      maxLines: fieldKey == 'emergency_contact' || fieldKey == 'allergies' ? 2 : 1,
+                      minLines: 1,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${appointment['appointment_date']} at ${appointment['start_time']}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.green.withOpacity(0.15),
-                      Colors.green.withOpacity(0.08),
-                    ],
                   ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  appointment['status']?.toString().toLowerCase() ?? 'scheduled',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.green[700],
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        )).toList(),
-      ),
-    );
-  }
-
-  Widget _buildRecentPatients(HealthProfileService profileService) {
-    final patients = profileService.patientsList.take(5).toList();
-
-    if (patients.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.group_outlined,
-                  color: Colors.grey[400], size: 32),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No recent patients',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: patients.map((patient) => Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.green.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.green.withOpacity(0.1)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.green.withOpacity(0.15),
-                      Colors.green.withOpacity(0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.person_rounded, color: Colors.green, size: 20),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      patient['patient_users']['users']['name'] ?? 'Unknown Patient',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                ] else ...[
+                  // Display mode
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    child: Text(
+                      value,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: const Color(0xFF1A1D29),
+                        height: 1.4,
                       ),
+                      softWrap: true,
+                      overflow: TextOverflow.visible,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Last visit: ${patient['appointment_date']}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              ],
+            ),
           ),
-        )).toList(),
+        ],
       ),
     );
   }
@@ -1390,16 +1322,5 @@ class _HealthProfileScreenState extends State<HealthProfileScreen>
       return profile['experience_years'].toString();
     }
     return '0';
-  }
-
-  String _formatDate(dynamic timestamp) {
-    if (timestamp == null) return '';
-
-    try {
-      final date = DateTime.parse(timestamp.toString());
-      return '${date.day}/${date.month}';
-    } catch (e) {
-      return '';
-    }
   }
 }

@@ -223,3 +223,56 @@ CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users (role) WHERE (is_active = TRUE);
 CREATE INDEX IF NOT EXISTS idx_users_fcm_token ON users (fcm_token) WHERE (fcm_token IS NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_users_notifications_enabled ON users (id) WHERE ((push_notifications_enabled = TRUE) OR (email_notifications_enabled = TRUE));
+
+-- ==== Requested DDL additions ====
+
+CREATE TABLE IF NOT EXISTS public.consultation_records (
+  id uuid not null default uuid_generate_v4 (),
+  appointment_id uuid not null,
+  consultation_start timestamp with time zone null,
+  consultation_end timestamp with time zone null,
+  transcript jsonb null,
+  provider_notes text null,
+  follow_up_required boolean null default false,
+  next_appointment_recommended date null,
+  assessment text null,
+  chief_complaint text null,
+  consultation_notes text null,
+  diagnostic_results jsonb null,
+  duration_minutes integer null,
+  follow_up_instructions text null,
+  history_present_illness text null,
+  physical_examination text null,
+  plan text null,
+  prescription text null,
+  vital_signs jsonb null,
+  created_at timestamp with time zone not null default now(),
+  patient_id uuid not null,
+  provider_id uuid not null,
+  previous_consultation_id uuid null,
+  is_follow_up boolean null default false,
+  constraint consultation_records_pkey primary key (id),
+  constraint consultation_records_appointment_id_fkey foreign KEY (appointment_id) references appointments (id) on delete CASCADE,
+  constraint consultation_records_patient_id_fkey foreign KEY (patient_id) references patient_users (user_id) on delete CASCADE,
+  constraint consultation_records_previous_consultation_id_fkey foreign KEY (previous_consultation_id) references consultation_records (id),
+  constraint consultation_records_provider_id_fkey foreign KEY (provider_id) references provider_users (user_id) on delete CASCADE,
+  constraint chk_follow_up_requires_previous check (((is_follow_up is false) or (previous_consultation_id is not null)))
+) TABLESPACE pg_default;
+
+CREATE INDEX IF NOT EXISTS idx_consultation_appointment ON public.consultation_records USING btree (appointment_id) TABLESPACE pg_default;
+CREATE INDEX IF NOT EXISTS idx_consultation_patient ON public.consultation_records USING btree (patient_id) TABLESPACE pg_default;
+CREATE INDEX IF NOT EXISTS idx_consultation_provider ON public.consultation_records USING btree (provider_id) TABLESPACE pg_default;
+CREATE INDEX IF NOT EXISTS idx_consultations_patient_provider_recent ON public.consultation_records USING btree (patient_id, provider_id, consultation_start desc) TABLESPACE pg_default;
+CREATE INDEX IF NOT EXISTS idx_consultations_followup_chain ON public.consultation_records USING btree (previous_consultation_id) TABLESPACE pg_default;
+
+-- Extend appointments table per request (ensure columns exist)
+ALTER TABLE IF EXISTS public.appointments
+  ADD COLUMN IF NOT EXISTS video_room text null,
+  ADD COLUMN IF NOT EXISTS end_time time without time zone null,
+  ADD COLUMN IF NOT EXISTS reminder_sent boolean null default false,
+  ADD COLUMN IF NOT EXISTS related_consultation_id uuid null;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_provider_slot ON public.appointments USING btree (provider_id, appointment_date, start_time) TABLESPACE pg_default
+WHERE (status <> ALL (ARRAY['CANCELLED'::appointment_status,'NO_SHOW'::appointment_status]));
+
+CREATE INDEX IF NOT EXISTS idx_appointments_patient_recent ON public.appointments USING btree (patient_id, appointment_date desc, status) TABLESPACE pg_default;

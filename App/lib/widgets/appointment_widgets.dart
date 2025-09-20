@@ -121,12 +121,12 @@ class DepartmentCard extends StatelessWidget {
                   top: 0,
                   right: 0,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [Color(0xFFFBBF24), Color(0xFFF59E0B)],
                       ),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                       boxShadow: [
                         BoxShadow(
                           color: const Color(0xFFFBBF24).withOpacity(0.3),
@@ -138,12 +138,12 @@ class DepartmentCard extends StatelessWidget {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.auto_awesome_rounded, size: 14, color: Colors.white),
-                        SizedBox(width: 4),
+                        Icon(Icons.auto_awesome_rounded, size: 12, color: Colors.white),
+                        SizedBox(width: 3),
                         Text(
-                          'AI Pick',
+                          'AI',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
@@ -153,44 +153,60 @@ class DepartmentCard extends StatelessWidget {
                   ),
                 ).animate().scale(begin: const Offset(0.8, 0.8)).fadeIn(duration: 500.ms),
 
-              Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.25),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
-                            offset: const Offset(0, 4),
-                            blurRadius: 8,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isTight = constraints.maxHeight < 120 || constraints.maxWidth < 120;
+                  final double iconSize = isTight ? 20 : 28;
+                  final double iconPad = isTight ? 10 : 16;
+                  final double gap = isTight ? 6 : 12;
+                  final double fontSize = isTight ? 12 : 14;
+
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: EdgeInsets.all(iconPad),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.25),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                offset: const Offset(0, 4),
+                                blurRadius: 8,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Icon(
-                        _getIcon(),
-                        size: 32,
-                        color: Colors.white,
-                      ),
+                          child: Icon(
+                            _getIcon(),
+                            size: iconSize,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: gap),
+                        Flexible(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(horizontal: isRecommended ? 4 : 0),
+                            child: Text(
+                              department,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: fontSize,
+                                height: 1.1,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      department,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        height: 1.2,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
             ],
           ),
@@ -220,11 +236,12 @@ class ProviderCard extends StatelessWidget {
         child: Column(
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Avatar
                 Container(
-                  width: 64,
-                  height: 64,
+                  width: 60,
+                  height: 60,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
@@ -246,49 +263,53 @@ class ProviderCard extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: 22,
+                        fontSize: 20,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 20),
+                const SizedBox(width: 16),
 
                 // Provider info
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Name and verification in a flexible row
                       Row(
                         children: [
                           Expanded(
                             child: Text(
                               provider.name,
                               style: const TextStyle(
-                                fontSize: 18,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF1A1D29),
                                 height: 1.2,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (provider.isVerified)
+                          if (provider.isVerified) ...[
+                            const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   colors: [Color(0xFF10B981), Color(0xFF059669)],
                                 ),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.verified_rounded, size: 14, color: Colors.white),
-                                  SizedBox(width: 4),
+                                  Icon(Icons.verified_rounded, size: 12, color: Colors.white),
+                                  SizedBox(width: 3),
                                   Text(
                                     'Verified',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 9,
                                       color: Colors.white,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -296,89 +317,99 @@ class ProviderCard extends StatelessWidget {
                                 ],
                               ),
                             ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 6),
                       Text(
                         provider.specialization,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 14,
                           fontWeight: FontWeight.w500,
                           color: Colors.grey[600],
                           height: 1.3,
                         ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          if (provider.experienceYears != null) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF3B82F6).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.work_outline_rounded, size: 14, color: const Color(0xFF3B82F6)),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${provider.experienceYears} years',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFF3B82F6),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                          ],
-                          if (provider.rating != null) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.star_rounded, size: 14, color: const Color(0xFFF59E0B)),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    provider.rating!.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFFF59E0B),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (provider.totalReviews != null) ...[
+
+                      // Flexible badges row
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            if (provider.experienceYears != null) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF3B82F6).withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.work_outline_rounded, size: 12, color: const Color(0xFF3B82F6)),
+                                    const SizedBox(width: 4),
                                     Text(
-                                      ' (${provider.totalReviews})',
+                                      '${provider.experienceYears}y',
                                       style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFFF59E0B),
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 11,
+                                        color: Color(0xFF3B82F6),
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                            ],
+                            if (provider.rating != null) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B).withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.star_rounded, size: 12, color: const Color(0xFFF59E0B)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      provider.rating!.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFFF59E0B),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    if (provider.totalReviews != null) ...[
+                                      Text(
+                                        ' (${provider.totalReviews})',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFFF59E0B),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
 
+                const SizedBox(width: 12),
+
                 // Arrow
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
@@ -386,11 +417,11 @@ class ProviderCard extends StatelessWidget {
                         const Color(0xFF8B5CF6).withOpacity(0.1),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.arrow_forward_ios_rounded,
-                    size: 16,
+                    size: 14,
                     color: Color(0xFF6366F1),
                   ),
                 ),
@@ -483,6 +514,8 @@ class ProviderSummaryCard extends StatelessWidget {
                     color: Color(0xFF1A1D29),
                     height: 1.2,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -493,6 +526,8 @@ class ProviderSummaryCard extends StatelessWidget {
                     color: Colors.grey[600],
                     height: 1.3,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -1035,11 +1070,13 @@ class ConsultationTypeSelector extends StatelessWidget {
 class AppointmentCard extends StatelessWidget {
   final AppointmentModel appointment;
   final VoidCallback onCancel;
+  final VoidCallback? onJoin; // optional join handler
 
   const AppointmentCard({
     super.key,
     required this.appointment,
     required this.onCancel,
+    this.onJoin,
   });
 
   IconData _getConsultationIcon() {
@@ -1066,15 +1103,19 @@ class AppointmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isCompact = screenWidth < 400;
+
     return ModernCard(
       child: Column(
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Date container
               Container(
-                width: 80,
-                padding: const EdgeInsets.all(16),
+                width: isCompact ? 70 : 80,
+                padding: EdgeInsets.all(isCompact ? 12 : 16),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
@@ -1096,16 +1137,16 @@ class AppointmentCard extends StatelessWidget {
                       DateFormat('MMM').format(appointment.date),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       appointment.date.day.toString(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 24,
+                        fontSize: isCompact ? 20 : 24,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1114,16 +1155,16 @@ class AppointmentCard extends StatelessWidget {
                       DateFormat('EEE').format(appointment.date),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
 
-              // Appointment details
+              // Appointment details - Flexible to avoid overflow
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1131,42 +1172,50 @@ class AppointmentCard extends StatelessWidget {
                     if (appointment.provider != null) ...[
                       Text(
                         appointment.provider!.name,
-                        style: const TextStyle(
-                          fontSize: 18,
+                        style: TextStyle(
+                          fontSize: isCompact ? 16 : 18,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF1A1D29),
+                          color: const Color(0xFF1A1D29),
                           height: 1.2,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         appointment.provider!.specialization,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: isCompact ? 13 : 15,
                           fontWeight: FontWeight.w500,
                           color: Colors.grey[600],
                           height: 1.3,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                     const SizedBox(height: 12),
-                    Row(
+
+                    // Flexible badges - wrapped to prevent overflow
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(
                             color: const Color(0xFF3B82F6).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.access_time_rounded, size: 14, color: const Color(0xFF3B82F6)),
-                              const SizedBox(width: 4),
+                              Icon(Icons.access_time_rounded, size: 12, color: const Color(0xFF3B82F6)),
+                              const SizedBox(width: 3),
                               Text(
                                 appointment.startTime.format(context),
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 10,
                                   color: Color(0xFF3B82F6),
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1174,22 +1223,21 @@ class AppointmentCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(
                             color: const Color(0xFF10B981).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(_getConsultationIcon(), size: 14, color: const Color(0xFF10B981)),
-                              const SizedBox(width: 4),
+                              Icon(_getConsultationIcon(), size: 12, color: const Color(0xFF10B981)),
+                              const SizedBox(width: 3),
                               Text(
-                                appointment.consultationType,
+                                appointment.consultationType.toUpperCase(),
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 10,
                                   color: Color(0xFF10B981),
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1203,45 +1251,82 @@ class AppointmentCard extends StatelessWidget {
                 ),
               ),
 
-              // Status & Actions
-              Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _getStatusColor().withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _getStatusColor().withOpacity(0.2),
-                      ),
-                    ),
-                    child: Text(
-                      appointment.status,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: _getStatusColor(),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  if (appointment.status.toUpperCase() == 'SCHEDULED') ...[
-                    const SizedBox(height: 12),
+              const SizedBox(width: 8),
+
+              // Status & Actions column - Fixed width to prevent overflow
+              SizedBox(
+                width: isCompact ? 80 : 100,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Status badge
                     Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10),
+                        color: _getStatusColor().withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _getStatusColor().withOpacity(0.2),
+                        ),
                       ),
-                      child: IconButton(
-                        onPressed: onCancel,
-                        icon: const Icon(Icons.cancel_outlined),
-                        color: const Color(0xFFEF4444),
-                        iconSize: 20,
-                        padding: const EdgeInsets.all(8),
-                        constraints: const BoxConstraints(),
+                      child: Text(
+                        appointment.status.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: _getStatusColor(),
+                          fontWeight: FontWeight.w700,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
                     ),
+
+                    const SizedBox(height: 8),
+
+                    // Action buttons - Stack them vertically for better layout
+                    if (appointment.status.toUpperCase() == 'SCHEDULED') ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 28,
+                        child: ElevatedButton(
+                          onPressed: onCancel,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFEF4444).withOpacity(0.1),
+                            foregroundColor: const Color(0xFFEF4444),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Icon(Icons.cancel_outlined, size: 16),
+                        ),
+                      ),
+                    ],
+                    if (appointment.consultationType.toUpperCase() == 'VIDEO' && appointment.status.toUpperCase() == 'CONFIRMED') ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 32,
+                        child: ElevatedButton.icon(
+                          onPressed: onJoin,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          icon: const Icon(Icons.video_call_rounded, size: 14),
+                          label: Text(
+                            'Join',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: isCompact ? 10 : 12
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
           ),

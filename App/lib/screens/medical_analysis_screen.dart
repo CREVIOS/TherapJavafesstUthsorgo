@@ -192,6 +192,102 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
     }
   }
 
+  Future<void> _identifyMedicine() async {
+    if (_selectedImage == null) {
+      _showErrorSnackbar('Please attach a medicine image first');
+      return;
+    }
+
+    final text = _textController.text.trim();
+
+    // Create user message
+    final userMessage = ChatMessage(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      content: text.isEmpty ? 'Identify this medicine' : text,
+      isUser: true,
+      image: _selectedImage,
+    );
+
+    setState(() {
+      _messages.add(userMessage);
+      _textController.clear();
+      _selectedImage = null;
+      _isAnalyzing = true;
+    });
+
+    _scrollToBottom();
+
+    // Create assistant message placeholder
+    final assistantMessageId = 'assistant_${DateTime.now().millisecondsSinceEpoch}';
+    final assistantMessage = ChatMessage(
+      id: assistantMessageId,
+      content: '',
+      isUser: false,
+      isStreaming: true,
+    );
+
+    setState(() {
+      _messages.add(assistantMessage);
+      _streamingMessageId = assistantMessageId;
+    });
+
+    _scrollToBottom();
+
+    try {
+      final api = Provider.of<ApiService>(context, listen: false);
+      String fullResponse;
+
+      final bytes = await userMessage.image!.readAsBytes();
+      fullResponse = await api.identifyMedicineBytes(bytes);
+
+      // Stream the response
+      await for (final partial in api.fakeStreamFromText(fullResponse)) {
+        if (!mounted) return;
+        setState(() {
+          final index = _messages.indexWhere((m) => m.id == assistantMessageId);
+          if (index != -1) {
+            _messages[index] = _messages[index].copyWith(content: partial);
+          }
+        });
+        _scrollToBottom();
+      }
+
+      // Finalize the message
+      if (mounted) {
+        setState(() {
+          final index = _messages.indexWhere((m) => m.id == assistantMessageId);
+          if (index != -1) {
+            _messages[index] = _messages[index].copyWith(
+              content: fullResponse,
+              isStreaming: false,
+            );
+          }
+          _streamingMessageId = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          final index = _messages.indexWhere((m) => m.id == assistantMessageId);
+          if (index != -1) {
+            _messages[index] = _messages[index].copyWith(
+              content: 'Error: ${e.toString()}',
+              isStreaming: false,
+            );
+          }
+          _streamingMessageId = null;
+        });
+        _showErrorSnackbar('Medicine identification failed: ${e.toString()}');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+        });
+      }
+    }
+  }
+
   Future<void> _generateReport() async {
     if (_messages.isEmpty) {
       _showErrorSnackbar('No conversation to report');
@@ -638,6 +734,20 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
                         ],
                       ),
                     ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _isAnalyzing ? null : _identifyMedicine,
+                        icon: const Icon(Icons.medication_outlined),
+                        label: const Text('Identify Medicine'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
                   ],
 
                   // Input row
@@ -755,110 +865,134 @@ class _MedicalAnalysisScreenState extends State<MedicalAnalysisScreen>
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // AI Orb
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF8B5CF6),
-                    Color(0xFF6366F1),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // AI Orb
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF8B5CF6),
+                      Color(0xFF6366F1),
+                    ],
+                    stops: [0.0, 1.0],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF8B5CF6).withOpacity(0.3),
+                      offset: const Offset(0, 8),
+                      blurRadius: 24,
+                    ),
                   ],
-                  stops: [0.0, 1.0],
                 ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF8B5CF6).withOpacity(0.3),
-                    offset: const Offset(0, 8),
-                    blurRadius: 24,
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.health_and_safety_rounded,
-                color: Colors.white,
-                size: 48,
-              ),
-            ).animate()
-                .scale(delay: 200.ms, duration: 800.ms, curve: Curves.elasticOut),
-
-            const SizedBox(height: 40),
-
-            // Welcome Text
-            const Text(
-              'Hi there, how can I help you today?',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF111827),
-                height: 1.3,
-              ),
-              textAlign: TextAlign.center,
-            ).animate().fadeIn(delay: 400.ms),
-
-            const SizedBox(height: 32),
-
-            // Action Buttons
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                _buildActionButton(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Ask Anything',
-                  color: const Color(0xFF8B5CF6),
-                  onTap: () => _textFocusNode.requestFocus(),
+                child: const Icon(
+                  Icons.health_and_safety_rounded,
+                  color: Colors.white,
+                  size: 48,
                 ),
-                _buildActionButton(
-                  icon: Icons.add_photo_alternate_outlined,
-                  label: 'Analyze Image',
-                  color: const Color(0xFF10B981),
-                  onTap: () => _showImagePicker(),
+              ).animate()
+                  .scale(delay: 200.ms, duration: 800.ms, curve: Curves.elasticOut),
+
+              const SizedBox(height: 40),
+
+              // Welcome Text
+              const Text(
+                'Hi there, how can I help you today?',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF111827),
+                  height: 1.3,
                 ),
-              ],
-            ).animate().fadeIn(delay: 600.ms, duration: 400.ms),
+                textAlign: TextAlign.center,
+              ).animate().fadeIn(delay: 400.ms),
 
-            const SizedBox(height: 40),
+              const SizedBox(height: 32),
 
-            // Disclaimer
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0F9FF),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE0F2FE)),
+              // Action Buttons
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 340;
+                  return Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 16,
+                    runSpacing: 16,
+                    children: [
+                      if (isNarrow) ...[
+                        _buildActionButton(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          label: 'Ask',
+                          color: const Color(0xFF8B5CF6),
+                          onTap: () => _textFocusNode.requestFocus(),
+                        ),
+                        _buildActionButton(
+                          icon: Icons.add_photo_alternate_outlined,
+                          label: 'Image',
+                          color: const Color(0xFF10B981),
+                          onTap: () => _showImagePicker(),
+                        ),
+                      ] else ...[
+                        _buildActionButton(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          label: 'Ask Anything',
+                          color: const Color(0xFF8B5CF6),
+                          onTap: () => _textFocusNode.requestFocus(),
+                        ),
+                        _buildActionButton(
+                          icon: Icons.add_photo_alternate_outlined,
+                          label: 'Analyze Image',
+                          color: const Color(0xFF10B981),
+                          onTap: () => _showImagePicker(),
+                        ),
+                      ],
+                    ],
+                  ).animate().fadeIn(delay: 600.ms, duration: 400.ms);
+                },
               ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    color: Color(0xFF0369A1),
-                    size: 20,
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'This AI provides general information. Always consult healthcare professionals for medical advice.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF0369A1),
-                        fontWeight: FontWeight.w500,
-                        height: 1.4,
+
+              const SizedBox(height: 40),
+
+              // Disclaimer
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0F9FF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE0F2FE)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: Color(0xFF0369A1),
+                      size: 20,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'This AI provides general information. Always consult healthcare professionals for medical advice.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF0369A1),
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ).animate().fadeIn(delay: 800.ms),
-          ],
+                  ],
+                ),
+              ).animate().fadeIn(delay: 800.ms),
+            ],
+          ),
         ),
       ),
     );
