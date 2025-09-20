@@ -68,12 +68,15 @@ spring:
       - health-plans
       - providers
 
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 55MB
+
 server:
   port: ${PORT:8081}
   servlet:
-    multipart:
-      max-file-size: 50MB
-      max-request-size: 55MB
     context-path: /api/v1
   compression:
     enabled: true
@@ -115,6 +118,16 @@ logging:
     file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
 
 # Application specific configuration
+app:
+  supabase:
+    url: ${SUPABASE_URL:https://hfebwznqmyktkpzmufnn.supabase.co}
+    s3:
+      reports-bucket: ${AMAZON_S3_REPORTS_BUCKET:reports}
+      profile-bucket: ${AMAZON_S3_PROFILE_BUCKET:profile}
+      access-key: ${AMAZON_S3_ACCESS_KEY:f916a32d832a024d0e4be4bf5e5a6896}
+      secret-key: ${AMAZON_S3_SECRET_KEY:c97bc7785bb6a5392b865b431b72e7bc9dd611db0b335bcfee5d53eba38ea41f}
+      region: ${AMAZON_S3_REGION:ap-south-1}
+
 uthsorgo:
   jwt:
     secret: ${JWT_SECRET:IxzpQJhrXEI9T+Ywql132qIcQGgvkXemBEFkyUdzxFIwGl0n/WRfoCw3FexfLSlR3k/2MXPpissqcKIKLtJRTw==}
@@ -147,7 +160,8 @@ uthsorgo:
     access-key: ${AMAZON_S3_ACCESS_KEY:f916a32d832a024d0e4be4bf5e5a6896}
     secret-key: ${AMAZON_S3_SECRET_KEY:c97bc7785bb6a5392b865b431b72e7bc9dd611db0b335bcfee5d53eba38ea41f}
     region: ${AMAZON_S3_REGION:ap-south-1}
-    bucket: ${AMAZON_S3_BUCKET:reports}
+    reports-bucket: ${AMAZON_S3_REPORTS_BUCKET:reports}
+    profile-bucket: ${AMAZON_S3_PROFILE_BUCKET:profile}
     endpoint: ${AMAZON_S3_ENDPOINT:https://hfebwznqmyktkpzmufnn.storage.supabase.co/storage/v1/s3}
 
   ai:

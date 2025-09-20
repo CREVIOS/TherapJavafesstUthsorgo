@@ -6,8 +6,8 @@ export interface PatientProfile {
   name: string;
   phone: string | null;
   role?: string;
-  isActive?: boolean;
-  createdAt?: string;
+  is_active?: boolean;
+  created_at?: string;
   
   // Patient-specific fields
   dateOfBirth?: string | null;
@@ -40,6 +40,6 @@ export interface PatientProfile {
   monitoring_schedule?: string | null;
   
   // Additional fields not in backend yet
-  insuranceProvider?: string | null;
-  insuranceNumber?: string | null;
+  insurance_provider?: string | null;
+  insurance_number?: string | null;
 }

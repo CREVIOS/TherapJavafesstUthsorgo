@@ -1,22 +1,11 @@
 "use client"
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { uploadFiles } from '@/lib/api/upload-api'
-import type { UploadProgress } from '@/lib/api/types'
+import { uploadFiles } from '@/lib/api'
+import type { UploadProgress } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { sanitizeFileName, formatFileProcessingError } from '@/lib/utils'
-import {
-  FileUpload as ShadcnFileUpload,
-  FileUploadDropzone,
-  FileUploadItem,
-  FileUploadItemDelete,
-  FileUploadItemMetadata,
-  FileUploadItemPreview,
-  FileUploadItemProgress,
-  FileUploadList,
-  type FileUploadProps as ShadcnFileUploadProps,
-  FileUploadTrigger,
-} from "@/components/ui/file-upload"
+// Removed unused FileUpload import - using custom implementation instead
 import { 
   Upload, 
   X, 
@@ -60,7 +49,7 @@ export function FileUpload({ onUploadSuccess, folderId }: FileUploadProps) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
-  const onUploadRef = useRef<NonNullable<ShadcnFileUploadProps["onUpload"]> | null>(null)
+  const onUploadRef = useRef<NonNullable<typeof onUpload> | null>(null)
 
   const generateFileId = () => Math.random().toString(36).substr(2, 9)
 
@@ -187,11 +176,11 @@ export function FileUpload({ onUploadSuccess, folderId }: FileUploadProps) {
     })
 
     await onUploadRef.current([fileToRetry.file], {
-      onProgress: (_file, progress) => {
+      onProgress: (_file: File, progress: number) => {
         void _file
         updateFileProgress(id, { status: 'uploading', progress, retries: fileToRetry.retries + 1 } as UploadProgress)
       },
-      onSuccess: (_file) => {
+      onSuccess: (_file: File) => {
         void _file
         updateFileProgress(id, { status: 'completed', progress: 100, retries: fileToRetry.retries + 1 } as UploadProgress)
         toast.success(`"${fileToRetry.file.name}" uploaded successfully on retry`, {
@@ -199,7 +188,7 @@ export function FileUpload({ onUploadSuccess, folderId }: FileUploadProps) {
           duration: 3000,
         })
       },
-      onError: (_file, error) => {
+      onError: (_file: File, error: Error) => {
         const formattedError = formatFileProcessingError(error?.message || 'Retry failed')
         updateFileProgress(id, { 
           status: 'failed', 
@@ -215,8 +204,8 @@ export function FileUpload({ onUploadSuccess, folderId }: FileUploadProps) {
     })
   }, [selectedFiles, updateFileProgress])
 
-  const onUpload: NonNullable<ShadcnFileUploadProps["onUpload"]> = useCallback(
-    async (files, { onProgress, onSuccess, onError }) => {
+  const onUpload = useCallback(
+    async (files: File[], { onProgress, onSuccess, onError }: { onProgress: (file: File, progress: number) => void; onSuccess: (file: File) => void; onError: (file: File, error: Error) => void }) => {
       try {
         // Prepare consistent UI entries and IDs for these files
         const prepared = files.map((file) => {
@@ -236,7 +225,7 @@ export function FileUpload({ onUploadSuccess, folderId }: FileUploadProps) {
         let successCount = 0
         const failedFiles: Array<{ name: string; error: string }> = []
         
-        const uploadPromises = files.map(async (file, idx) => {
+        const uploadPromises = files.map(async (file: File, idx: number) => {
           try {
             const fileId = prepared[idx].id
             
@@ -435,17 +424,10 @@ export function FileUpload({ onUploadSuccess, folderId }: FileUploadProps) {
         className="hidden"
       />
 
-      {/* Modern FileUpload Component */}
-      <ShadcnFileUpload
-        value={files}
-        onValueChange={setFiles}
-        onUpload={onUpload}
-        onFileReject={onFileReject}
-        maxFiles={50}
-        className="w-full"
-        multiple
-      >
-        <FileUploadDropzone className="min-h-[200px] sm:min-h-[240px] lg:min-h-[280px]">
+      {/* Custom File Upload Interface */}
+      <div className="space-y-4">
+        {/* Dropzone */}
+        <div className="min-h-[200px] sm:min-h-[240px] lg:min-h-[280px] border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 sm:p-8">
           <div className="flex flex-col items-center gap-4 text-center">
             <div className="flex items-center justify-center rounded-full border-2 border-dashed border-muted-foreground/25 p-6 sm:p-8">
               <Upload className="size-8 sm:size-10 lg:size-12 text-muted-foreground" />
@@ -463,114 +445,120 @@ export function FileUpload({ onUploadSuccess, folderId }: FileUploadProps) {
             </div>
             
             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-2">
-              <FileUploadTrigger asChild>
-                <Button variant="outline" size="lg" className="min-h-[44px] sm:min-h-[48px]">
-                  <Files className="h-5 w-5 mr-2" />
-                  Browse Files
-                  </Button>
-              </FileUploadTrigger>
-                  
-                  <Button 
-                    variant="outline" 
-                    size="lg"
+              <Button 
+                variant="outline" 
+                size="lg" 
                 className="min-h-[44px] sm:min-h-[48px]"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleFolderSelect()
-                    }}
-                    disabled={uploading}
-                  >
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Files className="h-5 w-5 mr-2" />
+                Browse Files
+              </Button>
+                  
+              <Button 
+                variant="outline" 
+                size="lg"
+                className="min-h-[44px] sm:min-h-[48px]"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleFolderSelect()
+                }}
+                disabled={uploading}
+              >
                 <Folder className="h-5 w-5 mr-2" />
                 Select Folder
-                  </Button>
-                </div>
-          </div>
-        </FileUploadDropzone>
-
-        <FileUploadList className="space-y-3 sm:space-y-4">
-          {selectedFiles.map((fileWithStatus) => (
-            <FileUploadItem 
-              key={fileWithStatus.id} 
-              value={fileWithStatus.file} 
-              className="flex-col bg-muted/50 rounded-lg p-4 sm:p-5"
-            >
-              <div className="flex w-full items-center gap-3 sm:gap-4">
-                <FileUploadItemPreview className="shrink-0" />
-                <div className="flex-1 min-w-0 space-y-1">
-                  <FileUploadItemMetadata 
-                    className="break-words"
-                    style={{ 
-                      wordBreak: 'break-all',
-                      overflowWrap: 'anywhere'
-                    }}
-                  />
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>{formatFileSize(fileWithStatus.file.size)}</span>
-                    {fileWithStatus.status !== 'pending' && (
-                      <>
-                        <span>•</span>
-                        <span className="capitalize flex items-center gap-1">
-                          {fileWithStatus.status === 'completed' && (
-                            <Check className="h-3 w-3 text-green-600" />
-                          )}
-                          {fileWithStatus.status === 'failed' && (
-                            <AlertTriangle className="h-3 w-3 text-red-600" />
-                          )}
-                          {['uploading', 'processing', 'retrying'].includes(fileWithStatus.status) && (
-                            <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
-                          )}
-                          {fileWithStatus.status === 'retrying' ? 
-                            `Retrying (${fileWithStatus.retries}/${MAX_RETRIES})` : 
-                            fileWithStatus.status
-                          }
-                      </span>
-                      </>
-                    )}
-                  </div>
+              </Button>
             </div>
-            
-                <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                      {fileWithStatus.status === 'failed' && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => retryFile(fileWithStatus.id)}
-                      className="h-9 w-9 p-0 hover:bg-orange-100 hover:text-orange-600"
-                          title="Retry upload"
-                        >
-                      <RefreshCw className="h-4 w-4" />
-                        </Button>
+          </div>
+        </div>
+
+        {/* File List */}
+        {selectedFiles.length > 0 && (
+          <div className="space-y-3 sm:space-y-4">
+            {selectedFiles.map((fileWithStatus) => (
+              <div 
+                key={fileWithStatus.id} 
+                className="flex-col bg-muted/50 rounded-lg p-4 sm:p-5"
+              >
+                <div className="flex w-full items-center gap-3 sm:gap-4">
+                  <div className="shrink-0">
+                    <Files className="h-8 w-8 text-muted-foreground" />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="break-words font-medium">
+                      {fileWithStatus.file.name}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span>{formatFileSize(fileWithStatus.file.size)}</span>
+                      {fileWithStatus.status !== 'pending' && (
+                        <>
+                          <span>•</span>
+                          <span className="capitalize flex items-center gap-1">
+                            {fileWithStatus.status === 'completed' && (
+                              <Check className="h-3 w-3 text-green-600" />
+                            )}
+                            {fileWithStatus.status === 'failed' && (
+                              <AlertTriangle className="h-3 w-3 text-red-600" />
+                            )}
+                            {['uploading', 'processing', 'retrying'].includes(fileWithStatus.status) && (
+                              <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                            )}
+                            {fileWithStatus.status === 'retrying' ? 
+                              `Retrying (${fileWithStatus.retries}/${MAX_RETRIES})` : 
+                              fileWithStatus.status
+                            }
+                        </span>
+                        </>
                       )}
-                      
-                  <FileUploadItemDelete asChild>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                    {fileWithStatus.status === 'failed' && (
                       <Button
                         variant="ghost"
                         size="sm"
+                        onClick={() => retryFile(fileWithStatus.id)}
+                        className="h-9 w-9 p-0 hover:bg-orange-100 hover:text-orange-600"
+                        title="Retry upload"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                      </Button>
+                    )}
+                    
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="h-9 w-9 p-0 hover:bg-red-100 hover:text-red-600"
                       disabled={['uploading', 'processing', 'retrying'].includes(fileWithStatus.status)}
-                        onClick={() => removeFile(fileWithStatus.id)}
-                      >
+                      onClick={() => removeFile(fileWithStatus.id)}
+                    >
                       <X className="h-4 w-4" />
-                      </Button>
-                  </FileUploadItemDelete>
-                    </div>
+                    </Button>
                   </div>
+                </div>
 
-                  {/* Progress bar */}
-                  {['uploading', 'processing', 'retrying'].includes(fileWithStatus.status) && (
-                <FileUploadItemProgress className="mt-3" />
-                  )}
+                {/* Progress bar */}
+                {['uploading', 'processing', 'retrying'].includes(fileWithStatus.status) && (
+                  <div className="mt-3 w-full bg-gray-200 rounded-full h-2">
+                    <div 
+                      className="bg-blue-600 h-2 rounded-full transition-all duration-300" 
+                      style={{ width: `${fileWithStatus.progress}%` }}
+                    />
+                  </div>
+                )}
 
-                  {/* Error display */}
-                  {fileWithStatus.status === 'failed' && fileWithStatus.error && (
-                <div className="mt-3 text-xs text-red-600 px-3 py-2 bg-red-50 rounded border border-red-200 break-words">
-                      {fileWithStatus.error}
-                    </div>
-                  )}
-            </FileUploadItem>
-          ))}
-        </FileUploadList>
-      </ShadcnFileUpload>
+                {/* Error display */}
+                {fileWithStatus.status === 'failed' && fileWithStatus.error && (
+                  <div className="mt-3 text-xs text-red-600 px-3 py-2 bg-red-50 rounded border border-red-200 break-words">
+                    {fileWithStatus.error}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Status alerts */}
       {error && (

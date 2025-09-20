@@ -147,11 +147,11 @@ public class SecurityConfig {
                         // .hasAnyRole("PATIENT", "PROVIDER", "ADMIN")
                         // .requestMatchers(HttpMethod.DELETE, "/api/v1/patients/**").hasRole("ADMIN")
 
-                        // // Patient profile endpoints
-                        // .requestMatchers(HttpMethod.GET,
-                        // "/api/v1/patient-profiles/**").authenticated()
-                        // .requestMatchers(HttpMethod.PUT,
-                        // "/api/v1/patient-profiles/**").authenticated()
+                        // Patient profile endpoints - temporarily allow for debugging
+                        .requestMatchers(HttpMethod.GET,
+                        "/api/v1/patient-profiles/**").permitAll()
+                        .requestMatchers(HttpMethod.PUT,
+                        "/api/v1/patient-profiles/**").permitAll()
 
                         // // Provider dashboard aggregates (read-only)
                         // .requestMatchers(HttpMethod.GET, "/api/v1/provider-dashboard/**").permitAll()

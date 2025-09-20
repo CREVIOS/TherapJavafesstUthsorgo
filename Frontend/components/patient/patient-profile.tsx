@@ -13,7 +13,7 @@ import {
   Loader2
 } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
-import { apiGet, apiPut, invalidateApiGet } from "@/lib/api"
+import { apiGet, apiPut, invalidateApiGet, getUserProfileImageUrl, buildUserProfileImageUrl } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import type { PatientProfile } from "./patient-profile-types"
 import { PersonalInfoTab } from "./personal-info-tab"
@@ -21,6 +21,7 @@ import { MedicalHistoryTab } from "./medical-history-tab"
 import { EmergencyContactTab } from "./emergency-contact-tab"
 import { InsuranceTab } from "./insurance-tab"
 import { EditProfileDialog } from "./edit-profile-dialog"
+import { ProfileImageChangeDialog } from "../profile/profile-image-change-dialog"
 
 // Helper functions for blood type conversion
 function formatBloodTypeForDisplay(bloodType: string | null): string {
@@ -73,8 +74,8 @@ type PatientProfileApiResponse = {
   name: string
   phone: string | null
   role?: string
-  isActive?: boolean
-  createdAt?: string
+  is_active?: boolean
+  created_at?: string
   date_of_birth?: string | null
   age?: number | null
   gender?: string | { name?: string }
@@ -89,6 +90,9 @@ type PatientProfileApiResponse = {
   medical_history?: unknown
   insurance_provider?: string | null
   insurance_number?: string | null
+  dietary_plan?: string | null
+  exercise_plan?: string | null
+  monitoring_schedule?: string | null
 }
 
 type PatientProfileUpdateRequest = {
@@ -123,6 +127,7 @@ export function PatientProfile() {
   const { toast } = useToast()
   const [isLoading, setIsLoading] = useState(true)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null)
   
   // Patient state based on database schema fields
   const [profileData, setProfileData] = useState<PatientProfile>({
@@ -154,8 +159,8 @@ export function PatientProfile() {
     weight: null,
     occupation: "",
     maritalStatus: "",
-    insuranceProvider: "",
-    insuranceNumber: "",
+    insurance_provider: "",
+    insurance_number: "",
   })
 
   // Fetch patient profile data on component mount
@@ -231,8 +236,8 @@ export function PatientProfile() {
             name: data.name,
             phone: data.phone,
             role: data.role,
-            isActive: data.isActive,
-            createdAt: data.createdAt,
+            is_active: data.is_active,
+            created_at: data.created_at,
             
             // Patient-specific fields
             dateOfBirth: data.date_of_birth || null,
@@ -245,8 +250,8 @@ export function PatientProfile() {
             name: mappedData.name,
             phone: mappedData.phone,
             role: mappedData.role,
-            isActive: mappedData.isActive,
-            createdAt: mappedData.createdAt,
+            is_active: mappedData.is_active,
+            created_at: mappedData.created_at,
             dateOfBirth: mappedData.dateOfBirth,
             age: mappedData.age
           });
@@ -361,10 +366,11 @@ export function PatientProfile() {
             // If it's already an object, use it directly
             if (typeof data.emergency_contact === 'object') {
               console.log("🔄 [PATIENT PROFILE] Emergency contact is object, using directly");
+              const ec = data.emergency_contact as any;
               return {
-                name: data.emergency_contact.name || "",
-                email: data.emergency_contact.email || "",
-                phone: data.emergency_contact.phone || ""
+                name: ec.name || "",
+                email: ec.email || "",
+                phone: ec.phone || ""
               };
             }
             
@@ -408,10 +414,11 @@ export function PatientProfile() {
             // If it's already an object, use it directly with safety checks
             if (typeof data.medical_history === 'object') {
               console.log("🔄 [PATIENT PROFILE] Medical history is object, using directly");
+              const mh = data.medical_history as any;
               return {
-                surgeries: Array.isArray(data.medical_history.surgeries) ? data.medical_history.surgeries : [],
-                conditions: Array.isArray(data.medical_history.conditions) ? data.medical_history.conditions : [],
-                medications: Array.isArray(data.medical_history.medications) ? data.medical_history.medications : []
+                surgeries: Array.isArray(mh.surgeries) ? mh.surgeries : [],
+                conditions: Array.isArray(mh.conditions) ? mh.conditions : [],
+                medications: Array.isArray(mh.medications) ? mh.medications : []
               };
             }
             
@@ -430,10 +437,21 @@ export function PatientProfile() {
           mappedData.monitoring_schedule = data.monitoring_schedule;
           
           // Insurance fields (add these to backend if needed)
-          mappedData.insuranceProvider = data.insuranceProvider || "";
-          mappedData.insuranceNumber = data.insuranceNumber || "";
+          mappedData.insurance_provider = data.insurance_provider || "";
+          mappedData.insurance_number = data.insurance_number || "";
           
           console.log("✅ [PATIENT PROFILE] Final mapped data:", JSON.stringify(mappedData, null, 2));
+          
+          // Set profile image URL; fallback to permit-all endpoint if needed
+          let img = (state.user as any)?.profile_url || (state.user as any)?.profileUrl || (state.user as any)?.avatar || null
+          if (!img && state.user.id) {
+            const url = await getUserProfileImageUrl(state.user.id)
+            img = url || null
+          }
+          if (img && state.user.id) {
+            img = buildUserProfileImageUrl(state.user.id, img) || img
+          }
+          setProfileImageUrl(img)
           
           // Enhanced logging to help diagnose issues
           console.log("🔍 [PATIENT PROFILE] Key field analysis:");
@@ -516,8 +534,8 @@ export function PatientProfile() {
           dietary_plan: null,
           exercise_plan: null,
           monitoring_schedule: null,
-          insuranceProvider: "",
-          insuranceNumber: ""
+          insurance_provider: "",
+          insurance_number: ""
         };
         
         console.log("🔄 [PATIENT PROFILE] Fallback data:", fallbackData);
@@ -620,8 +638,8 @@ export function PatientProfile() {
           name: fresh.name,
           phone: fresh.phone,
           role: fresh.role,
-          isActive: fresh.isActive,
-          createdAt: fresh.createdAt,
+          is_active: fresh.is_active,
+          created_at: fresh.created_at,
           dateOfBirth: fresh.date_of_birth || null,
           age: fresh.age || null,
           gender: (typeof fresh.gender === 'object' ? (fresh.gender as any)?.name : (fresh.gender as any)) || null,
@@ -659,8 +677,8 @@ export function PatientProfile() {
               medications: Array.isArray(mh.medications) ? mh.medications : [],
             }
           })(),
-          insuranceProvider: (fresh as any).insuranceProvider || "",
-          insuranceNumber: (fresh as any).insuranceNumber || "",
+          insurance_provider: (fresh as any).insurance_provider || "",
+          insurance_number: (fresh as any).insurance_number || "",
         }
         setProfileData(mappedAfterSave)
       } catch (e) {
@@ -672,8 +690,8 @@ export function PatientProfile() {
           name: response.name,
           phone: response.phone,
           role: response.role,
-          isActive: response.isActive,
-          createdAt: response.createdAt,
+          is_active: response.is_active,
+          created_at: response.created_at,
           dateOfBirth: response.date_of_birth || null,
           age: response.age || null,
           gender: (typeof response.gender === 'object' ? (response.gender as any)?.name : (response.gender as any)) || null,
@@ -711,8 +729,8 @@ export function PatientProfile() {
               medications: Array.isArray(mh.medications) ? mh.medications : [],
             }
           })(),
-          insuranceProvider: (response as any).insuranceProvider || "",
-          insuranceNumber: (response as any).insuranceNumber || "",
+          insurance_provider: (response as any).insurance_provider || "",
+          insurance_number: (response as any).insurance_number || "",
         }
         setProfileData((prev) => ({ ...prev, ...mappedImmediate }))
       }
@@ -738,19 +756,40 @@ export function PatientProfile() {
         <div className="h-32 bg-gradient-to-r from-blue-600 to-cyan-600"></div>
         <div className="bg-white p-6 relative">
           <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8">
-            <Avatar className="h-24 w-24 border-4 border-white shadow-md -mt-16">
-              <AvatarImage src="/placeholder.svg?height=96&width=96" />
-              <AvatarFallback className="bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 text-2xl font-bold">
-                {profileData.name
-                  ? profileData.name
-                      .split(" ")
-                      .map((n) => n && n[0])
-                      .join("")
-                  : "P"}
-              </AvatarFallback>
-            </Avatar>
+            <div className="flex flex-col items-center md:items-start">
+              <div className="flex flex-col items-center space-y-4">
+                <div className="relative">
+                  <div className="h-32 w-32 rounded-full bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center text-blue-700 text-3xl font-bold border-4 border-white shadow-lg">
+                    {profileImageUrl ? (
+                      <img 
+                        src={profileImageUrl} 
+                        alt={`${profileData.name}'s profile`}
+                        className="h-full w-full rounded-full object-cover"
+                      />
+                    ) : (
+                      profileData.name
+                        .split(" ")
+                        .map((n) => n && n[0])
+                        .join("")
+                        .toUpperCase()
+                    )}
+                  </div>
+                </div>
+                
+                <ProfileImageChangeDialog
+                  currentImageUrl={profileImageUrl}
+                  userName={profileData.name}
+                  onImageUpdate={setProfileImageUrl}
+                >
+                  <Button variant="outline" size="sm">
+                    <Camera className="w-4 h-4 mr-2" />
+                    Change Profile
+                  </Button>
+                </ProfileImageChangeDialog>
+              </div>
+            </div>
             
-            <div className="pt-2 md:pt-0">
+            <div className="pt-2 md:pt-0 flex-1">
               <h1 className="text-2xl font-bold text-gray-900">{profileData.name}</h1>
               <p className="text-gray-600 flex items-center gap-2">
                 <Mail className="w-4 h-4" />
@@ -763,10 +802,6 @@ export function PatientProfile() {
             </div>
             
             <div className="flex gap-2 mt-4 md:mt-0 md:ml-auto">
-              <Button variant="outline" size="sm">
-                <Camera className="w-4 h-4 mr-2" />
-                Change Photo
-              </Button>
               <Button
                 onClick={() => setIsEditDialogOpen(true)}
                 size="sm"

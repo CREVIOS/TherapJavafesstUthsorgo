@@ -96,43 +96,113 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
       if (!patientId) throw new Error('Patient ID not available')
       setQIsUploading(true)
       setQProgress(0)
+      
       // Build form data
       const fd = new FormData()
       fd.append('file', f)
       fd.append('consultationId', consultationId)
       fd.append('title', f.name)
-      // Get token
-      const { data } = await supabase.auth.getSession()
-      const token = data?.session?.access_token
-      // Use XHR for progress
+      
+      // Explicitly force a session refresh to ensure we have the latest token
+      const { data: sessionData, error: sessionError } = await supabase.auth.refreshSession()
+      let token = sessionData?.session?.access_token
+      
+      // If refresh failed, try to get current session
+      if (sessionError || !token) {
+        const { data } = await supabase.auth.getSession()
+        token = data?.session?.access_token
+        
+        // If still no token, notify user and try one more aggressive approach
+        if (!token) {
+          // Notify user about authentication issues
+          toast({
+            title: "Authentication issue",
+            description: "We need to refresh your login session. Please wait...",
+            duration: 4000,
+          })
+          
+          // Try once more with a brief delay to allow any background auth to complete
+          await new Promise(resolve => setTimeout(resolve, 800))
+          const { data: lastAttempt } = await supabase.auth.refreshSession()
+          token = lastAttempt?.session?.access_token
+          
+          // Final fallback - try localStorage as a last resort
+          if (!token) {
+            console.warn('Attempting localStorage token fallback...')
+            for (let i = 0; i < localStorage.length; i++) {
+              const key = localStorage.key(i)
+              if (key && key.startsWith("sb-") && key.endsWith("-auth-token")) {
+                const raw = localStorage.getItem(key)
+                if (!raw) continue
+                try {
+                  const parsed = JSON.parse(raw)
+                  token = parsed?.access_token || parsed?.currentSession?.access_token || parsed?.session?.access_token
+                  if (token) {
+                    console.log('Found token in localStorage backup')
+                    break
+                  }
+                } catch {}
+              }
+            }
+          }
+        }
+      }
+      
+      if (!token) {
+        throw new Error('Your login session has expired. Please refresh the page or log out and log back in.')
+      }
+      
+      // Use XHR for progress with the token we found
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest()
         xhr.open('POST', `${BACKEND_BASE}/patients/${patientId}/reports`)
-        if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+        xhr.withCredentials = true // Include cookies for better auth handling
+        
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable) {
             setQProgress(Math.round((ev.loaded / ev.total) * 100))
           }
         }
+        
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
             try {
               const report = JSON.parse(xhr.responseText)
               setUploadedReports(prev => [report, ...prev])
-            } catch {}
+            } catch (parseErr) {
+              console.error('Error parsing response:', parseErr)
+            }
             resolve()
+          } else if (xhr.status === 401 || xhr.status === 403) {
+            // Handle auth errors specifically
+            reject(new Error('Your login session has expired. Please refresh the page or log out and log back in.'))
           } else {
-            reject(new Error(xhr.responseText || `HTTP ${xhr.status}`))
+            reject(new Error(xhr.responseText || `Upload failed (HTTP ${xhr.status})`))
           }
         }
-        xhr.onerror = () => reject(new Error('Network error'))
+        
+        xhr.onerror = () => reject(new Error('Network error during upload'))
         xhr.send(fd)
       })
+      
       await loadReports()
-      toast({ title: 'Report uploaded', description: 'Your test report has been uploaded.' })
+      toast({ 
+        title: 'Report uploaded', 
+        description: 'Your test report has been uploaded successfully.',
+        duration: 4000
+      })
     } catch (err: any) {
+      console.error("Quick upload failed:", err)
       setQError(err?.message || 'Upload failed')
-      toast({ title: 'Upload failed', description: err?.message || 'Please try again.', variant: 'destructive' })
+      toast({ 
+        title: 'Upload failed', 
+        description: err?.message?.includes('login session') 
+          ? err.message
+          : 'Upload failed. Please try again or refresh the page.',
+        variant: 'destructive',
+        duration: 5000
+      })
     } finally {
       setQIsUploading(false)
       setTimeout(() => { resetQuick() }, 1000)
@@ -200,7 +270,35 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
     }
 
     try {
-      // Always use AI analysis for all uploads
+      // First ensure we have a valid authentication token by explicitly refreshing the session
+      const { data, error } = await supabase.auth.refreshSession()
+      if (error || !data?.session?.access_token) {
+        // Try to get a fresh session
+        const { data: freshSession } = await supabase.auth.getSession()
+        if (!freshSession?.session?.access_token) {
+          // If we still don't have a session, try signing in anonymously
+          // This is a last resort and may not work depending on your auth settings
+          console.warn('No valid session available, attempting to refresh auth...')
+          
+          // Notify the user about authentication issues
+          toast({
+            title: "Authentication issue",
+            description: "We're having trouble with your login session. Please wait while we try to fix it.",
+            duration: 5000,
+          })
+          
+          // Wait briefly to allow UI to update
+          await new Promise(r => setTimeout(r, 500))
+          
+          // Final attempt - try refreshing the token once more
+          const { data: lastAttempt } = await supabase.auth.refreshSession()
+          if (!lastAttempt?.session?.access_token) {
+            throw new Error('Authentication session expired - please log out and log back in')
+          }
+        }
+      }
+
+      // Now proceed with the upload with fresh auth token
       const result = await uploadAndAnalyzeTestReport(
         patientId,
         file,
@@ -210,10 +308,11 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
         'General Test' // Default test category
       )
 
+      // Update the UI with the new report
       setUploadedReports(prev => [
         {
           id: result.reportId,
-          file_url: result.fileUrl,
+          file_url: result.file_url,
           title: title || file.name,
           file_name: file.name,
           file_type: file.type,
@@ -226,14 +325,26 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
         ...prev
       ])
 
+      // Refresh the reports list
       try { await loadReports() } catch {}
 
       toast({
         title: "Report uploaded and analyzed",
         description: "Your test report has been uploaded and analyzed by AI. Results are now available.",
       })
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error uploading and analyzing report:', error)
+      
+      // Show a more helpful error message to the user
+      toast({
+        title: "Upload failed",
+        description: error?.message?.includes('authentication') 
+          ? "Your login session has expired. Please refresh the page or log out and log back in."
+          : "Failed to upload the file. Please try again.",
+        variant: "destructive",
+        duration: 7000,
+      })
+      
       throw error
     }
   }
@@ -366,7 +477,7 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                         <div>
                           <p className="text-xs text-blue-600 font-medium uppercase tracking-wider">Date</p>
                           <p className="text-sm font-semibold text-gray-900 group-hover:text-blue-800 transition-colors">
-                            {format(new Date(c.createdAt || c.consultationStart || Date.now()), "MMM dd, yyyy")}
+                            {format(new Date(c.created_at || c.createdAt || c.consultationStart || Date.now()), "MMM dd, yyyy")}
                           </p>
                         </div>
                       </div>
@@ -595,71 +706,7 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                 </TabsContent>
 
                 <TabsContent value="reports" className="px-2 space-y-4">
-                  {/* Quick Upload */}
-                  <Card className="p-5 hover:shadow-lg transition-all duration-500 rounded-xl bg-gradient-to-br from-white via-blue-50/10 to-purple-50/10 animate-in fade-in-50 duration-700">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-base font-semibold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-purple-600 flex items-center gap-2">
-                        <UploadIcon className="w-5 h-5 text-blue-600" />
-                        Upload a Report
-                      </h3>
-                    </div>
-                    <div
-                      className={
-                        "relative border-3 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-300 shadow-sm " +
-                        (qIsDragging ? 
-                          "border-blue-400 bg-gradient-to-br from-blue-50/60 to-purple-50/40 scale-[1.02] shadow-md" : 
-                          "border-gray-200 hover:border-blue-300 hover:bg-gradient-to-br hover:from-blue-50/20 hover:to-purple-50/10 hover:scale-[1.01]")
-                      }
-                      onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(true) }}
-                      onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(true) }}
-                      onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setQIsDragging(false) }}
-                      onDrop={handleQuickDrop}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png,.gif,.bmp,.tiff,.doc,.docx"
-                        className="hidden"
-                        onChange={handleQuickSelect}
-                        disabled={qIsUploading}
-                      />
-                      <div className="flex flex-col items-center gap-3">
-                        <div className={`p-4 rounded-full ${qIsDragging ? "bg-blue-100" : "bg-blue-50"} transition-all duration-300`}>
-                          <UploadIcon className={qIsDragging ? 
-                            "w-14 h-14 text-blue-600 animate-bounce" : 
-                            "w-12 h-12 text-blue-500/80 group-hover:text-blue-600 transition-all duration-300"} 
-                          />
-                        </div>
-                        <div className="text-base font-medium text-blue-800">Drag & Drop to Upload</div>
-                        <div className="text-sm text-blue-600/70">or click anywhere in this area</div>
-                        <div className="mt-2 flex flex-wrap gap-1.5 justify-center">
-                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">PDF</Badge>
-                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">JPG</Badge>
-                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">PNG</Badge>
-                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">GIF</Badge>
-                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">DOC</Badge>
-                          <Badge variant="outline" className="text-xs bg-white shadow-sm px-3 py-1 hover:bg-blue-50 transition-colors duration-200">DOCX</Badge>
-                        </div>
-                        {qFile && (
-                          <div className="mt-6 w-full max-w-md text-left animate-in fade-in-0 slide-in-from-top-3 duration-300">
-                            <div className="bg-white shadow-md border border-blue-200 rounded-lg p-4">
-                              <div className="text-sm font-medium text-blue-800 break-words">{qFile.name}</div>
-                              <div className="text-xs text-blue-600/70 mt-1">{(qFile.size/1024).toFixed(1)} KB</div>
-                              <div className="mt-3 h-2.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                                <div className="h-2.5 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300 ease-out" style={{ width: `${qProgress}%` }} />
-                              </div>
-                              {qError && <div className="text-xs text-red-600 mt-2 break-words bg-red-50 p-2 rounded border border-red-200">{qError}</div>}
-                              {qIsUploading && <div className="text-xs text-blue-600 mt-2 flex items-center justify-between">
-                                <span>Uploading...</span>
-                                <span className="font-medium">{qProgress}%</span>
-                              </div>}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
+                  
 
                   {/* Assigned Tests with Upload Functionality */}
                   {(Array.isArray(rpcTestsByConsultation[c.id]) && rpcTestsByConsultation[c.id].length > 0) && (
@@ -697,14 +744,33 @@ export function ConsultationDetailsDialog(props: ConsultationDialogProps) {
                                   <Badge variant="outline" className="bg-white shadow-sm border-blue-200">
                                     {t.test_code || 'TEST'}
                                   </Badge>
-                                  <div className="transform transition-transform duration-300 hover:scale-105">
-                                    <FileUpload
-                                      onUpload={handleFileUpload}
-                                      testName={t.test_name || 'Test'}
-                                      testId={(t as any).test_id}
-                                      disabled={isLoadingReports}
-                                    />
-                                  </div>
+                                  <Dialog>
+                                    <DialogTrigger asChild>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isLoadingReports}
+                                        className="bg-white shadow-sm hover:shadow hover:bg-blue-50/50 hover:border-blue-200 transition-all duration-300 hover:scale-105"
+                                      >
+                                        <UploadIcon className="w-3 h-3 mr-1.5" />
+                                        Upload
+                                      </Button>
+                                    </DialogTrigger>
+                                    <DialogContent className="sm:max-w-md">
+                                      <DialogTitle>Upload Test Report</DialogTitle>
+                                      <DialogDescription>
+                                        Upload a test report for {t.test_name || 'Test'}
+                                      </DialogDescription>
+                                      <div className="mt-4">
+                                        <FileUpload
+                                          onUpload={handleFileUpload}
+                                          testName={t.test_name || 'Test'}
+                                          testId={(t as any).test_id}
+                                          disabled={isLoadingReports}
+                                        />
+                                      </div>
+                                    </DialogContent>
+                                  </Dialog>
                                 </div>
                               </div>
                               {t.test_description && (

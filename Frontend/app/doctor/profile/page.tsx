@@ -13,10 +13,11 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { useState, useEffect } from "react"
 import { Briefcase, MapPin, Award, Clock, FileCheck, User, Building, QrCode } from "lucide-react"
-import { apiGet, apiPut } from "@/lib/api"
+import { apiGet, apiPut, getUserProfileImageUrlPublic, buildUserProfileImagePublic } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import BMDCVerificationDialog from "@/components/doctor/bmdc-verification-dialog"
 import QRCode from "react-qr-code"
+import { ProfileImageChangeDialog } from "@/components/profile/profile-image-change-dialog"
 
 // Type definition for provider profile data
 interface ProviderProfile {
@@ -47,6 +48,7 @@ export default function DoctorProfilePage() {
   const [isLoading, setIsLoading] = useState(true)
   const [profileData, setProfileData] = useState<ProviderProfile | null>(null)
   const [originalData, setOriginalData] = useState<ProviderProfile | null>(null)
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null)
   
   // Fetch provider profile data on component mount
   useEffect(() => {
@@ -78,6 +80,17 @@ export default function DoctorProfilePage() {
           console.log("Mapped provider data:", mappedData)
           setProfileData(mappedData)
           setOriginalData(mappedData)
+          
+          // Set profile image URL from user data; fallback to permit-all URL
+          let img = (state.user as any)?.profile_url || (state.user as any)?.profileUrl || (state.user as any)?.avatar || mappedData.photoUrl || null
+          if (!img && state.user.id) {
+            const url = await getUserProfileImageUrlPublic(state.user.id)
+            img = url || null
+          }
+          if (img && state.user.id) {
+            img = buildUserProfileImagePublic(state.user.id, img) || img
+          }
+          setProfileImageUrl(img)
         }
       } catch (error) {
         console.error("Failed to fetch provider profile:", error)
@@ -318,12 +331,37 @@ export default function DoctorProfilePage() {
             <Card className="overflow-hidden border-0 shadow-lg">
               <div className="h-24 bg-gradient-to-r from-blue-600 to-cyan-600"></div>
               <CardContent className="relative pt-0 -mt-12 space-y-6">
-                <Avatar className="h-24 w-24 border-4 border-white shadow-md">
-                  <AvatarImage src={profileData.photoUrl || state.user?.avatar || undefined} />
-                  <AvatarFallback className="bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-700 text-2xl font-bold">
-                    {userInitials}
-                  </AvatarFallback>
-                </Avatar>
+                <div className="flex flex-col items-center space-y-4">
+                  <div className="relative">
+                    <div className="h-32 w-32 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-700 text-3xl font-bold border-4 border-white shadow-lg">
+                      {profileImageUrl ? (
+                        <img 
+                          src={profileImageUrl} 
+                          alt={`${profileData.name}'s profile`}
+                          className="h-full w-full rounded-full object-cover"
+                        />
+                      ) : (
+                        profileData.name
+                          .split(" ")
+                          .map((n) => n && n[0])
+                          .join("")
+                          .toUpperCase()
+                      )}
+                    </div>
+                  </div>
+                  
+                  <ProfileImageChangeDialog
+                    currentImageUrl={profileImageUrl}
+                    userName={profileData.name}
+                    onImageUpdate={setProfileImageUrl}
+                  >
+                    <Button variant="outline" size="sm">
+                      <Camera className="w-4 h-4 mr-2" />
+                      Change Profile
+                    </Button>
+                  </ProfileImageChangeDialog>
+                </div>
+                
                 <div>
                   <h2 className="text-2xl font-bold">{profileData.name}</h2>
                   <p className="text-muted-foreground">{profileData.specialization}</p>

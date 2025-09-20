@@ -12,9 +12,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { useState, useEffect } from "react"
-import { UserCheck, Shield, Calendar, Key, Building, Mail, Phone, Loader2 } from "lucide-react"
-import { getAdminProfile, updateAdminProfile, getAdminStatistics, type AdminProfile, type AdminStatistics } from "@/lib/api"
+import { UserCheck, Shield, Calendar, Key, Building, Mail, Phone, Loader2, Camera } from "lucide-react"
+import { getAdminProfile, updateAdminProfile, getAdminStatistics, type AdminProfile, type AdminStatistics, getUserProfileImageUrlPublic, buildUserProfileImagePublic } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
+import { ProfileImageChangeDialog } from "@/components/profile/profile-image-change-dialog"
 
 export default function AdminProfilePage() {
   const { state } = useAuth()
@@ -25,6 +26,7 @@ export default function AdminProfilePage() {
   const [profileData, setProfileData] = useState<AdminProfile | null>(null)
   const [statistics, setStatistics] = useState<AdminStatistics | null>(null)
   const [editData, setEditData] = useState<Partial<AdminProfile>>({})
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null)
   
   // Load admin profile data on component mount
   useEffect(() => {
@@ -43,6 +45,17 @@ export default function AdminProfilePage() {
           access_level: profile.access_level,
           department: profile.department
         })
+        
+        // Set profile image URL from user data; fallback to permit-all endpoint if needed
+        let img = profile.profile_url || (state.user as any)?.profileUrl || (state.user as any)?.avatar || null
+        if (!img && profile.id) {
+          const url = await getUserProfileImageUrlPublic(profile.id)
+          img = url || null
+        }
+        if (img && profile.id) {
+          img = buildUserProfileImagePublic(profile.id, img) || img
+        }
+        setProfileImageUrl(img)
       } catch (error) {
         console.error('Error loading admin profile:', error)
         toast({
@@ -153,12 +166,38 @@ export default function AdminProfilePage() {
           <div className="h-32 bg-gradient-to-r from-purple-600 to-indigo-600"></div>
           <div className="px-6 pb-6 relative">
             <div className="flex flex-col md:flex-row md:items-end gap-4">
-              <Avatar className="h-24 w-24 border-4 border-white shadow-md -mt-12">
-                <AvatarImage src={profileData.profile_url || undefined} />
-                <AvatarFallback className="bg-gradient-to-br from-indigo-100 to-purple-100 text-indigo-700 text-2xl font-bold">
-                  {userInitials}
-                </AvatarFallback>
-              </Avatar>
+              <div className="flex flex-col items-center md:items-start">
+                <div className="flex flex-col items-center space-y-4">
+                  <div className="relative">
+                    <div className="h-32 w-32 rounded-full bg-gradient-to-br from-purple-100 to-indigo-100 flex items-center justify-center text-purple-700 text-3xl font-bold border-4 border-white shadow-lg">
+                      {profileImageUrl ? (
+                        <img 
+                          src={profileImageUrl} 
+                          alt={`${profileData.name}'s profile`}
+                          className="h-full w-full rounded-full object-cover"
+                        />
+                      ) : (
+                        profileData.name
+                          .split(" ")
+                          .map((n) => n && n[0])
+                          .join("")
+                          .toUpperCase()
+                      )}
+                    </div>
+                  </div>
+                  
+                  <ProfileImageChangeDialog
+                    currentImageUrl={profileImageUrl}
+                    userName={profileData.name}
+                    onImageUpdate={setProfileImageUrl}
+                  >
+                    <Button variant="outline" size="sm">
+                      <Camera className="w-4 h-4 mr-2" />
+                      Change Profile
+                    </Button>
+                  </ProfileImageChangeDialog>
+                </div>
+              </div>
               
               <div className="pt-2 md:pt-0 pb-2 flex-1">
                 <h2 className="text-2xl font-bold">{profileData.name}</h2>

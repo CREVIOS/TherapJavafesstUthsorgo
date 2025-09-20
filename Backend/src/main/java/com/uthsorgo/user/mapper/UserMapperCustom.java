@@ -35,10 +35,10 @@ public class UserMapperCustom {
                 .name(user.getName())
                 .role(user.getRole())
                 .phone(user.getPhone())
-                .isActive(user.getIsActive())
-                .createdAt(user.getCreatedAt())
-                .pushNotificationsEnabled(user.getPushNotificationsEnabled())
-                .emailNotificationsEnabled(user.getEmailNotificationsEnabled());
+                .is_active(user.getIsActive())
+                .created_at(user.getCreatedAt())
+                .push_notifications_enabled(user.getPushNotificationsEnabled())
+                .email_notifications_enabled(user.getEmailNotificationsEnabled());
 
         // Map specialized user fields based on user type
         if (user instanceof ProviderUser) {
@@ -46,25 +46,25 @@ public class UserMapperCustom {
             response.specialization(provider.getSpecialization())
                     .licenseNumber(provider.getLicenseNumber())
                     .location(provider.getLocation())
-                    .experienceYears(provider.getExperienceYears())
-                    .isVerified(provider.getIsVerified())
+                    .experience_years(provider.getExperienceYears())
+                    .is_verified(provider.getIsVerified())
                     .bio(provider.getBio());
         } else if (user instanceof PatientUser) {
             PatientUser patient = (PatientUser) user;
-            response.dateOfBirth(patient.getDateOfBirth())
+            response.date_of_birth(patient.getDateOfBirth())
                     .gender(patient.getGender())
-                    .bloodType(patient.getBloodType())
+                    .blood_type(patient.getBloodType())
                     .allergies(patient.getAllergies())
-                    .emergencyContact(patient.getEmergencyContact())
-                    .medicalHistory(patient.getMedicalHistory())
+                    .emergency_contact(patient.getEmergencyContact())
+                    .medical_history(patient.getMedicalHistory())
                     .height(patient.getHeight())
                     .weight(patient.getWeight())
                     .occupation(patient.getOccupation())
-                    .maritalStatus(patient.getMaritalStatus())
+                    .marital_status(patient.getMaritalStatus())
                     .address(patient.getAddress());
         } else if (user instanceof AdminUser) {
             AdminUser admin = (AdminUser) user;
-            response.accessLevel(admin.getAccessLevel())
+            response.access_level(admin.getAccessLevel())
                     .department(admin.getDepartment())
                     .permissions(admin.getPermissions() != null ? admin.getPermissions().toString() : null);
         }

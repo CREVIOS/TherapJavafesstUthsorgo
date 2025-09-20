@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
 
     // Generate signed URL with service key
     const { data: signedUrlData, error: urlError } = await supabase.storage
-      .from('documents')
+      .from('reports')
       .createSignedUrl(fileData.storage_path, 3600) // 1 hour expiry
 
     if (urlError) {

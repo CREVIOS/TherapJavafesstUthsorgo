@@ -82,6 +82,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     dispatch({ type: "SET_LOADING", payload: false })
+
+    // Set up Supabase auth state listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('Supabase auth state changed:', event, session ? 'session present' : 'no session')
+      
+      if (event === 'SIGNED_IN' && session) {
+        // User signed in - ensure we have the user data
+        const storedUser = localStorage.getItem("uthsorgo_user")
+        if (!storedUser) {
+          // If we don't have stored user data, try to get it from Supabase
+          try {
+            const { data: profileData } = await supabase
+              .from("users")
+              .select("id,email,name,role,phone")
+              .eq("id", session.user.id)
+              .single()
+            
+            if (profileData) {
+              const roleMapped = profileData.role === "PROVIDER" ? "doctor" : profileData.role === "PATIENT" ? "patient" : "admin"
+              const userData = {
+                id: profileData.id,
+                email: profileData.email,
+                name: profileData.name,
+                role: roleMapped as "doctor" | "patient" | "admin",
+                phone: profileData.phone ?? undefined,
+              }
+              login(userData)
+            }
+          } catch (error) {
+            console.error("Error fetching user profile on auth state change:", error)
+          }
+        }
+      } else if (event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') {
+        // User signed out or token refreshed
+        if (event === 'SIGNED_OUT') {
+          // Clear local storage and redirect to login
+          localStorage.removeItem("uthsorgo_user")
+          document.cookie = "uthsorgo_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT"
+          dispatch({ type: "LOGOUT" })
+          router.push("/login")
+        } else if (event === 'TOKEN_REFRESHED' && session) {
+          console.log("Supabase token refreshed successfully")
+        }
+      }
+    })
+
+    // Cleanup subscription on unmount
+    return () => {
+      subscription.unsubscribe()
+    }
   }, [])
 
   const login = (user: User) => {

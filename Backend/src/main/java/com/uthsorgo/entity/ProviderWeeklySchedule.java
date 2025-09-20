@@ -71,4 +71,45 @@ public class ProviderWeeklySchedule {
     public int getDayOfWeekAsJava() {
         return dayOfWeek == 7 ? 7 : dayOfWeek;
     }
+
+    // Additional getter/setter methods that are being used in the service layer
+    public UUID getId() {
+        return id;
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public ProviderUser getProvider() {
+        return provider;
+    }
+
+    public void setProvider(ProviderUser provider) {
+        this.provider = provider;
+    }
+
+    public Integer getDayOfWeek() {
+        return dayOfWeek;
+    }
+
+    public void setDayOfWeek(Integer dayOfWeek) {
+        this.dayOfWeek = dayOfWeek;
+    }
+
+    public LocalTime getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(LocalTime startTime) {
+        this.startTime = startTime;
+    }
+
+    public LocalTime getEndTime() {
+        return endTime;
+    }
+
+    public void setEndTime(LocalTime endTime) {
+        this.endTime = endTime;
+    }
 }

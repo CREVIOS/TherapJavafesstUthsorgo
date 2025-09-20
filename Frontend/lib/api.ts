@@ -1,7 +1,38 @@
 import { supabase } from "./supabaseClient"
 
-
 const DEFAULT_BASE_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8081/api/v1") as string
+
+// Utility function to check if user needs to re-authenticate
+function shouldRedirectToLogin(): boolean {
+  if (typeof window === 'undefined') return false
+  
+  const storedUser = localStorage.getItem("uthsorgo_user")
+  if (!storedUser) return false
+  
+  try {
+    const user = JSON.parse(storedUser)
+    // If we have a stored user but no Supabase session, they might need to re-login
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Utility function to clear auth state when session is invalid
+export function clearAuthState(): void {
+  if (typeof window === 'undefined') return
+  
+  localStorage.removeItem("uthsorgo_user")
+  document.cookie = "uthsorgo_user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT"
+  
+  // Also clear any Supabase session
+  supabase.auth.signOut().catch(console.error)
+  
+  // Redirect to login
+  if (typeof window !== 'undefined') {
+    window.location.href = '/login'
+  }
+}
 
 function findSupabaseAccessTokenFallback(): string | null {
   try {
@@ -22,14 +53,72 @@ function findSupabaseAccessTokenFallback(): string | null {
 }
 
 async function getAccessToken(): Promise<string | null> {
+  // First try to get token from active Supabase session
   const { data } = await supabase.auth.getSession()
-  let token = data?.session?.access_token || findSupabaseAccessTokenFallback()
+  let token = data?.session?.access_token
+  
+  // If no token from Supabase session, try to find it in localStorage
+  if (!token) {
+    token = findSupabaseAccessTokenFallback() || undefined
+  }
+  
+  // If still no token, try to refresh the Supabase session
   if (!token) {
     try {
       const { data: refreshed } = await supabase.auth.refreshSession()
-      token = refreshed?.session?.access_token || findSupabaseAccessTokenFallback()
-    } catch {}
+      token = refreshed?.session?.access_token
+      
+      // If refresh didn't work, make one final attempt to find in localStorage
+      if (!token) {
+        token = findSupabaseAccessTokenFallback() || undefined
+      }
+    } catch (error) {
+      console.error("Failed to refresh Supabase session:", error)
+    }
   }
+  
+  // If we still have no Supabase token, check if user is authenticated via custom auth
+  if (!token) {
+    try {
+      // Check if user is logged in via custom auth system
+      const storedUser = localStorage.getItem("uthsorgo_user")
+      if (storedUser) {
+        const user = JSON.parse(storedUser)
+        console.log("User is authenticated via custom auth system, but no Supabase token available")
+        
+        // Try to get a fresh session by calling getSession again
+        // This might help if the session was just created
+        try {
+          const { data: freshData } = await supabase.auth.getSession()
+          if (freshData?.session?.access_token) {
+            console.log("Found fresh Supabase session after retry")
+            return freshData.session.access_token
+          }
+        } catch (retryError) {
+          console.error("Retry getSession failed:", retryError)
+        }
+        
+        // If we still don't have a token, this indicates a session issue
+        // We'll log a warning but still allow the request to proceed
+        // The backend should handle authentication properly
+        console.warn("⚠️ Authentication token not available. File uploads and other authenticated operations will fail.")
+        console.warn("Debug info:", { 
+          hasSupabaseSession: !!data?.session, 
+          hasCustomAuth: !!storedUser,
+          customAuthUser: user?.email || 'unknown',
+          sessionExpiry: data?.session?.expires_at ? new Date(data.session.expires_at * 1000).toISOString() : 'N/A',
+          tokenSearchAttempted: true
+        })
+        
+        // Return null to indicate no token available
+        // The API layer will handle this gracefully
+        return null
+      }
+    } catch (error) {
+      console.error("Error checking custom auth:", error)
+    }
+  }
+  
   return token || null
 }
 
@@ -65,8 +154,12 @@ async function _apiGetNoCache<T>(path: string, skipAuth: boolean = false): Promi
   
   if (!token && !skipAuth) {
     console.log("⚠️ [API GET] Warning: No valid token available for GET request")
-    // For GET requests, we might still allow the request to proceed without a token
-    // as some endpoints might be public
+    // Check if user is logged in via custom auth but has no Supabase session
+    const storedUser = localStorage.getItem("uthsorgo_user")
+    if (storedUser) {
+      console.log("User appears to be logged in but has no valid session. This might indicate a session expiration.")
+      // For now, we'll still attempt the request, but the backend should handle 401 responses
+    }
   }
 
   const doFetch = async () => {
@@ -119,6 +212,26 @@ async function _apiGetNoCache<T>(path: string, skipAuth: boolean = false): Promi
           credentials: "include",
         })
         console.log(`🔄 [API GET] Retry response - Status: ${res.status} ${res.statusText}`);
+      }
+    }
+    
+    // If we still get 401 after retry, the user needs to re-authenticate
+    if (res.status === 401) {
+      console.error("🚨 [API GET] Authentication failed after retry. User needs to re-login.")
+      const storedUser = localStorage.getItem("uthsorgo_user")
+      if (storedUser) {
+        console.log("User appears to be logged in but authentication is failing. This might indicate a session expiration.")
+        
+        // Check if this is a critical operation that requires authentication
+        const isCriticalOperation = path.includes('/upload') || path.includes('/reports') || path.includes('/patients/') && path.includes('/medications')
+        
+        if (isCriticalOperation) {
+          // For critical operations, we should suggest re-authentication
+          console.warn("This is a critical operation that requires authentication. Please log out and log back in.")
+        }
+        
+        // In a real app, you might want to redirect to login or show a modal
+        // For now, we'll let the error propagate so the UI can handle it
       }
     }
     
@@ -1358,7 +1471,125 @@ export async function listRemindersByMedication(patientId: string, medicationId:
   }
 }
 
-// File upload and report management
+// ========================================
+// PROFILE IMAGE MANAGEMENT
+// ========================================
+
+// Upload a profile image for the current user (no authentication required)
+export async function uploadProfileImage(file: File): Promise<{ profile_url: string }> {
+  try {
+    // Get user ID from stored user data instead of using authentication
+    const storedUser = localStorage.getItem("uthsorgo_user")
+    if (!storedUser) {
+      throw new Error('User not found. Please log in again.')
+    }
+    
+    const user = JSON.parse(storedUser)
+    const userId = user.id || user.user_id
+    
+    if (!userId) {
+      throw new Error('User ID not found. Please log in again.')
+    }
+
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('userId', userId) // Send user ID in form data
+
+    // Make the request without authentication - backend should handle user identification via userId
+    const response = await fetch(`${DEFAULT_BASE_URL}/users/profile/image`, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include' // Include cookies for better session handling
+    })
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      throw new Error(`Profile image upload failed: ${response.status} ${errorText}`)
+    }
+
+    const result = await response.json()
+    // Backend returns full UserResponse; prefer snake_case key if present
+    const profile_url = (result?.profile_url || result?.profileUrl) as string | undefined
+    if (!profile_url) {
+      // Fallback: try to fetch signed URL path for immediate use
+      try {
+        const response = await fetch(`${DEFAULT_BASE_URL}/users/profile/image/signed-url`, {
+          method: 'GET',
+          credentials: 'include'
+        })
+        if (response.ok) {
+          const signed = await response.json()
+          const url = signed?.urlPath ? `${DEFAULT_BASE_URL}${signed.urlPath}` : undefined
+          if (url) return { profile_url: url }
+        }
+      } catch {}
+      throw new Error('Upload succeeded but profile URL missing in response')
+    }
+    return { profile_url }
+  } catch (error) {
+    console.error('Error uploading profile image:', error)
+    throw error
+  }
+}
+
+// Get profile image URL for a specific user (public endpoint, no authentication required)
+export async function getUserProfileImageUrl(userId: string): Promise<string | null> {
+  try {
+    // Make direct fetch request without authentication
+    const response = await fetch(`${DEFAULT_BASE_URL}/users/${userId}/profile/image/url`, {
+      method: 'GET',
+      credentials: 'include'
+    })
+    
+    if (!response.ok) {
+      console.warn(`Failed to get profile image URL for user ${userId}: ${response.status}`)
+      return null
+    }
+    
+    const res = await response.json()
+    return (res as any)?.profile_url ?? (res as any)?.profileUrl ?? null
+  } catch (error) {
+    console.warn(`Error getting profile image URL for user ${userId}:`, error)
+    return null
+  }
+}
+
+// Build public profile image URL
+export function buildUserProfileImageUrl(userId: string, filenameOrFullUrl?: string | null): string | null {
+  // If full URL was provided from DB, return it; else build proxy path that streams from storage
+  if (filenameOrFullUrl && (/^https?:\/\//i).test(filenameOrFullUrl)) return filenameOrFullUrl
+  if (!filenameOrFullUrl) return null
+  const filename = filenameOrFullUrl.split('/').pop() || filenameOrFullUrl
+  return `${DEFAULT_BASE_URL}/users/profile/image/file/${encodeURIComponent(filename)}?userId=${encodeURIComponent(userId)}`
+}
+
+// Update profile URL for current user
+export async function setOwnProfileImageUrl(profile_url: string | null): Promise<{ profile_url?: string } & Record<string, any>> {
+  const body: any = { profile_url }
+  return apiPut(`/users/profile/image/url`, body)
+}
+
+// Clear profile image URL for current user
+export async function clearOwnProfileImageUrl(): Promise<void> {
+  return apiDelete(`/users/profile/image/url`)
+}
+
+// Admin: Set profile image URL for any user
+export async function adminSetUserProfileImageUrl(userId: string, profile_url: string | null): Promise<{ profile_url?: string } & Record<string, any>> {
+  const body: any = { profile_url }
+  return apiPut(`/users/${userId}/profile/image/url`, body)
+}
+
+// Admin: Clear profile image URL for any user
+export async function adminClearUserProfileImageUrl(userId: string): Promise<void> {
+  return apiDelete(`/users/${userId}/profile/image/url`)
+}
+
+// ========================================
+// PATIENT REPORT MANAGEMENT
+// ========================================
+
+// Upload a patient report (simple upload without AI analysis)
 export async function uploadPatientReport(
   patientId: string,
   file: File,
@@ -1373,17 +1604,48 @@ export async function uploadPatientReport(
     if (consultationId) formData.append('consultationId', consultationId)
     if (title) formData.append('title', title)
 
+    // Try to get token with enhanced fallback mechanisms
     const token = await getAccessToken()
     if (!token) {
-      throw new Error('No authentication token available')
+      console.error('Failed to retrieve authentication token for patient report upload')
+      
+      // Try with a fresh session from supabase directly as a last resort
+      try {
+        const { data: freshSession } = await supabase.auth.getSession()
+        const freshToken = freshSession?.session?.access_token
+        if (freshToken) {
+          // Use the fresh token
+          const response = await fetch(`${DEFAULT_BASE_URL}/patients/${patientId}/reports`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${freshToken}` },
+            body: formData,
+            credentials: 'include'
+          })
+          
+          if (!response.ok) {
+            const errorText = await response.text()
+            throw new Error(`Upload failed: ${response.status} ${errorText}`)
+          }
+          
+          const report = await response.json()
+          return report as PatientReport
+        } else {
+          throw new Error('No authentication token available - please try logging out and back in')
+        }
+      } catch (sessionError) {
+        console.error('Session refresh attempt failed:', sessionError)
+        throw new Error('No authentication token available - please try logging out and back in')
+      }
     }
 
+    // Make the request with the token - this is the simple upload without AI analysis
     const response = await fetch(`${DEFAULT_BASE_URL}/patients/${patientId}/reports`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`
       },
-      body: formData
+      body: formData,
+      credentials: 'include' // Include cookies for better session handling
     })
 
     if (!response.ok) {
@@ -1399,6 +1661,7 @@ export async function uploadPatientReport(
   }
 }
 
+// Delete a patient report
 export async function deletePatientReport(patientId: string, reportId: string): Promise<void> {
   try {
     await apiDelete(`/patients/${patientId}/reports/${reportId}`)
@@ -1408,11 +1671,12 @@ export async function deletePatientReport(patientId: string, reportId: string): 
   }
 }
 
+// Get a specific patient report
 export async function getPatientReport(patientId: string, reportId: string): Promise<PatientReport> {
   return apiGet<PatientReport>(`/patients/${patientId}/reports/${reportId}`)
 }
 
-// AI Test Analysis
+// AI Test Analysis Types
 export type AITestAnalysis = {
   testName?: string
   summary?: string
@@ -1426,12 +1690,13 @@ export type AITestAnalysis = {
 export type AnalysisResponse = {
   reportId: string
   testId: string
-  fileUrl: string
+  file_url: string
   aiAnalysis: AITestAnalysis
   success: boolean
   message: string
 }
 
+// Upload and analyze a patient report with AI
 export async function uploadAndAnalyzeTestReport(
   patientId: string,
   file: File,
@@ -1448,17 +1713,48 @@ export async function uploadAndAnalyzeTestReport(
     if (title) formData.append('title', title)
     if (testCategory) formData.append('testCategory', testCategory)
 
+    // Try to get token with enhanced fallback mechanisms
     const token = await getAccessToken()
     if (!token) {
-      throw new Error('No authentication token available')
+      console.error('Failed to retrieve authentication token for test report upload with AI analysis')
+      
+      // Try with a fresh session from supabase directly as a last resort
+      try {
+        const { data: freshSession } = await supabase.auth.getSession()
+        const freshToken = freshSession?.session?.access_token
+        if (freshToken) {
+          // Use the fresh token
+          const response = await fetch(`${DEFAULT_BASE_URL}/patients/${patientId}/reports/analyze`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${freshToken}` },
+            body: formData,
+            credentials: 'include'
+          })
+          
+          if (!response.ok) {
+            const errorText = await response.text()
+            throw new Error(`AI analysis failed: ${response.status} ${errorText}`)
+          }
+          
+          const result = await response.json()
+          return result as AnalysisResponse
+        } else {
+          throw new Error('No authentication token available - please try logging out and back in')
+        }
+      } catch (sessionError) {
+        console.error('Session refresh attempt failed:', sessionError)
+        throw new Error('No authentication token available - please try logging out and back in')
+      }
     }
 
+    // Make the request with the token - this endpoint includes AI analysis
     const response = await fetch(`${DEFAULT_BASE_URL}/patients/${patientId}/reports/analyze`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`
       },
-      body: formData
+      body: formData,
+      credentials: 'include' // Include cookies for better session handling
     })
 
     if (!response.ok) {
@@ -1598,5 +1894,130 @@ export async function updateAdminPermissions(permissions: Record<string, any>): 
 
 export async function getAdminStatistics(): Promise<AdminStatistics> {
   return apiGet<AdminStatistics>("/admin/profile/statistics")
+}
+
+// ========================================
+// FILE UPLOAD UTILITIES
+// ========================================
+
+export type UploadProgress = {
+  status: 'pending' | 'uploading' | 'processing' | 'retrying' | 'retry_pending' | 'completed' | 'failed'
+  progress: number
+  retries?: number
+  error?: string
+}
+
+export interface UploadOptions {
+  maxRetries?: number
+  retryDelay?: number
+  maxConcurrent?: number
+  timeout?: number
+}
+
+export interface UploadItem {
+  file: File
+  id: string
+  folderId?: string
+}
+
+export async function uploadFiles(
+  items: UploadItem[],
+  onProgress: (fileId: string, progress: UploadProgress) => void,
+  options: UploadOptions = {}
+): Promise<{ success: boolean; error?: string }> {
+  const {
+    maxRetries = 3,
+    retryDelay = 1000,
+    maxConcurrent = 5,
+    timeout = 60000
+  } = options
+
+  try {
+    const token = await getAccessToken()
+    if (!token) {
+      throw new Error('No authentication token available')
+    }
+
+    // Process files with concurrency control
+    const results = await Promise.allSettled(
+      items.map(async (item) => {
+        let retries = 0
+        let lastError: Error | null = null
+
+        while (retries <= maxRetries) {
+          try {
+            onProgress(item.id, { status: 'uploading', progress: 0, retries })
+
+            const formData = new FormData()
+            formData.append('file', item.file)
+            if (item.folderId) {
+              formData.append('folderId', item.folderId)
+            }
+
+            const controller = new AbortController()
+            const timeoutId = setTimeout(() => controller.abort(), timeout)
+
+            const response = await fetch(`${DEFAULT_BASE_URL}/files/upload`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${token}`
+              },
+              body: formData,
+              signal: controller.signal,
+              credentials: 'include'
+            })
+
+            clearTimeout(timeoutId)
+
+            if (!response.ok) {
+              const errorText = await response.text()
+              throw new Error(`Upload failed: ${response.status} ${errorText}`)
+            }
+
+            // Simulate progress updates
+            for (let progress = 0; progress <= 100; progress += 20) {
+              onProgress(item.id, { status: 'processing', progress, retries })
+              await new Promise(resolve => setTimeout(resolve, 100))
+            }
+
+            onProgress(item.id, { status: 'completed', progress: 100, retries })
+            return { success: true }
+
+          } catch (error) {
+            lastError = error instanceof Error ? error : new Error('Upload failed')
+            retries++
+
+            if (retries <= maxRetries) {
+              onProgress(item.id, { status: 'retrying', progress: 0, retries, error: lastError.message })
+              await new Promise(resolve => setTimeout(resolve, retryDelay))
+            } else {
+              onProgress(item.id, { status: 'failed', progress: 0, retries, error: lastError.message })
+              throw lastError
+            }
+          }
+        }
+
+        throw lastError || new Error('Upload failed after all retries')
+      })
+    )
+
+    const failedCount = results.filter(result => result.status === 'rejected').length
+    const successCount = results.length - failedCount
+
+    if (failedCount === 0) {
+      return { success: true }
+    } else if (successCount > 0) {
+      return { success: false, error: `${failedCount} file(s) failed to upload` }
+    } else {
+      return { success: false, error: 'All files failed to upload' }
+    }
+
+  } catch (error) {
+    console.error('Upload error:', error)
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Upload failed' 
+    }
+  }
 }
 

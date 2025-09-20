@@ -21,6 +21,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -58,6 +59,9 @@ class UserControllerTest {
 
     @MockBean
     private AuthorizationService authorizationService;
+
+    @MockBean
+    private JdbcTemplate jdbcTemplate;
 
     private User sampleUser(UUID id, String email, String name, UserRole role) {
         User u = new User();
